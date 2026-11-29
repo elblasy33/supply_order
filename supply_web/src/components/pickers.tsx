@@ -8,12 +8,15 @@ import { useT } from "@/lib/i18n/client";
 
 type Kind = "product" | "partner";
 
-/** Type-ahead search against Odoo (products by name/code/barcode, partners by name/ref/phone). */
+/**
+ * Search against Odoo (products by name in any language, code or barcode; partners by name, ref, phone).
+ * The list opens as soon as the field gets focus (first items), then narrows as the user types.
+ */
 function Picker<T extends { id: number; name: string }>({
-  kind, placeholder, onPick, render, autoFocus, clearOnPick, initial,
+  kind, placeholder, onPick, render, autoFocus, clearOnPick, initial, role,
 }: {
   kind: Kind; placeholder: string; onPick: (item: T) => void; render: (item: T) => React.ReactNode;
-  autoFocus?: boolean; clearOnPick?: boolean; initial?: string;
+  autoFocus?: boolean; clearOnPick?: boolean; initial?: string; role?: "customer" | "vendor";
 }) {
   const t = useT();
   const [q, setQ] = useState(initial ?? "");
@@ -24,16 +27,21 @@ function Picker<T extends { id: number; name: string }>({
   const [cursor, setCursor] = useState(0);
   const [picked, setPicked] = useState(initial ?? "");
   const seq = useRef(0);
+  const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const listId = useId();
-  const searching = q.trim().length >= 2 && q !== picked;
+  const [focused, setFocused] = useState(false);
+  // after a pick the list stays closed until the user types or clicks the field again
+  const [rested, setRested] = useState(false);
+  const showingPick = picked !== "" && q === picked; // the chosen item's name is in the field
+  const searching = focused && !showingPick && !rested;
   const shown = searching ? items : [];
 
   useEffect(() => {
-    if (q.trim().length < 2 || q === picked) return;
+    if (!focused || showingPick || rested) return;
     const mine = ++seq.current;
     const t = setTimeout(async () => {
       setLoading(true);
-      const res = await lookup(kind, q.trim());
+      const res = await lookup(kind, q.trim(), role);
       if (mine !== seq.current) return;
       setLoading(false);
       if (res.ok) {
@@ -42,15 +50,16 @@ function Picker<T extends { id: number; name: string }>({
         setCursor(0);
         setOpen(true);
       } else setError(res.error);
-    }, 250);
+    }, q.trim() ? 250 : 0);
     return () => clearTimeout(t);
-  }, [q, kind, picked]);
+  }, [q, kind, showingPick, focused, role, rested]);
 
   function choose(item: T) {
     setPicked(clearOnPick ? "" : item.name);
     setQ(clearOnPick ? "" : item.name);
     setItems([]);
     setOpen(false);
+    setRested(true);
     onPick(item);
   }
 
@@ -66,9 +75,14 @@ function Picker<T extends { id: number; name: string }>({
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"
-        onChange={(e) => { setQ(e.target.value); setOpen(true); }}
-        onFocus={() => shown.length && setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onChange={(e) => { setQ(e.target.value); setRested(false); setOpen(true); }}
+        onMouseDown={() => { if (rested) { setRested(false); setOpen(true); } }}
+        onFocus={(e) => {
+          clearTimeout(blurTimer.current); // a quick blur → focus must not close the list afterwards
+          setFocused(true); setRested(false); setOpen(true);
+          if (q && q === picked) { setPicked(""); e.currentTarget.select(); }
+        }}
+        onBlur={() => { blurTimer.current = setTimeout(() => { setOpen(false); setFocused(false); }, 150); }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setCursor((c) => Math.min(c + 1, shown.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)); }
@@ -97,7 +111,7 @@ function Picker<T extends { id: number; name: string }>({
   );
 }
 
-export function ProductPicker(props: { onPick: (p: LookupProduct) => void; autoFocus?: boolean; clearOnPick?: boolean; placeholder?: string }) {
+export function ProductPicker(props: { onPick: (p: LookupProduct) => void; autoFocus?: boolean; clearOnPick?: boolean; placeholder?: string; initial?: string }) {
   const t = useT();
   return (
     <Picker<LookupProduct>
@@ -106,23 +120,25 @@ export function ProductPicker(props: { onPick: (p: LookupProduct) => void; autoF
       onPick={props.onPick}
       autoFocus={props.autoFocus}
       clearOnPick={props.clearOnPick}
+      initial={props.initial}
       render={(p) => (
         <div className="flex items-center justify-between gap-3">
           <span className="font-semibold">{p.name}</span>
-          <span className="num text-xs text-muted">{p.code || p.barcode}</span>
+          <span className="num text-xs text-muted">{p.code || p.barcode}{p.uom ? ` · ${p.uom}` : ""}</span>
         </div>
       )}
     />
   );
 }
 
-export function PartnerPicker(props: { onPick: (p: LookupPartner) => void; placeholder?: string }) {
+export function PartnerPicker(props: { onPick: (p: LookupPartner) => void; placeholder?: string; role?: "customer" | "vendor" }) {
   const t = useT();
   return (
     <Picker<LookupPartner>
       kind="partner"
       placeholder={props.placeholder ?? t("ابحث عن عميل أو مورد…")}
       onPick={props.onPick}
+      role={props.role}
       render={(p) => (
         <div className="flex items-center justify-between gap-3">
           <span className="font-semibold">{p.name}</span>

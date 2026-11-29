@@ -128,6 +128,10 @@ class SaleOrder(models.Model):
     supply_ref = fields.Char(string='Supply Order No.', index=True,
                              compute='_compute_supply_ref', store=True, readonly=False)
 
+    app_with_taxes = fields.Boolean(
+        string='With Taxes (app)', default=True, copy=False,
+        help="Set by the web app: off means the items of this order carry no taxes.")
+
     @api.depends('supply_order_id.supply_ref')
     def _compute_supply_ref(self):
         for order in self:
@@ -170,6 +174,10 @@ class PurchaseOrder(models.Model):
     supply_order_id = fields.Many2one('supply.order', string='Supply Order', index='btree_not_null', copy=False)
     supply_ref = fields.Char(string='Supply Order No.', index=True,
                              compute='_compute_supply_ref', store=True, readonly=False)
+
+    app_with_taxes = fields.Boolean(
+        string='With Taxes (app)', default=True, copy=False,
+        help="Set by the web app: off means the items of this order carry no taxes.")
 
     @api.depends('supply_order_id.supply_ref')
     def _compute_supply_ref(self):

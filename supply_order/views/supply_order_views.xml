@@ -101,6 +101,7 @@
                             <field name="partner_id" readonly="state != 'draft'"/>
                             <field name="order_type" readonly="state != 'draft'"/>
                             <field name="supply_ref"/>
+                            <field name="with_taxes" widget="boolean_toggle"/>
                         </group>
                         <group>
                             <field name="date_order"/>

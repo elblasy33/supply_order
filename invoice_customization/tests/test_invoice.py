@@ -24,7 +24,7 @@ class TestInvoiceGrouping(SupplyCase):
 
     def _invoice(self, products, group=True):
         order = self.env['supply.order'].create({
-            'partner_id': self.customer.id, 'supply_ref': '11100',
+            'partner_id': self.customer.id, 'supply_ref': '11100', 'with_taxes': True,  # mixed taxes on purpose
             'line_ids': [(0, 0, {'product_id': p.id, 'qty_requested': 5 + i, 'price_unit': p.list_price,
                                  'line_note': 'memo-%d' % i}) for i, p in enumerate(products)]})
         order.action_confirm()

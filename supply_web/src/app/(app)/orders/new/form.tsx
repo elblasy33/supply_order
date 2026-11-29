@@ -11,12 +11,15 @@ import { useToast } from "@/components/toast";
 import { useAction } from "@/components/use-action";
 import { unlockAudio } from "@/lib/scan/feedback";
 import { Field } from "@/components/ui";
-import type { LookupPartner, LookupProduct } from "@/lib/types";
+import { convertPrice, InsightButton, Switch, UnitSelect } from "@/components/order-bits";
+import type { LookupPartner, LookupProduct, Uom } from "@/lib/types";
 import { useT } from "@/lib/i18n/client";
 
-type Row = { product: LookupProduct; qty: string; price: string; note: string };
+type Row = { product: LookupProduct; qty: string; price: string; note: string; uom?: Uom };
 
-export function NewOrderForm() {
+const baseUnit = (p: LookupProduct): Uom | undefined => p.uoms?.find((u) => u.id === p.uom_id) ?? p.uoms?.[0];
+
+export function NewOrderForm({ can }: { can: string[] }) {
   const t = useT();
   const router = useRouter();
   const { push } = useToast();
@@ -29,20 +32,23 @@ export function NewOrderForm() {
   const [code, setCode] = useState("");
   const [scanning, setScanning] = useState(false);
   const [camera, setCamera] = useState(false);
+  const [withTaxes, setWithTaxes] = useState(false);
+  const seePrice = can.includes(type === "sale" ? "prices.sale" : "prices.cost");
+  const seeInfo = can.includes("prices.cost") || can.includes("prices.sale");
 
-  const price = (p: LookupProduct, t = type) => String(t === "sale" ? p.sale_price : p.cost);
+  const price = (p: LookupProduct, t = type, unit = baseUnit(p)) => String(convertPrice(t === "sale" ? p.sale_price : p.cost, baseUnit(p), unit));
 
   function add(p: LookupProduct) {
     setRows((rs) => {
       const i = rs.findIndex((r) => r.product.id === p.id);
       if (i >= 0) return rs.map((r, j) => (j === i ? { ...r, qty: String(Number(r.qty) + 1) } : r));
-      return [...rs, { product: p, qty: "1", price: price(p), note: "" }];
+      return [...rs, { product: p, qty: "1", price: price(p), note: "", uom: baseUnit(p) }];
     });
   }
 
   function changeType(t: "sale" | "purchase") {
     setType(t);
-    setRows((rs) => rs.map((r) => ({ ...r, price: price(r.product, t) })));
+    setRows((rs) => rs.map((r) => ({ ...r, price: price(r.product, t, r.uom) })));
   }
 
   // barcode → item, remembered so that scanning the same item again needs no server round trip
@@ -77,13 +83,22 @@ export function NewOrderForm() {
   }
 
   const total = rows.reduce((s, r) => s + Number(r.qty) * Number(r.price), 0);
-  const valid = !!partner && rows.length > 0 && rows.every((r) => Number(r.qty) > 0 && Number(r.price) >= 0);
+  const valid = !!partner && rows.length > 0 && rows.every((r) => Number(r.qty) > 0 && (!seePrice || Number(r.price) >= 0));
+  const setRow = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  function changeUnit(i: number, unit: Uom) {
+    const r = rows[i];
+    setRow(i, { uom: unit, price: String(convertPrice(Number(r.price), r.uom, unit)) });
+  }
 
   async function submit() {
     if (!partner) return;
     const res = await run("create-order", (k) => createOrder({
       key: k, partner_id: partner.id, order_type: type, supply_ref: ref.trim() || undefined, note: note.trim() || undefined,
-      lines: rows.map((r) => ({ product_id: r.product.id, qty_requested: Number(r.qty), price_unit: Number(r.price), note: r.note.trim() || undefined })),
+      with_taxes: withTaxes,
+      lines: rows.map((r) => ({
+        product_id: r.product.id, qty_requested: Number(r.qty), uom_id: r.uom?.id,
+        price_unit: seePrice ? Number(r.price) : undefined, note: r.note.trim() || undefined,
+      })),
     }), { success: t("تم إنشاء الأمر كمسودة."), refresh: false });
     if (res.ok) router.push(`/orders/${res.data.id}`);
   }
@@ -109,10 +124,16 @@ export function NewOrderForm() {
                 <div className="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 px-3 py-2">
                   <b>{partner.name}</b><button className="tap px-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => setPartner(null)}>{t("تغيير")}</button>
                 </div>
-              ) : <PartnerPicker onPick={setPartner} placeholder={type === "sale" ? t("ابحث عن عميل…") : t("ابحث عن مورد…")} />}
+              ) : <PartnerPicker key={type} role={type === "sale" ? "customer" : "vendor"} onPick={setPartner} placeholder={type === "sale" ? t("ابحث عن عميل…") : t("ابحث عن مورد…")} />}
             </div>
             <Field label={<>{t("رقم أمر التوريد (كما يعرفه")} {type === "sale" ? t("العميل") : t("المورد")})</>}>
               <input className="input num" value={ref} onChange={(e) => setRef(e.target.value)} placeholder={t("مثال: 11100")} /></Field>
+            {can.includes("orders.taxes") && (
+              <div className="md:col-span-2">
+                <Switch checked={withTaxes} onChange={setWithTaxes} label={withTaxes ? t("الأمر بضرائب") : t("الأمر بدون ضرائب")}
+                  hint={withTaxes ? t("يأخذ كل صنف الضرائب المضبوطة عليه في أودو.") : t("لن تُحسب أي ضريبة على الأمر ولا على ما يُنشأ منه.")} />
+              </div>
+            )}
             <Field label={t("ملاحظات")} className="md:col-span-2">
               <textarea className="input min-h-20" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
           </div>
@@ -137,16 +158,21 @@ export function NewOrderForm() {
           {rows.length === 0 ? <p className="px-6 py-12 text-center text-muted">{t("أضف أصنافاً بالبحث أو بمسح الباركود.")}</p> : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[40rem]">
-                <thead className="bg-canvas/60"><tr><th className="th w-10">#</th><th className="th">{t("الصنف")}</th><th className="th w-28">{t("الكمية")}</th><th className="th w-32">{t("السعر")}</th><th className="th">{t("ملاحظة")}</th><th className="th w-12" /></tr></thead>
+                <thead className="bg-canvas/60"><tr><th className="th w-10">#</th><th className="th">{t("الصنف")}</th><th className="th w-28">{t("الكمية")}</th><th className="th w-36">{t("الوحدة")}</th>
+                  {seePrice && <th className="th w-32">{t("السعر")}</th>}<th className="th">{t("ملاحظة")}</th><th className="th w-20" /></tr></thead>
                 <tbody className="divide-y divide-line">
                   {rows.map((r, i) => (
                     <tr key={r.product.id}>
                       <td className="td num text-muted">{i + 1}</td>
-                      <td className="td font-bold">{r.product.name}<div className="text-xs font-normal text-muted">{r.product.uom}</div></td>
-                      <td className="td"><input aria-label={t("الكمية")} className="input num" type="number" min={0} step="any" value={r.qty} onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} /></td>
-                      <td className="td"><input aria-label={t("السعر")} className="input num" type="number" min={0} step="any" value={r.price} onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} /></td>
-                      <td className="td"><input aria-label={t("ملاحظة")} className="input" value={r.note} onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))} /></td>
-                      <td className="td"><button className="btn-ghost px-2 hover:text-bad" aria-label={t("حذف")} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button></td>
+                      <td className="td font-bold">{r.product.name}<div className="num text-xs font-normal text-muted">{r.product.code}</div></td>
+                      <td className="td"><input aria-label={t("الكمية")} className="input num" type="number" min={0} step="any" value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} /></td>
+                      <td className="td"><UnitSelect label={t("الوحدة")} uoms={r.product.uoms} value={r.uom?.id} onChange={(u) => changeUnit(i, u)} /></td>
+                      {seePrice && <td className="td"><input aria-label={t("السعر")} className="input num" type="number" min={0} step="any" value={r.price} onChange={(e) => setRow(i, { price: e.target.value })} /></td>}
+                      <td className="td"><input aria-label={t("ملاحظة")} className="input" value={r.note} onChange={(e) => setRow(i, { note: e.target.value })} /></td>
+                      <td className="td"><div className="flex items-center gap-0.5">
+                        {seeInfo && <InsightButton compact productId={r.product.id} partnerId={partner?.id} />}
+                        <button className="btn-ghost px-2 hover:text-bad" aria-label={t("حذف")} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button>
+                      </div></td>
                     </tr>
                   ))}
                 </tbody>
@@ -161,7 +187,8 @@ export function NewOrderForm() {
           <h2 className="mb-3 font-extrabold">{t("الملخص")}</h2>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between"><dt className="text-muted">{t("عدد الأصناف")}</dt><dd className="num font-semibold">{rows.length}</dd></div>
-            <div className="flex justify-between"><dt className="text-muted">{t("إجمالي تقريبي (قبل الضريبة)")}</dt><dd className="num text-lg font-extrabold">{total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd></div>
+            {seePrice && <div className="flex justify-between"><dt className="text-muted">{t("إجمالي تقريبي (قبل الضريبة)")}</dt><dd className="num text-lg font-extrabold">{total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd></div>}
+            <div className="flex justify-between"><dt className="text-muted">{t("الضرائب")}</dt><dd className="font-semibold">{withTaxes ? t("بضرائب") : t("بدون ضرائب")}</dd></div>
           </dl>
           <button className="btn-primary mt-5 w-full py-2.5" disabled={!valid || busy} onClick={submit}>
             {busy && <Loader2 className="size-4 animate-spin" />}  {t("إنشاء الأمر (مسودة)")}

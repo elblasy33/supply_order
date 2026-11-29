@@ -34,7 +34,8 @@ export default async function PickingPage({ params }: { params: Promise<{ id: st
         title={<span className="flex flex-wrap items-center gap-3">{p.name} <PickingStateBadge state={p.state} /></span>}
         subtitle={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Badge tone={p.kind === "delivery" ? "brand" : "green"}>{t(KIND[p.kind])}</Badge>
+            <Badge tone={p.kind === "delivery" ? "brand" : p.kind === "internal" ? "amber" : "green"}>{t(KIND[p.kind])}</Badge>
+            {p.kind === "internal" && p.from && p.to && <b className="text-ink">{t("من")} {p.from.warehouse} {t("إلى")} {p.to.warehouse}</b>}
             {p.partner && <b className="text-ink">{p.partner.name}</b>}
             {p.supply_order && <span>{t("أمر التوريد")} <Link className="tap font-bold text-brand-700 hover:underline" href={`/orders/${p.supply_order.id}`}>{p.supply_order.name}</Link>{p.supply_order.supply_ref && <>  {t("· رقم")} <b className="num text-ink">{p.supply_order.supply_ref}</b></>}</span>}
             <span>{formatDate(p.state === "done" ? p.date_done : p.scheduled_date, true)}</span>

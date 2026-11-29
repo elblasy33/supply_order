@@ -1,5 +1,9 @@
 export type Partner = { id: number; name: string };
-export type Product = { id: number; name: string; barcode: string; code?: string; tracking: "lot" | "serial" | "none"; uom: string };
+export type Uom = { id: number; name: string; ratio: number };
+export type Product = {
+  id: number; name: string; barcode: string; code?: string; tracking: "lot" | "serial" | "none"; uom: string;
+  uom_id?: number; uoms?: Uom[];
+};
 
 export type SupplyLine = {
   id: number;
@@ -16,6 +20,7 @@ export type SupplyLine = {
   qty_invoiced: number;
   qty_unplanned: number;
   uom: string;
+  uom_id: number;
   price_unit: number;
   discount: number;
   taxes: string[];
@@ -63,6 +68,9 @@ export type OrderSummary = {
   note: string;
   line_count: number;
   linked_supply_id: number | null;
+  with_taxes: boolean;
+  /** set by the web server when the user may not see this order's prices (they are zeroed) */
+  prices_hidden?: boolean;
 };
 
 export type SupplyOrder = OrderSummary & {
@@ -180,6 +188,9 @@ export type PickingSummary = {
   supply_order: { id: number; name: string; supply_ref: string } | null;
   backorder_of: { id: number; name: string } | null;
   move_count: number;
+  from?: { id: number; name: string; warehouse: string };
+  to?: { id: number; name: string; warehouse: string };
+  note?: string;
 };
 
 export type Picking = PickingSummary & {
@@ -252,3 +263,49 @@ export type Statement = {
   date_from: string | null; date_to: string | null; opening: number; debit: number; credit: number; closing: number;
   currency: string; lines: StatementLine[]; truncated: boolean;
 };
+
+export type HistoryRow = {
+  order: { id: number; name: string }; partner: Partner; date: string | null; price_unit: number; discount: number;
+  quantity: number; uom: string; currency: string; same_partner: boolean;
+};
+export type ProductInsight = {
+  product: Product; cost: number | null; sale_price: number | null; currency: string; on_hand: number; forecast: number;
+  vendor_prices: { partner: Partner; price: number; min_qty: number; currency: string; delay: number; date_start: string | null; date_end: string | null }[];
+  purchase_history: HistoryRow[]; sale_history: HistoryRow[];
+  hidden: { cost: boolean; sale: boolean };
+};
+export type Warehouse = { id: number; name: string; code: string; location: { id: number; name: string } };
+export type InvoiceKind = "invoice" | "credit_note" | "vendor_bill" | "vendor_credit_note";
+export type InvoiceSummary = {
+  id: number; name: string; kind: InvoiceKind; state: "draft" | "posted" | "cancel"; payment_state: string;
+  partner: Partner; date: string | null; due: string | null; ref: string; origin: string; currency: string;
+  amount_untaxed: number; amount_tax: number; amount_total: number; amount_residual: number;
+  supply_order: { id: number; name: string } | null;
+};
+export type Invoice = InvoiceSummary & {
+  lines: { id: number; product: Product | null; label: string; quantity: number; uom: string; price_unit: number; discount: number; taxes: string[]; subtotal: number; total: number }[];
+  narration: string;
+};
+export type WorkflowSettings = { auto_delivery: boolean; auto_receipt: boolean; auto_invoice: boolean; auto_post_invoice: boolean };
+
+export type TradeKind = "sale" | "purchase";
+export type TradeLine = {
+  id: number; product: Product; note: string; quantity: number; uom: string; uom_id: number; qty_moved: number; qty_invoiced: number;
+  lot: { id: number; name: string; expiration_date: string | null } | null; lot_name: string;
+  price_unit: number; discount: number; taxes: string[]; subtotal: number; total: number;
+};
+export type TradeSummary = {
+  id: number; name: string; kind: TradeKind; state: string; partner: Partner; date_order: string; currency: string; partner_ref: string;
+  note: string; amount_untaxed: number; amount_tax: number; amount_total: number; invoice_status: string; move_status: string;
+  with_taxes: boolean; locked: boolean; supply_order: { id: number; name: string } | null; line_count: number; prices_hidden?: boolean;
+};
+export type TradeOrder = TradeSummary & {
+  lines: TradeLine[];
+  pickings: { id: number; name: string; state: string; kind: "delivery" | "receipt" | "internal" }[];
+  invoices: { id: number; name: string; state: string; move_type: string; amount_total: number; payment_state: string }[];
+  allowed_actions: string[];
+  created?: { model: string; id: number; name: string };
+  notice?: string;
+};
+export type TradeScan = { outcome: ScanResult["outcome"]; message: string; order: TradeOrder };
+export type LookupLot = { id: number; name: string; product: Product; expiration_date: string | null };

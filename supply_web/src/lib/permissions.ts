@@ -15,14 +15,32 @@ export const PERMISSIONS = {
   "orders.create_purchase": "إنشاء أمر شراء من الأمر",
   "orders.invoice": "إنشاء فاتورة من الكميات الفعلية",
   "orders.print": "طباعة وتنزيل المستندات",
+  "orders.taxes": "جعل الأمر بضرائب أو بدون ضرائب",
+  "orders.return": "مرتجع من الأمر (إرجاع ما تم تسليمه/استلامه)",
+  "sales.view": "عرض أوامر البيع",
+  "sales.edit": "إنشاء وتعديل أوامر البيع",
+  "sales.confirm": "تأكيد أمر البيع",
+  "sales.cancel": "إلغاء أمر البيع",
+  "sales.invoice": "فوترة أمر البيع",
+  "sales.return": "مرتجع من أمر البيع",
+  "purchases.view": "عرض أوامر الشراء",
+  "purchases.edit": "إنشاء وتعديل أوامر الشراء",
+  "purchases.confirm": "تأكيد أمر الشراء",
+  "purchases.cancel": "إلغاء أمر الشراء",
+  "purchases.invoice": "فوترة أمر الشراء",
+  "purchases.return": "مرتجع من أمر الشراء",
+  "prices.sale": "رؤية أسعار البيع",
+  "prices.cost": "رؤية سعر التكلفة وأسعار الشراء السابقة (مزيد من المعلومات)",
   "warehouse.view": "عرض أذونات المخزن (التسليم والاستلام)",
   "warehouse.process": "تحديد الكميات والتشغيلات ومسح الباركود في الأذونات",
   "warehouse.validate": "تأكيد التسليم / الاستلام",
   "warehouse.return": "إنشاء مرتجع من إذن منفّذ",
   "warehouse.cancel": "إلغاء إذن",
+  "warehouse.transfer": "تحويل بين المخازن",
   "alerts.view": "عرض التنبيهات (الصلاحية والمشتريات التلقائية)",
   "accounting.reconcile": "التسوية الجماعية للفواتير",
   "accounting.ledger": "أرصدة العملاء والموردين وكشوف الحساب",
+  "invoices.view": "عرض الفواتير (عرض فقط)",
   "rebates.view": "عرض الخصومات المؤجلة",
   "rebates.manage": "تكوين وتسوية الخصومات المؤجلة",
   "cash.view": "عرض الخزائن وحركتها",
@@ -33,6 +51,7 @@ export const PERMISSIONS = {
   "settings.users": "إدارة المستخدمين",
   "settings.roles": "إدارة الأدوار والصلاحيات",
   "settings.odoo": "إعدادات الاتصال بأودو",
+  "settings.workflow": "إعدادات سير العمل (التسليم والفاتورة التلقائية)",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -45,13 +64,17 @@ export const PERMISSION_GROUPS: { title: string; keys: Permission[] }[] = [
       "orders.view", "orders.create", "orders.from_document", "orders.edit_draft", "orders.edit_confirmed",
       "orders.substitute", "orders.confirm", "orders.cancel", "orders.close", "orders.scan",
       "orders.prepare_transfer", "orders.create_sale", "orders.create_purchase", "orders.invoice", "orders.print",
+      "orders.taxes", "orders.return",
     ],
   },
-  { title: "المخزن (التسليم والاستلام)", keys: ["warehouse.view", "warehouse.process", "warehouse.validate", "warehouse.return", "warehouse.cancel"] },
+  { title: "أوامر البيع", keys: ["sales.view", "sales.edit", "sales.confirm", "sales.cancel", "sales.invoice", "sales.return"] },
+  { title: "أوامر الشراء", keys: ["purchases.view", "purchases.edit", "purchases.confirm", "purchases.cancel", "purchases.invoice", "purchases.return"] },
+  { title: "الأسعار", keys: ["prices.sale", "prices.cost"] },
+  { title: "المخزن (التسليم والاستلام)", keys: ["warehouse.view", "warehouse.process", "warehouse.validate", "warehouse.return", "warehouse.cancel", "warehouse.transfer"] },
   { title: "التنبيهات", keys: ["alerts.view"] },
-  { title: "المحاسبة", keys: ["accounting.reconcile", "accounting.ledger", "rebates.view", "rebates.manage"] },
+  { title: "المحاسبة", keys: ["invoices.view", "accounting.reconcile", "accounting.ledger", "rebates.view", "rebates.manage"] },
   { title: "الخزينة والمصروفات", keys: ["cash.view", "cash.receive", "cash.pay", "cash.transfer", "expenses.create"] },
-  { title: "الإعدادات", keys: ["settings.users", "settings.roles", "settings.odoo"] },
+  { title: "الإعدادات", keys: ["settings.users", "settings.roles", "settings.odoo", "settings.workflow"] },
 ];
 
 /** Roles created on first run; all of them can be edited in the app. */
@@ -66,6 +89,8 @@ export const DEFAULT_ROLES: { name: string; permissions: Permission[] }[] = [
     permissions: [
       "orders.view", "orders.create", "orders.from_document", "orders.edit_draft", "orders.confirm",
       "orders.cancel", "orders.scan", "orders.create_sale", "orders.create_purchase", "orders.print", "warehouse.view",
+      "orders.taxes", "prices.sale",
+      "sales.view", "sales.edit", "sales.confirm", "sales.cancel", "purchases.view", "purchases.edit", "purchases.confirm",
     ],
   },
   {
@@ -74,6 +99,7 @@ export const DEFAULT_ROLES: { name: string; permissions: Permission[] }[] = [
       "orders.view", "orders.edit_draft", "orders.edit_confirmed", "orders.substitute", "orders.scan",
       "orders.prepare_transfer", "orders.print", "alerts.view",
       "warehouse.view", "warehouse.process", "warehouse.validate", "warehouse.return", "warehouse.cancel",
+      "warehouse.transfer", "orders.return", "sales.view", "purchases.view", "sales.return", "purchases.return",
     ],
   },
   {
@@ -81,6 +107,7 @@ export const DEFAULT_ROLES: { name: string; permissions: Permission[] }[] = [
     permissions: [
       "orders.view", "orders.invoice", "orders.print", "accounting.reconcile", "rebates.view", "rebates.manage", "warehouse.view",
       "cash.view", "cash.receive", "cash.pay", "cash.transfer", "expenses.create", "accounting.ledger",
+      "invoices.view", "prices.sale", "prices.cost", "sales.view", "purchases.view", "sales.invoice", "purchases.invoice",
     ],
   },
 ];

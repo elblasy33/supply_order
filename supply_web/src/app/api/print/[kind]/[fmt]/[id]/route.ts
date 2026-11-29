@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { OdooError, odooLang, odooPrint } from "@/lib/odoo";
+import { OdooError, odooData, odooLang, odooPrint } from "@/lib/odoo";
+import { canSeePrices } from "@/lib/prices";
+import type { SupplyOrder } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 
 const KINDS = new Set(["quotation", "commercial_bill", "invoice"]);
@@ -12,12 +14,18 @@ export async function GET(_req: Request, ctx: { params: Promise<{ kind: string; 
   const t = await getT();
   const user = await getCurrentUser();
   if (!user) return new NextResponse(t("غير مسجّل"), { status: 401 });
-  if (!user.permissions.has("orders.print")) return new NextResponse(t("ليست لديك صلاحية الطباعة"), { status: 403 });
+  const mayPrint = user.permissions.has("orders.print") || (kind === "invoice" && user.permissions.has("invoices.view"));
+  if (!mayPrint) return new NextResponse(t("ليست لديك صلاحية الطباعة"), { status: 403 });
   const rid = Number(id);
   if (!KINDS.has(kind) || !FORMATS.has(fmt) || !Number.isInteger(rid) || rid <= 0) {
     return new NextResponse(t("طلب غير صالح"), { status: 400 });
   }
   try {
+    if (kind !== "invoice") {
+      // quotations and commercial bills show prices: only for users who may see this order's prices
+      const order = await odooData<SupplyOrder>("order_read", { id: rid }, { extUserId: user.odooExtId });
+      if (!canSeePrices(user.permissions, order.order_type)) return new NextResponse(t("ليست لديك صلاحية رؤية الأسعار"), { status: 403 });
+    }
     const upstream = await odooPrint(kind, fmt, rid, await odooLang());
     if (upstream.status === 404) return new NextResponse(t("المستند غير موجود"), { status: 404 });
     const headers = new Headers();

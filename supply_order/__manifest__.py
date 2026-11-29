@@ -1,6 +1,6 @@
 {
     'name': 'Supply Order',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'category': 'Inventory/Supply Chain',
     'summary': 'Central supply order: the operational hub that drives sales, purchase, stock and invoicing',
     'depends': ['document_enhancement', 'sale_stock', 'purchase_stock', 'account'],

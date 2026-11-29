@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import {
   ArrowLeftRight, Ban, Barcode, Camera, Check, CheckCheck, ChevronDown, CircleSlash, FileDown, FilePlus2, FileSpreadsheet,
-  Lock, Pencil, Plus, Printer, ReceiptText, RotateCcw, ShoppingCart, Trash2, Truck,
+  Lock, Pencil, Plus, Printer, ReceiptText, RotateCcw, ShoppingCart, Trash2, Truck, Undo2,
 } from "lucide-react";
-import { addLine, orderAction, removeLine, scan, substituteLine, updateLine } from "@/app/actions/orders";
+import { addLine, orderAction, removeLine, returnLines, scan, setTaxes, substituteLine, updateLine } from "@/app/actions/orders";
+import { convertPrice, InsightButton, Switch, UnitSelect } from "@/components/order-bits";
 import { CameraScanner, type ScanResult as CameraResult } from "@/components/camera-scanner";
 import { Dialog } from "@/components/dialog";
 import { ProductPicker } from "@/components/pickers";
@@ -15,20 +16,21 @@ import { useToast } from "@/components/toast";
 import { useAction } from "@/components/use-action";
 import { Field, Badge, Fulfillment, InvoiceBadge, Num, Progress, formatDate, money } from "@/components/ui";
 import { feedback, unlockAudio, type FeedbackKind } from "@/lib/scan/feedback";
-import type { LookupProduct, ScanResult, SupplyLine, SupplyOrder } from "@/lib/types";
+import type { LookupProduct, ScanResult, SupplyLine, SupplyOrder, Uom } from "@/lib/types";
 import { useT } from "@/lib/i18n/client";
 
 const ACTION_UI: Record<string, { label: string; icon: React.ReactNode; tone: "primary" | "secondary" | "danger"; confirm?: string; success: string }> = {
   confirm: { label: "تأكيد الأمر", icon: <CheckCheck className="size-4" />, tone: "primary", success: "تم تأكيد الأمر." },
   prepare_transfer: { label: "تجهيز التسليم/الاستلام", icon: <Truck className="size-4" />, tone: "primary", success: "تم تجهيز الإذن. نفّذه من شاشة المخزن." },
   create_invoice: { label: "إنشاء فاتورة من الفعلي", icon: <ReceiptText className="size-4" />, tone: "primary", success: "تم إنشاء الفاتورة من الكميات الفعلية." },
+  create_credit_note: { label: "إشعار دائن للمرتجع", icon: <ReceiptText className="size-4" />, tone: "secondary", success: "تم إنشاء الإشعار الدائن للكميات المرتجعة." },
   create_sale_order: { label: "إنشاء أمر بيع", icon: <FilePlus2 className="size-4" />, tone: "secondary", success: "تم إنشاء أمر البيع." },
   create_purchase_order: { label: "إنشاء أمر شراء", icon: <ShoppingCart className="size-4" />, tone: "secondary", success: "تم إنشاء أمر الشراء." },
   close: { label: "إغلاق", icon: <Lock className="size-4" />, tone: "secondary", confirm: "إغلاق الأمر يمنع أي تعديل لاحق. متابعة؟", success: "تم إغلاق الأمر." },
   cancel: { label: "إلغاء", icon: <Ban className="size-4" />, tone: "danger", confirm: "سيتم إلغاء الأمر وحركات المخزون غير المنفذة. متابعة؟", success: "تم إلغاء الأمر." },
   reset_draft: { label: "إعادته لمسودة", icon: <RotateCcw className="size-4" />, tone: "secondary", success: "عاد الأمر مسودة." },
 };
-const ORDER_OF_ACTIONS = ["confirm", "prepare_transfer", "create_invoice", "create_sale_order", "create_purchase_order", "reset_draft", "close", "cancel"];
+const ORDER_OF_ACTIONS = ["confirm", "prepare_transfer", "create_invoice", "create_credit_note", "create_sale_order", "create_purchase_order", "reset_draft", "close", "cancel"];
 
 const DOC_KIND: Record<string, string> = {
   sale: "أمر بيع", purchase: "أمر شراء", delivery: "تسليم", receipt: "استلام", transfer: "إذن مخزني",
@@ -42,17 +44,18 @@ export function OrderWorkspace({ order, can, odooUrl }: { order: SupplyOrder; ca
   const editPerm = order.state === "draft" ? "orders.edit_draft" : "orders.edit_confirmed";
   const canEdit = has(editPerm) && allowed.has("edit") && (order.state === "draft" || order.state === "confirmed");
   const showMoved = order.state !== "draft";
+  const seeInfo = has("prices.cost") || has("prices.sale");
 
   return (
     <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[1fr_22rem]">
       <div className="min-w-0 space-y-5">
         <ActionBar order={order} allowed={allowed} can={can} />
         {canEdit && has("orders.scan") && <ScanBar order={order} />}
-        <LinesCard order={order} canEdit={canEdit} canSubstitute={has("orders.substitute") && allowed.has("substitute") && order.state === "confirmed"} showMoved={showMoved} />
-        {canEdit && allowed.has("add_line") && <AddLine order={order} />}
+        <LinesCard order={order} canEdit={canEdit} seeInfo={seeInfo} canSubstitute={has("orders.substitute") && allowed.has("substitute") && order.state === "confirmed"} showMoved={showMoved} />
+        {canEdit && allowed.has("add_line") && <AddLine order={order} seeInfo={seeInfo} />}
       </div>
       <aside className="space-y-5">
-        <Totals order={order} />
+        <Totals order={order} canSwitch={has("orders.taxes") && allowed.has("set_taxes")} />
         <Documents order={order} odooUrl={odooUrl} canPrint={has("orders.print")} can={can} />
         <ChangeLog order={order} />
       </aside>
@@ -68,9 +71,11 @@ function ActionBar({ order, allowed, can }: { order: SupplyOrder; allowed: Set<s
   const perms: Record<string, string> = {
     confirm: "orders.confirm", cancel: "orders.cancel", reset_draft: "orders.cancel", close: "orders.close",
     prepare_transfer: "orders.prepare_transfer", create_sale_order: "orders.create_sale",
-    create_purchase_order: "orders.create_purchase", create_invoice: "orders.invoice",
+    create_purchase_order: "orders.create_purchase", create_invoice: "orders.invoice", create_credit_note: "orders.invoice",
   };
   const actions = ORDER_OF_ACTIONS.filter((a) => allowed.has(a) && can.includes(perms[a]));
+  const canReturn = allowed.has("return") && can.includes("orders.return");
+  const [returning, setReturning] = useState(false);
 
   const router = useRouter();
   async function go(action: string) {
@@ -92,7 +97,9 @@ function ActionBar({ order, allowed, can }: { order: SupplyOrder; allowed: Set<s
           </button>
         );
       })}
-      {actions.length === 0 && <span className="px-2 text-sm text-muted">{t("لا توجد إجراءات متاحة لك على هذا الأمر الآن.")}</span>}
+      {canReturn && <button className="btn-secondary" disabled={busy} onClick={() => setReturning(true)}><Undo2 className="size-4" /> {t("مرتجع")}</button>}
+      {actions.length === 0 && !canReturn && <span className="px-2 text-sm text-muted">{t("لا توجد إجراءات متاحة لك على هذا الأمر الآن.")}</span>}
+      {returning && <ReturnDialog order={order} onClose={() => setReturning(false)} />}
       <div className="ms-auto"><PrintMenu order={order} can={can.includes("orders.print")} /></div>
       <Dialog open={!!ask} onClose={() => setAsk(null)} title={ask ? t(ACTION_UI[ask].label) : ""}
         footer={<>
@@ -203,7 +210,7 @@ function ScanBar({ order }: { order: SupplyOrder }) {
 }
 
 // ---------------------------------------------------------------- lines
-function LinesCard({ order, canEdit, canSubstitute, showMoved }: { order: SupplyOrder; canEdit: boolean; canSubstitute: boolean; showMoved: boolean }) {
+function LinesCard({ order, canEdit, canSubstitute, showMoved, seeInfo }: { order: SupplyOrder; canEdit: boolean; canSubstitute: boolean; showMoved: boolean; seeInfo: boolean }) {
   const t = useT();
   const [editing, setEditing] = useState<number | null>(null);
   const [subFor, setSubFor] = useState<SupplyLine | null>(null);
@@ -223,15 +230,15 @@ function LinesCard({ order, canEdit, canSubstitute, showMoved }: { order: Supply
               <th className="th">{t("الصنف")}</th>
               <th className="th">{t("الكمية")}</th>
               {showMoved && <th className="th w-40">{t("المنفّذ / المفوتر")}</th>}
-              <th className="th">{t("السعر")}</th>
-              <th className="th">{t("الإجمالي")}</th>
+              {!order.prices_hidden && <th className="th">{t("السعر")}</th>}
+              {!order.prices_hidden && <th className="th">{t("الإجمالي")}</th>}
               <th className="th w-28"><span className="sr-only">{t("إجراءات")}</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
             {order.lines.map((l) => (
               <LineRows key={l.id} line={l} order={order} showMoved={showMoved} editing={editing === l.id}
-                canEdit={canEdit} canSubstitute={canSubstitute}
+                canEdit={canEdit} canSubstitute={canSubstitute} seeInfo={seeInfo}
                 onEdit={() => setEditing(editing === l.id ? null : l.id)} onDone={() => setEditing(null)}
                 onSubstitute={() => setSubFor(l)} onRemove={() => setRemoveFor(l)} />
             ))}
@@ -246,14 +253,14 @@ function LinesCard({ order, canEdit, canSubstitute, showMoved }: { order: Supply
 }
 
 function LineRows({
-  line: l, order, showMoved, editing, canEdit, canSubstitute, onEdit, onDone, onSubstitute, onRemove,
+  line: l, order, showMoved, editing, canEdit, canSubstitute, seeInfo, onEdit, onDone, onSubstitute, onRemove,
 }: {
-  line: SupplyLine; order: SupplyOrder; showMoved: boolean; editing: boolean; canEdit: boolean; canSubstitute: boolean;
+  line: SupplyLine; order: SupplyOrder; showMoved: boolean; editing: boolean; canEdit: boolean; canSubstitute: boolean; seeInfo: boolean;
   onEdit: () => void; onDone: () => void; onSubstitute: () => void; onRemove: () => void;
 }) {
   const t = useT();
   const substituted = l.requested_product && l.requested_product.id !== l.product.id;
-  const cols = showMoved ? 7 : 6;
+  const cols = (showMoved ? 7 : 6) - (order.prices_hidden ? 2 : 0);
   return (
     <>
       <tr className={clsx("hover:bg-canvas/40", editing && "bg-brand-50/40")}>
@@ -292,11 +299,14 @@ function LineRows({
             <Progress done={l.qty_done} total={l.qty_requested} />
           </td>
         )}
-        <td className="td"><span className="num">{money.format(l.price_unit)}</span>
-          {l.discount > 0 && <p className="text-xs text-muted">{t("خصم")} <Num v={l.discount} />%</p>}</td>
-        <td className="td font-semibold"><span className="num">{money.format(l.subtotal)}</span></td>
+        {!order.prices_hidden && <td className="td"><span className="num">{money.format(l.price_unit)}</span>
+          <span className="text-xs text-muted"> / {l.uom}</span>
+          {l.discount > 0 && <p className="text-xs text-muted">{t("خصم")} <Num v={l.discount} />%</p>}
+          {l.taxes.length > 0 && <p className="text-xs text-muted">{l.taxes.join("، ")}</p>}</td>}
+        {!order.prices_hidden && <td className="td font-semibold"><span className="num">{money.format(l.subtotal)}</span></td>}
         <td className="td">
           <div className="flex items-center justify-end gap-0.5">
+            {seeInfo && <InsightButton compact productId={l.product.id} partnerId={order.partner.id} />}
             {canEdit && <button className="btn-ghost px-2 py-1.5" aria-label={t("تعديل")} title={t("تعديل")} onClick={onEdit}><Pencil className="size-4" /></button>}
             {canSubstitute && <button className="btn-ghost px-2 py-1.5" aria-label={t("استبدال")} title={t("استبدال")} onClick={onSubstitute}><ArrowLeftRight className="size-4" /></button>}
             {canEdit && l.qty_done === 0 && <button className="btn-ghost px-2 py-1.5 hover:text-bad" aria-label={t("حذف")} title={t("حذف")} onClick={onRemove}><Trash2 className="size-4" /></button>}
@@ -320,17 +330,26 @@ function EditPanel({ line: l, order, onDone }: { line: SupplyLine; order: Supply
   const [note, setNote] = useState(l.note);
   const [group, setGroup] = useState(l.invoice_group);
   const [reason, setReason] = useState("");
+  const units = l.product.uoms ?? [];
+  const [unit, setUnit] = useState<Uom | undefined>(units.find((u) => u.id === l.uom_id));
   const confirmed = order.state !== "draft";
+  const hidden = !!order.prices_hidden;
+
+  function changeUnit(u: Uom) {
+    if (!hidden) setPrice(String(convertPrice(Number(price), unit, u)));
+    setUnit(u);
+  }
 
   const values: Record<string, number | string> = {};
+  if (unit && unit.id !== l.uom_id) values.uom_id = unit.id;
   if (Number(qty) !== l.qty_requested) values.qty_requested = Number(qty);
-  if (Number(price) !== l.price_unit) values.price_unit = Number(price);
-  if (Number(disc) !== l.discount) values.discount = Number(disc);
+  if (!hidden && Number(price) !== l.price_unit) values.price_unit = Number(price);
+  if (!hidden && Number(disc) !== l.discount) values.discount = Number(disc);
   if (note !== l.note) values.note = note;
   if (group !== l.invoice_group) values.invoice_group = group;
   const newNo = Number(no) !== l.line_no ? Number(no) : undefined;
   const dirty = Object.keys(values).length > 0 || newNo !== undefined;
-  const needsReason = confirmed && ("qty_requested" in values || "price_unit" in values || "discount" in values);
+  const needsReason = confirmed && ("qty_requested" in values || "price_unit" in values || "discount" in values || "uom_id" in values);
   const invalid = !(Number(qty) > 0) || Number(price) < 0 || Number(disc) < 0 || Number(disc) > 100 || (newNo !== undefined && !(newNo >= 1));
 
   async function save() {
@@ -342,11 +361,12 @@ function EditPanel({ line: l, order, onDone }: { line: SupplyLine; order: Supply
   const field = (label: string, node: React.ReactNode, cls = "") => <Field label={label} className={cls}>{node}</Field>;
   return (
     <div role="group" aria-label={t("تعديل السطر")} className="rounded-xl border border-brand-200 bg-surface p-4">
-      <div className="grid gap-3 sm:grid grid-cols-1-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {field(t("رقم السطر"), <input className="input num" type="number" min={1} value={no} onChange={(e) => setNo(e.target.value)} />)}
         {field(t("الكمية"), <input className="input num" type="number" min={0} step="any" value={qty} onChange={(e) => setQty(e.target.value)} />)}
-        {field(t("السعر"), <input className="input num" type="number" min={0} step="any" value={price} onChange={(e) => setPrice(e.target.value)} />)}
-        {field(t("خصم %"), <input className="input num" type="number" min={0} max={100} step="any" value={disc} onChange={(e) => setDisc(e.target.value)} />)}
+        <div><span className="label">{t("الوحدة")}</span><UnitSelect label={t("الوحدة")} uoms={units} value={unit?.id} onChange={changeUnit} className="w-full" /></div>
+        {!hidden && field(t("السعر"), <input className="input num" type="number" min={0} step="any" value={price} onChange={(e) => setPrice(e.target.value)} />)}
+        {!hidden && field(t("خصم %"), <input className="input num" type="number" min={0} max={100} step="any" value={disc} onChange={(e) => setDisc(e.target.value)} />)}
         {field(t("مجموعة الفاتورة"), <input className="input" value={group} onChange={(e) => setGroup(e.target.value)} placeholder={t("مثال: شيبس")} />, "lg:col-span-2")}
         {field(t("ملاحظة على الصنف"), <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />, "sm:col-span-3 lg:col-span-6")}
         {needsReason && field(t("سبب التعديل (يُسجَّل في سجل التعديلات)"), <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("مثال: العميل طلب كمية أكبر")} />, "sm:col-span-3 lg:col-span-6")}
@@ -421,7 +441,7 @@ function RemoveDialog({ order, line, onClose }: { order: SupplyOrder; line: Supp
 }
 
 // ---------------------------------------------------------------- add item
-function AddLine({ order }: { order: SupplyOrder }) {
+function AddLine({ order, seeInfo }: { order: SupplyOrder; seeInfo: boolean }) {
   const t = useT();
   const { run, busy } = useAction();
   const { push } = useToast();
@@ -432,16 +452,24 @@ function AddLine({ order }: { order: SupplyOrder }) {
   const [reason, setReason] = useState("");
   const confirmed = order.state !== "draft";
   const isSale = order.order_type === "sale";
+  const hidden = !!order.prices_hidden;
+  const [unit, setUnit] = useState<Uom | undefined>();
 
   function pick(p: LookupProduct) {
     setProduct(p);
+    const base = p.uoms?.find((u) => u.id === p.uom_id) ?? p.uoms?.[0];
+    setUnit(base);
     setPrice(String(isSale ? p.sale_price : p.cost));
+  }
+  function changeUnit(u: Uom) {
+    setPrice(String(convertPrice(Number(price), unit, u)));
+    setUnit(u);
   }
 
   async function submit() {
     if (!product) return;
     const res = await run(`add-${product.id}-${qty}-${price}-${note}`, (k) =>
-      addLine(order.id, { product_id: product.id, qty_requested: Number(qty), price_unit: price === "" ? undefined : Number(price), note: note || undefined }, reason, k),
+      addLine(order.id, { product_id: product.id, qty_requested: Number(qty), uom_id: unit?.id, price_unit: hidden || price === "" ? undefined : Number(price), note: note || undefined }, reason, k),
       { success: confirmed ? t("أُضيف الصنف، وسيُخطَّط له إذن جديد إن كان للأمر إذن.") : t("أُضيف الصنف.") });
     if (res.ok) { setProduct(null); setQty("1"); setPrice(""); setNote(""); setReason(""); }
     else if (res.code === "validation_error") push("error", res.error);
@@ -450,14 +478,16 @@ function AddLine({ order }: { order: SupplyOrder }) {
   return (
     <section className="card p-4">
       <h2 className="mb-3 flex items-center gap-2 font-extrabold"><Plus className="size-4" />  {t("إضافة صنف")}</h2>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_6rem_8rem]">
+      <div className={clsx("grid grid-cols-1 gap-3", hidden ? "md:grid-cols-[1fr_6rem_9rem]" : "md:grid-cols-[1fr_6rem_9rem_8rem]")}>
         <Field label={t("الصنف")}><ProductPicker onPick={pick} clearOnPick={false} /></Field>
         <Field label={t("الكمية")}><input className="input num" type="number" min={0} step="any" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>
-        <Field label={t("السعر")}><input className="input num" type="number" min={0} step="any" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
-        <Field label={t("ملاحظة على الصنف (اختياري)")} className="md:col-span-3"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-        {confirmed && <Field label={t("سبب الإضافة (يُسجَّل في سجل التعديلات)")} className="md:col-span-3"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("مثال: العميل طلب صنفاً إضافياً")} /></Field>}
+        <div><span className="label">{t("الوحدة")}</span>{product ? <UnitSelect label={t("الوحدة")} uoms={product.uoms} value={unit?.id} onChange={changeUnit} className="w-full" /> : <span className="text-xs text-muted">—</span>}</div>
+        {!hidden && <Field label={t("السعر")}><input className="input num" type="number" min={0} step="any" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>}
+        <Field label={t("ملاحظة على الصنف (اختياري)")} className="md:col-span-full"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+        {confirmed && <Field label={t("سبب الإضافة (يُسجَّل في سجل التعديلات)")} className="md:col-span-full"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("مثال: العميل طلب صنفاً إضافياً")} /></Field>}
       </div>
-      <div className="mt-3 flex justify-end">
+      <div className="mt-3 flex items-center justify-end gap-2">
+        {seeInfo && product && <InsightButton productId={product.id} partnerId={order.partner.id} />}
         <button className="btn-primary" disabled={busy || !product || !(Number(qty) > 0)} onClick={submit}><Plus className="size-4" />  {t("إضافة للأمر")}</button>
       </div>
     </section>
@@ -465,17 +495,28 @@ function AddLine({ order }: { order: SupplyOrder }) {
 }
 
 // ---------------------------------------------------------------- side panels
-function Totals({ order }: { order: SupplyOrder }) {
+function Totals({ order, canSwitch }: { order: SupplyOrder; canSwitch: boolean }) {
   const t = useT();
+  const { run, busy } = useAction();
+  async function switchTaxes(v: boolean) {
+    await run(`taxes-${order.id}-${v}`, (k) => setTaxes(order.id, v, k), { success: v ? t("أصبح الأمر بضرائب.") : t("أصبح الأمر بدون ضرائب.") });
+  }
   return (
     <section className="card p-5">
       <h2 className="mb-3 font-extrabold">{t("الملخص")}</h2>
+      <div className="mb-4">
+        {canSwitch
+          ? <Switch checked={order.with_taxes} disabled={busy} onChange={switchTaxes} label={order.with_taxes ? t("الأمر بضرائب") : t("الأمر بدون ضرائب")}
+              hint={t("يمكن التغيير قبل إنشاء أمر البيع/الشراء أو الفاتورة.")} />
+          : <Badge tone={order.with_taxes ? "brand" : "slate"}>{order.with_taxes ? t("بضرائب") : t("بدون ضرائب")}</Badge>}
+      </div>
+      {order.prices_hidden ? <p className="text-sm text-muted">{t("الأسعار مخفية حسب صلاحياتك.")}</p> : (
       <dl className="space-y-2 text-sm">
         <div className="flex justify-between"><dt className="text-muted">{t("قبل الضريبة")}</dt><dd className="num font-semibold">{money.format(order.amount_untaxed)}</dd></div>
         <div className="flex justify-between"><dt className="text-muted">{t("الضريبة")}</dt><dd className="num font-semibold">{money.format(order.amount_tax)}</dd></div>
         <div className="flex justify-between border-t border-line pt-2 text-base"><dt className="font-bold">{t("الإجمالي")}</dt>
           <dd className="font-extrabold"><span className="num">{money.format(order.amount_total)}</span> <span className="text-xs text-muted">{order.currency}</span></dd></div>
-      </dl>
+      </dl>)}
       <div className="mt-4 flex flex-wrap gap-2"><Fulfillment s={order.fulfillment_state} /><InvoiceBadge s={order.invoice_state} /></div>
       {order.note && <p className="mt-4 rounded-lg bg-canvas p-3 text-sm leading-6">{order.note}</p>}
     </section>
@@ -495,6 +536,7 @@ function Documents({ order, odooUrl, canPrint, can }: { order: SupplyOrder; odoo
               <div className="min-w-0"><p className="truncate font-bold">{d.name || "—"}</p><p className="text-xs text-muted">{t(DOC_KIND[d.kind] ?? d.kind)} · {d.state}</p></div>
               <div className="flex shrink-0 gap-1">
                 {d.model === "stock.picking" && can.includes("warehouse.view") && <a className="btn-ghost px-2 py-1 text-xs font-bold text-brand-700 max-lg:min-h-9" href={`/warehouse/${d.id}`}>{t("فتح")}</a>}
+                {d.model === "account.move" && can.includes("invoices.view") && <a className="btn-ghost px-2 py-1 text-xs font-bold text-brand-700 max-lg:min-h-9" href={`/invoices/${d.id}`}>{t("فتح")}</a>}
                 {canPrint && d.model === "account.move" && <a className="btn-ghost px-2 py-1 text-xs max-lg:min-h-9" target="_blank" rel="noreferrer" href={`/api/print/invoice/html/${d.id}`}>{t("طباعة")}</a>}
                 <a className="btn-ghost px-2 py-1 text-xs max-lg:min-h-9" target="_blank" rel="noreferrer" href={open(d)}>{t("أودو")}</a>
               </div>
@@ -525,5 +567,33 @@ function ChangeLog({ order }: { order: SupplyOrder }) {
         </ol>
       )}
     </section>
+  );
+}
+
+// ---------------------------------------------------------------- returns
+function ReturnDialog({ order, onClose }: { order: SupplyOrder; onClose: () => void }) {
+  const t = useT();
+  const { run, busy } = useAction();
+  const lines = order.lines.filter((l) => l.qty_done > 0);
+  const [qty, setQty] = useState<Record<number, string>>({});
+  const chosen = lines.map((l) => ({ line_id: l.id, quantity: Number(qty[l.id] || 0) })).filter((x) => x.quantity > 0);
+  const tooMuch = lines.some((l) => Number(qty[l.id] || 0) > l.qty_done);
+  async function submit() {
+    const res = await run(`return-${order.id}-${JSON.stringify(chosen)}`, (k) => returnLines(order.id, chosen, k),
+      { success: t("تم المرتجع وأُعيدت الكميات للمخزن.") });
+    if (res.ok) onClose();
+  }
+  return (
+    <Dialog open onClose={onClose} wide title={order.order_type === "sale" ? t("مرتجع من العميل") : t("مرتجع للمورد")}
+      footer={<><button className="btn-secondary" onClick={onClose}>{t("تراجع")}</button>
+        <button className="btn-primary" disabled={busy || chosen.length === 0 || tooMuch} onClick={submit}><Undo2 className="size-4" /> {t("تنفيذ المرتجع")}</button></>}>
+      <p className="mb-3 text-sm text-muted">{t("حدّد الكمية المرتجعة لكل صنف (حتى المنفّذ منه). يُنشأ إذن مرتجع ويُنفَّذ فوراً، ثم يمكن عمل إشعار دائن لما سبقت فوترته.")}</p>
+      <div className="overflow-x-auto"><table className="w-full">
+        <thead className="bg-canvas/60"><tr><th className="th">{t("الصنف")}</th><th className="th">{t("المنفّذ")}</th><th className="th w-36">{t("الكمية المرتجعة")}</th></tr></thead>
+        <tbody className="divide-y divide-line">{lines.map((l) => (
+          <tr key={l.id}><td className="td font-bold">{l.product.name}</td><td className="td"><Num v={l.qty_done} /> <span className="text-xs text-muted">{l.uom}</span></td>
+            <td className="td"><input aria-label={t(`الكمية المرتجعة ${l.product.name}`)} className={clsx("input num", Number(qty[l.id] || 0) > l.qty_done && "border-bad")} type="number" min={0} max={l.qty_done} step="any"
+              value={qty[l.id] ?? ""} onChange={(e) => setQty((q) => ({ ...q, [l.id]: e.target.value }))} /></td></tr>))}</tbody></table></div>
+    </Dialog>
   );
 }

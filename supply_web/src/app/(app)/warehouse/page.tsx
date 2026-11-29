@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import clsx from "clsx";
 import { requirePermission } from "@/lib/auth";
 import { odooPage } from "@/lib/odoo";
@@ -16,7 +16,7 @@ export async function generateMetadata() {
 }
 const PAGE = 25;
 
-const KINDS = [["", "الكل"], ["delivery", "تسليم"], ["receipt", "استلام"]] as const;
+const KINDS = [["", "الكل"], ["delivery", "تسليم"], ["receipt", "استلام"], ["internal", "تحويل بين المخازن"]] as const;
 const STATES = [["ready", "جاهزة للتنفيذ"], ["done", "منفّذة"], ["cancel", "ملغاة"], ["all", "الكل"]] as const;
 const STATE_FILTER: Record<string, string[] | undefined> = {
   ready: ["assigned", "confirmed", "waiting"], done: ["done"], cancel: ["cancel"], all: undefined,
@@ -57,7 +57,8 @@ export default async function WarehousePage({ searchParams }: { searchParams: Pr
   const pages = Math.max(1, Math.ceil(res.total / PAGE));
   return (
     <>
-      <PageHeader title={t("المخزن")} subtitle={t("أذونات التسليم والاستلام: عدّ ما تحرّك فعلاً ثم أكّد")} />
+      <PageHeader title={t("المخزن")} subtitle={t("أذونات التسليم والاستلام والتحويل: عدّ ما تحرّك فعلاً ثم أكّد")}
+        actions={user.permissions.has("warehouse.transfer") && <Link href="/warehouse/transfer" className="btn-primary"><ArrowLeftRight className="size-4" /> {t("تحويل بين المخازن")}</Link>} />
       <div className="card mb-4 space-y-3 p-4">
         <form action="/warehouse" className="relative">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -76,13 +77,13 @@ export default async function WarehousePage({ searchParams }: { searchParams: Pr
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-extrabold text-brand-700">{p.name}</p>
-                  <p className="truncate text-sm font-semibold">{p.partner?.name ?? "—"}</p>
+                  <p className="truncate text-sm font-semibold">{p.kind === "internal" && p.from && p.to ? `${p.from.warehouse} ← ${p.to.warehouse}` : p.partner?.name ?? "—"}</p>
                   {p.backorder_of && <p className="text-xs text-muted">{t("متبقٍ من")} {p.backorder_of.name}</p>}
                 </div>
                 <PickingStateBadge state={p.state} />
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <Badge tone={p.kind === "delivery" ? "brand" : "green"}>{t(KIND[p.kind])}</Badge>
+                <Badge tone={p.kind === "delivery" ? "brand" : p.kind === "internal" ? "amber" : "green"}>{t(KIND[p.kind])}</Badge>
                 {p.supply_order && <Badge>{p.supply_order.name}</Badge>}
               </div>
               <div className="mt-3 flex items-baseline justify-between border-t border-line pt-3 text-xs text-muted">
@@ -106,8 +107,8 @@ export default async function WarehousePage({ searchParams }: { searchParams: Pr
                 <tr key={p.id} className="hover:bg-canvas/50">
                   <td className="td whitespace-nowrap"><Link href={`/warehouse/${p.id}`} className="font-bold text-brand-700 hover:underline">{p.name}</Link>
                     {p.backorder_of && <div className="text-xs text-muted">{t("متبقٍ من")} {p.backorder_of.name}</div>}</td>
-                  <td className="td"><Badge tone={p.kind === "delivery" ? "brand" : "green"}>{t(KIND[p.kind])}</Badge></td>
-                  <td className="td">{p.partner?.name ?? "—"}</td>
+                  <td className="td"><Badge tone={p.kind === "delivery" ? "brand" : p.kind === "internal" ? "amber" : "green"}>{t(KIND[p.kind])}</Badge></td>
+                  <td className="td">{p.kind === "internal" && p.from && p.to ? <span className="whitespace-nowrap">{p.from.warehouse} ← {p.to.warehouse}</span> : p.partner?.name ?? "—"}</td>
                   <td className="td">{p.supply_order ? <Link href={`/orders/${p.supply_order.id}`} className="font-semibold hover:underline">{p.supply_order.name}</Link> : <span className="text-muted">{p.origin || "—"}</span>}</td>
                   <td className="td"><span className="num">{p.move_count}</span></td>
                   <td className="td whitespace-nowrap text-muted">{formatDate(p.state === "done" ? p.date_done : p.scheduled_date)}</td>

@@ -53,7 +53,8 @@
   --color-amber-700: #fcd34d;
   --color-amber-800: #fde68a;
 }
-:root { color-scheme: light; }
+:root:not(.dark) { color-scheme: light; }
+.dark { color-scheme: dark; }
 
 html { background: var(--color-canvas); color: var(--color-ink); }
 body { font-family: var(--font-sans); font-feature-settings: "tnum"; }

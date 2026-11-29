@@ -15,7 +15,10 @@ const partners = [
   { id: 10, name: "شركة النور للتجارة", ref: "C-001", phone: "0100000001" },
   { id: 11, name: "مورد الأمل", ref: "V-001", phone: "0100000002" },
 ];
-const P = (id) => { const { sale_price: _s, cost: _c, ...p } = products.find((x) => x.id === id); return p; };
+const UOMS = { "وحدة": [{ id: 1, name: "وحدة", ratio: 1 }, { id: 2, name: "كرتونة 12", ratio: 12 }], "كجم": [{ id: 3, name: "كجم", ratio: 1 }, { id: 4, name: "جرام", ratio: 0.001 }] };
+for (const p of products) { p.uoms = UOMS[p.uom]; p.uom_id = p.uoms[0].id; }
+products[0].name_en = "Hot Chips";
+const P = (id) => { const { sale_price: _s, cost: _c, name_en: _n, ...p } = products.find((x) => x.id === id); return p; };
 let seq = 100, lineSeq = 1000;
 const orders = new Map();
 const seen = new Map(); // idempotency
@@ -25,7 +28,7 @@ const calls = [];
 function line(o, p, qty, price, extra = {}) {
   const l = { id: ++lineSeq, line_no: o.lines.length + 1, product: P(p), requested_product: P(p), substitution_reason: "",
     origin: o.state === "draft" ? "requested" : "added", note: "", qty_initial: 0, qty_requested: qty, qty_change: 0, qty_done: 0,
-    qty_invoiced: 0, qty_unplanned: qty, uom: "وحدة", price_unit: price, discount: 0, taxes: [], invoice_group: "", lot: null,
+    qty_invoiced: 0, qty_unplanned: qty, uom: "وحدة", uom_id: 1, price_unit: price, discount: 0, taxes: [], invoice_group: "", lot: null,
     lot_name: "", subtotal: qty * price, ...extra };
   o.lines.push(l);
   return l;
@@ -33,10 +36,13 @@ function line(o, p, qty, price, extra = {}) {
 function recompute(o) {
   for (const l of o.lines) {
     l.subtotal = l.qty_requested * l.price_unit * (1 - l.discount / 100);
+    l.taxes = o.with_taxes ? ["ضريبة 14%"] : [];
     l.qty_change = o.state === "draft" ? 0 : l.qty_requested - l.qty_initial;
     l.qty_unplanned = l.qty_requested - l.planned_qty_hidden_or_0;
   }
-  o.amount_untaxed = o.amount_total = o.lines.reduce((s, l) => s + l.subtotal, 0);
+  o.amount_untaxed = o.lines.reduce((s, l) => s + l.subtotal, 0);
+  o.amount_tax = o.with_taxes ? Math.round(o.amount_untaxed * 14) / 100 : 0;
+  o.amount_total = o.amount_untaxed + o.amount_tax;
   o.line_count = o.lines.length;
   const done = o.lines.reduce((s, l) => s + l.qty_done, 0), want = o.lines.reduce((s, l) => s + l.qty_requested, 0);
   o.fulfillment_state = done === 0 ? "none" : done >= want ? "done" : "partial";
@@ -48,6 +54,9 @@ function recompute(o) {
     if (o.lines.some((l) => l.qty_unplanned > 0)) a.push("prepare_transfer");
     if (done > invd) a.push("create_invoice"); }
   if (o.state === "cancel") a.push("reset_draft");
+  if (["confirmed", "closed"].includes(o.state) && done > 0) a.push("return");
+  if (["confirmed", "closed"].includes(o.state) && invd > done) a.push("create_credit_note");
+  if (["draft", "confirmed"].includes(o.state) && !o.documents.some((d) => d.model !== "stock.picking")) a.push("set_taxes");
   if (["draft", "confirmed"].includes(o.state)) a.push(o.order_type === "sale" ? "create_sale_order" : "create_purchase_order");
   o.allowed_actions = a;
 }
@@ -56,13 +65,14 @@ function newOrder(body, state = "draft") {
   const o = { id, name: `SUP/2026/${String(id).padStart(5, "0")}`, supply_ref: body.supply_ref ?? "", order_type: body.order_type, state,
     fulfillment_state: "none", invoice_state: "nothing", partner: partners.find((p) => p.id === body.partner_id) ?? partners[0],
     currency: "EGP", date_order: new Date().toISOString().replace(/\.\d+Z/, "Z"), amount_untaxed: 0, amount_tax: 0, amount_total: 0,
-    note: body.note ?? "", line_count: 0, linked_supply_id: null, lines: [], documents: [], change_log: [], allowed_actions: [], grouping_warning: "" };
-  for (const l of body.lines ?? []) line(o, l.product_id, l.qty_requested, l.price_unit ?? products.find((p) => p.id === l.product_id).sale_price, { note: l.note ?? "" });
+    note: body.note ?? "", line_count: 0, linked_supply_id: null, with_taxes: !!body.with_taxes, lines: [], documents: [], change_log: [], allowed_actions: [], grouping_warning: "" };
+  for (const l of body.lines ?? []) line(o, l.product_id, l.qty_requested, l.price_unit ?? products.find((p) => p.id === l.product_id).sale_price, { note: l.note ?? "", ...(l.uom_id ? unitOf(l.product_id, l.uom_id) : {}) });
   for (const l of o.lines) l.planned_qty_hidden_or_0 = 0;
   orders.set(id, o);
   recompute(o);
   return o;
 }
+function unitOf(productId, uomId) { const u = products.find((p) => p.id === productId).uoms.find((x) => x.id === uomId); if (!u) throw new Err("validation_error", "وحدة غير مناسبة.", "uom_id"); return { uom: u.name, uom_id: u.id }; }
 const clean = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k === "planned_qty_hidden_or_0" ? undefined : v)));
 const summary = (o) => { const c = clean(o); for (const k of ["lines", "documents", "change_log", "allowed_actions", "grouping_warning"]) delete c[k]; return c; };
 const log = (o, type, item, old, nw, reason, user) => o.change_log.unshift({ date: new Date().toISOString(), type, item, old, new: nw, reason: reason ?? "", user: "Integration", app_user: user ?? "" });
@@ -87,7 +97,8 @@ function makePicking(o, items, backorderOf = null) {
 const pEntry = (e, i) => ({ id: i + 1, quantity: e.quantity, lot_name: e.lot ? "" : e.lot_name ?? "", lot: e.lot ?? null });
 const pickingData = (p, detail = true) => {
   const base = { id: p.id, name: p.name, state: p.state, kind: p.kind, partner: p.partner, origin: p.origin, scheduled_date: p.scheduled_date, date_done: p.date_done,
-    supply_order: { id: p.order.id, name: p.order.name, supply_ref: p.order.supply_ref }, backorder_of: p.backorder_of ? { id: p.backorder_of.id, name: p.backorder_of.name } : null, move_count: p.moves.length };
+    supply_order: p.order.id ? { id: p.order.id, name: p.order.name, supply_ref: p.order.supply_ref } : null, backorder_of: p.backorder_of ? { id: p.backorder_of.id, name: p.backorder_of.name } : null, move_count: p.moves.length,
+    from: p.from, to: p.to };
   if (!detail) return base;
   const open = p.state === "assigned";
   return { ...base, moves: p.moves.map((m) => ({ id: m.id, line_no: m.line_no, note: "", state: m.state, product: m.product, uom: m.uom, demand: m.demand, quantity: m.quantity,
@@ -134,8 +145,90 @@ function dashboard(b) {
   if (want("rebates")) out.rebates = { by_state: { draft: 1200, confirmed: 800, settled: 3500 }, open_by_kind: { sale: 1500, purchase: 500 } };
   return out;
 }
+const invoices = new Map();
+const warehouses = [{ id: 1, name: "المخزن الرئيسي", code: "WH", location: { id: 8, name: "WH/Stock" } }, { id: 2, name: "فرع الإسكندرية", code: "ALX", location: { id: 18, name: "ALX/Stock" } }];
+const workflow = { auto_delivery: false, auto_receipt: false, auto_invoice: false, auto_post_invoice: false };
+const invoiceData = (i, detail = true) => {
+  const amount = i.lines.reduce((s, l) => s + l.subtotal, 0);
+  const base = { id: i.doc.id, name: i.doc.name, kind: i.doc.kind, state: i.doc.state === "draft" ? "draft" : "posted", payment_state: "not_paid", partner: i.order.partner,
+    date: "2026-11-29", due: "2026-12-29", ref: "", origin: i.order.name, currency: "EGP", amount_untaxed: amount, amount_tax: 0, amount_total: amount, amount_residual: amount,
+    supply_order: { id: i.order.id, name: i.order.name } };
+  return detail ? { ...base, lines: i.lines, narration: "" } : base;
+};
+const trades = new Map();
+function tradeData(o) {
+  const lines = o.lines.map((l) => ({ ...l, subtotal: l.quantity * l.price_unit * (1 - l.discount / 100), total: l.quantity * l.price_unit, taxes: o.with_taxes ? ["ضريبة 14%"] : [] }));
+  const untaxed = lines.reduce((s, l) => s + l.subtotal, 0), tax = o.with_taxes ? Math.round(untaxed * 14) / 100 : 0;
+  const confirmed = ["sale", "purchase"].includes(o.state), draft = ["draft", "sent"].includes(o.state);
+  const moved = lines.some((l) => l.qty_moved > 0);
+  const a = ["print"];
+  if (draft) a.push("edit", "add_line", "remove_line", "confirm", "cancel", "set_taxes");
+  if (confirmed) { a.push("edit", "add_line"); if (lines.some((l) => l.qty_moved > l.qty_invoiced)) a.push("create_invoice"); if (!moved) a.push("cancel"); if (moved) a.push("return"); }
+  if (o.state === "cancel") a.push("draft");
+  return { id: o.id, name: o.name, kind: o.kind, state: o.state, partner: o.partner, date_order: o.date, currency: "EGP", partner_ref: o.partner_ref, note: o.note,
+    amount_untaxed: untaxed, amount_tax: tax, amount_total: untaxed + tax, invoice_status: lines.some((l) => l.qty_moved > l.qty_invoiced) ? "to invoice" : confirmed ? "invoiced" : "no",
+    move_status: lines.every((l) => l.qty_moved >= l.quantity) ? "full" : moved ? "partial" : "pending", with_taxes: o.with_taxes, locked: false, supply_order: null,
+    line_count: lines.length, lines, pickings: o.pickings, invoices: o.invoices, allowed_actions: a };
+}
+const tradeGet = (b) => { const o = trades.get(b.id ?? b.order_id); if (!o) throw new Err("not_found", "السجل لم يعد موجوداً."); return o; };
+const tradeLine = (b) => { for (const o of trades.values()) { const l = o.lines.find((x) => x.id === b.line_id); if (l) return [o, l]; } throw new Err("not_found", "السطر غير موجود."); };
+const newTradeLine = (l) => { const p = products.find((x) => x.id === l.product_id); const u = l.uom_id ? unitOf(p.id, l.uom_id) : { uom: p.uom, uom_id: p.uom_id };
+  return { id: ++lineSeq, product: P(p.id), note: "", lot: null, lot_name: "", quantity: l.quantity, ...u, qty_moved: 0, qty_invoiced: 0, price_unit: l.price_unit ?? p.sale_price, discount: l.discount ?? 0 }; };
 const handlers = {
   dashboard: (b) => dashboard(b),
+  trade_search: (b) => { const d = [...trades.values()].filter((o) => o.kind === b.kind).reverse().map((o) => { const x = tradeData(o); delete x.lines; return x; }); return { page: { total: d.length, offset: 0, limit: 25 }, data: d }; },
+  trade_read: (b) => tradeData(tradeGet(b)),
+  trade_create: (b) => { const id = ++seq; const o = { id, kind: b.kind, name: `${b.kind === "sale" ? "S" : "P"}${String(id).padStart(5, "0")}`, state: "draft",
+    partner: partners.find((p) => p.id === b.partner_id), date: new Date().toISOString(), partner_ref: b.partner_ref ?? "", note: b.note ?? "", with_taxes: !!b.with_taxes,
+    lines: b.lines.map(newTradeLine), pickings: [], invoices: [] }; trades.set(id, o); return tradeData(o); },
+  trade_line_add: (b) => { const o = tradeGet(b); o.lines.push(newTradeLine(b.line)); return tradeData(o); },
+  trade_line_update: (b) => { const [o, l] = tradeLine(b); const v = b.values; if (v.uom_id) Object.assign(l, unitOf(l.product.id, v.uom_id));
+    Object.assign(l, { quantity: v.quantity ?? l.quantity, price_unit: v.price_unit ?? l.price_unit, discount: v.discount ?? l.discount }); return tradeData(o); },
+  trade_line_remove: (b) => { const [o, l] = tradeLine(b); o.lines.splice(o.lines.indexOf(l), 1); return tradeData(o); },
+  trade_scan: (b) => { const o = tradeGet(b); const p = products.find((x) => x.barcode === b.code || x.code === b.code);
+    const lots = { "LOT-A1": 3 };
+    if (p) { const l = o.lines.find((x) => x.product.id === p.id && !x.lot); if (l) l.quantity += 1; else o.lines.push(newTradeLine({ product_id: p.id, quantity: 1 }));
+      return { outcome: l ? "quantity_increased" : "product_added", message: "", order: tradeData(o) }; }
+    if (lots[b.code]) { const pid = lots[b.code]; const l = o.lines.find((x) => x.product.id === pid && !x.lot);
+      if (l) { l.lot = { id: 1, name: b.code, expiration_date: null }; return { outcome: "lot_attached", message: "", order: tradeData(o) }; }
+      const n = newTradeLine({ product_id: pid, quantity: 1 }); n.lot = { id: 1, name: b.code, expiration_date: null }; o.lines.push(n); return { outcome: "lot_added", message: "", order: tradeData(o) }; }
+    return { outcome: "unknown", message: `لا يوجد شيء بالكود «${b.code}».`, order: tradeData(o) }; },
+  trade_set_taxes: (b) => { const o = tradeGet(b); o.with_taxes = !!b.with_taxes; return tradeData(o); },
+  trade_action: (b) => { const o = tradeGet(b);
+    if (b.action === "confirm") { o.state = o.kind; const id = ++seq; o.pickings.push({ id, name: `WH/${o.kind === "sale" ? "OUT" : "IN"}/${id}`, state: "assigned", kind: o.kind === "sale" ? "delivery" : "receipt" });
+      if (workflow.auto_delivery && o.kind === "sale") { o.lines.forEach((l) => (l.qty_moved = l.quantity)); o.pickings.at(-1).state = "done"; } }
+    else if (b.action === "cancel") o.state = "cancel";
+    else if (b.action === "draft") o.state = "draft";
+    else if (b.action === "create_invoice") { o.lines.forEach((l) => (l.qty_invoiced = l.qty_moved)); o.invoices.push({ id: ++seq, name: `INV/2026/${seq}`, state: "draft", move_type: o.kind === "sale" ? "out_invoice" : "in_invoice", amount_total: 0, payment_state: "not_paid" }); }
+    return tradeData(o); },
+  trade_return: (b) => { const o = tradeGet(b); for (const it of b.lines) { const l = o.lines.find((x) => x.id === it.line_id); l.qty_moved -= it.quantity; }
+    const id = ++seq; o.pickings.push({ id, name: `WH/RET/${id}`, state: "done", kind: o.kind === "sale" ? "receipt" : "delivery" }); return tradeData(o); },
+  order_set_taxes: (b) => { const o = orders.get(b.id); if (o.documents.some((d) => d.model !== "stock.picking")) throw new Err("user_error", "لم يعد ممكناً تغيير الضرائب."); o.with_taxes = !!b.with_taxes; recompute(o); return clean(o); },
+  order_return: (b) => {
+    const o = orders.get(b.id);
+    for (const it of b.lines) { const l = o.lines.find((x) => x.id === it.line_id); if (!l || it.quantity > l.qty_done) throw new Err("user_error", `${l?.product.name}: لا يمكن إرجاع أكثر من المنفّذ.`); l.qty_done -= it.quantity; l.planned_qty_hidden_or_0 -= it.quantity; }
+    const id = ++seq; const d = { model: "stock.picking", id, name: `WH/RET/${id}`, state: "done", kind: o.order_type === "sale" ? "receipt" : "delivery" };
+    o.documents.push(d); recompute(o); const r = clean(o); r.created = { model: d.model, id, name: d.name }; return r;
+  },
+  product_insight: (b) => { const p = products.find((x) => x.id === b.product_id); return { product: P(p.id), cost: p.cost, sale_price: p.sale_price, currency: "EGP", on_hand: 120, forecast: 95,
+    vendor_prices: [{ partner: partners[1], price: p.cost - 0.5, min_qty: 50, currency: "EGP", delay: 3, date_start: null, date_end: null }],
+    purchase_history: [{ order: { id: 9, name: "P00009" }, partner: partners[1], date: "2026-11-01T10:00:00Z", price_unit: p.cost, discount: 0, quantity: 100, uom: p.uom, currency: "EGP", same_partner: b.partner_id === partners[1].id }],
+    sale_history: [{ order: { id: 7, name: "S00007" }, partner: partners[0], date: "2026-11-10T10:00:00Z", price_unit: p.sale_price, discount: 0, quantity: 40, uom: p.uom, currency: "EGP", same_partner: b.partner_id === partners[0].id }] }; },
+  warehouse_list: () => warehouses,
+  transfer_create: (b) => {
+    if (b.from_warehouse_id === b.to_warehouse_id) throw new Err("validation_error", "اختر مخزنين مختلفين.", "to_warehouse_id");
+    const a = warehouses.find((w) => w.id === b.from_warehouse_id), c = warehouses.find((w) => w.id === b.to_warehouse_id);
+    const fake = { id: 0, name: "", partner: null, supply_ref: "", lines: [], documents: [], change_log: [], state: "confirmed", order_type: "sale" };
+    const id = ++seq;
+    const p = { id, name: `WH/INT/${String(id).padStart(5, "0")}`, state: "assigned", kind: "internal", order: fake, partner: null, origin: `${a.code} → ${c.code}`,
+      scheduled_date: new Date().toISOString(), date_done: null, backorder_of: null, from: { id: a.location.id, name: a.location.name, warehouse: a.name }, to: { id: c.location.id, name: c.location.name, warehouse: c.name },
+      moves: b.lines.map((l) => { const prod = P(l.product_id); const fl = { id: 0, qty_done: 0, planned_qty_hidden_or_0: 0 }; return { id: ++seq, line: fl, line_no: 0, product: prod, uom: prod.uom, demand: l.quantity, quantity: 0, entries: [], state: "assigned" }; }) };
+    pickings.set(id, p); return pickingData(p);
+  },
+  invoice_search: (b) => { const d = [...invoices.values()].filter((i) => (b.kind === "vendor") === (i.doc.kind === "vendor_bill")).map((i) => invoiceData(i, false)); return { page: { total: d.length, offset: 0, limit: 25 }, data: d }; },
+  invoice_read: (b) => { const i = invoices.get(b.id); if (!i) throw new Err("not_found", "السجل لم يعد موجوداً."); return invoiceData(i); },
+  workflow_settings: () => ({ ...workflow }),
+  workflow_settings_save: (b) => { Object.assign(workflow, b.values); return { ...workflow }; },
   info: (b, ctx) => ({ version: "20.0", major: 20, edition: "enterprise", database: "mock_db", languages: LANGS,
     modules: Object.fromEntries(SUITE.map((n) => [n, { state: "installed", version: "20.0.1.0.0" }])),
     service_user: { id: 7, login: "supply_integration", name: "Supply Integration", configured: true, is_service_user: ctx.bearer === `Bearer ${KEY}` },
@@ -230,8 +323,16 @@ const handlers = {
     } else if (a === "create_invoice") {
       const todo = o.lines.filter((l) => l.qty_done > l.qty_invoiced);
       if (!todo.length) throw new Err("user_error", "لا شيء للفوترة: لا توجد كمية منفذة غير مفوترة.");
+      const invLines = todo.map((l) => ({ id: ++seq, product: l.product, label: l.product.name, quantity: l.qty_done - l.qty_invoiced, uom: l.uom, price_unit: l.price_unit, discount: 0, taxes: l.taxes, subtotal: (l.qty_done - l.qty_invoiced) * l.price_unit, total: (l.qty_done - l.qty_invoiced) * l.price_unit }));
       todo.forEach((l) => (l.qty_invoiced = l.qty_done));
       const d = { model: "account.move", id: ++seq, name: `INV/2026/${seq}`, state: "draft", kind: o.order_type === "sale" ? "invoice" : "vendor_bill" };
+      invoices.set(d.id, { order: o, doc: d, lines: invLines });
+      o.documents.push(d); recompute(o); const r = clean(o); r.created = { model: d.model, id: d.id, name: d.name }; return r;
+    } else if (a === "create_credit_note") {
+      const todo = o.lines.filter((l) => l.qty_invoiced > l.qty_done);
+      if (!todo.length) throw new Err("user_error", "لا شيء للإشعار الدائن.");
+      todo.forEach((l) => (l.qty_invoiced = l.qty_done));
+      const d = { model: "account.move", id: ++seq, name: `RINV/2026/${seq}`, state: "draft", kind: "credit_note" };
       o.documents.push(d); recompute(o); const r = clean(o); r.created = { model: d.model, id: d.id, name: d.name }; return r;
     } else if (a === "create_sale_order" || a === "create_purchase_order") {
       const d = { model: a === "create_sale_order" ? "sale.order" : "purchase.order", id: ++seq, name: `${a === "create_sale_order" ? "S" : "P"}${seq}`, state: "draft", kind: a === "create_sale_order" ? "sale" : "purchase" };
@@ -240,7 +341,7 @@ const handlers = {
     void ctx; recompute(o); return clean(o);
   },
   line_add: (b, ctx) => {
-    const o = orders.get(b.order_id); const l = line(o, b.line.product_id, b.line.qty_requested, b.line.price_unit ?? 10, { note: b.line.note ?? "" });
+    const o = orders.get(b.order_id); const l = line(o, b.line.product_id, b.line.qty_requested, b.line.price_unit ?? 10, { note: b.line.note ?? "", ...(b.line.uom_id ? unitOf(b.line.product_id, b.line.uom_id) : {}) });
     l.planned_qty_hidden_or_0 = 0;
     if (o.state !== "draft") { l.origin = "added"; log(o, "add", l.product.name, "", String(l.qty_requested), b.reason, ctx.ext?.name); }
     recompute(o); return clean(o);
@@ -249,6 +350,7 @@ const handlers = {
     const l = [...orders.values()].flatMap((o) => o.lines.map((x) => [o, x])).find(([, x]) => x.id === b.line_id); if (!l) throw new Err("not_found", "السطر غير موجود.");
     const [o, x] = l; const v = b.values ?? {};
     if (v.qty_requested !== undefined && o.state !== "draft") { if (v.qty_requested < x.qty_done) throw new Err("user_error", `${x.product.name}: تم تحريك ${x.qty_done} بالفعل، ولا يمكن أن تقل الكمية عن ذلك.`); log(o, "qty", x.product.name, String(x.qty_requested), String(v.qty_requested), b.reason, ctx.ext?.name); }
+    if (v.uom_id) Object.assign(x, unitOf(x.product.id, v.uom_id));
     Object.assign(x, { qty_requested: v.qty_requested ?? x.qty_requested, price_unit: v.price_unit ?? x.price_unit, discount: v.discount ?? x.discount, note: v.note ?? x.note, invoice_group: v.invoice_group ?? x.invoice_group });
     if (b.line_no) { o.lines.splice(o.lines.indexOf(x), 1); o.lines.splice(b.line_no - 1, 0, x); o.lines.forEach((y, i) => (y.line_no = i + 1)); }
     recompute(o); return clean(o);
@@ -274,8 +376,11 @@ const handlers = {
   },
   lookup: (b) => {
     const q = (b.query ?? "").trim();
-    if (b.kind === "product") return products.filter((p) => p.name.includes(q) || p.code.includes(q) || p.barcode === q);
-    if (b.kind === "partner") return partners.filter((p) => p.name.includes(q) || p.ref.includes(q));
+    const fold = (x) => x.replace(/[اأإآ]/g, "ا").replace(/[ىي]/g, "ي").replace(/[ةه]/g, "ه").toLowerCase();
+    const has = (x) => fold(x ?? "").includes(fold(q));
+    if (b.kind === "product") return products.filter((p) => !q || has(p.name) || has(p.name_en) || p.code.includes(q) || p.barcode === q).map(({ name_en: _n, ...p }) => p);
+    if (b.kind === "partner") return partners.filter((p) => !q || has(p.name) || p.ref.includes(q));
+    if (b.kind === "lot") return q === "LOT-A1" ? [{ id: 1, name: "LOT-A1", product: P(3), expiration_date: null }] : [];
     return [];
   },
   alerts: (b) => {

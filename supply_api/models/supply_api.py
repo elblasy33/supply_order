@@ -39,6 +39,11 @@ ROLE_MATRIX = {
     'picking_validate': {'warehouse', 'manager'},
     'picking_return': {'warehouse', 'manager'},
     'picking_cancel': {'warehouse', 'manager'},
+    'transfer_create': {'warehouse', 'manager'},
+    'set_taxes': {'sales', 'manager'},
+    'return': {'warehouse', 'manager'},
+    'create_credit_note': {'accountant', 'manager'},
+    'workflow_settings': {'manager'},
 }
 # After confirmation the sales role can no longer change items (warehouse and managers can).
 DRAFT_ONLY_ROLES = {'sales'}
@@ -166,8 +171,22 @@ class SupplyApi(models.AbstractModel):
         if not product:
             return None
         return {'id': product.id, 'name': product.display_name, 'barcode': product.barcode or '',
-                'tracking': product.tracking or 'none', 'uom': product.uom_id.name,
-                'code': product.default_code or ''}
+                'tracking': product.tracking or 'none', 'uom': product.uom_id.name, 'uom_id': product.uom_id.id,
+                'uoms': self._uoms(product), 'code': product.default_code or ''}
+
+    def _uoms(self, product):
+        """Units the item can be counted in: its own unit first, its packagings, then the other units of the
+        same family. ``ratio`` = how many of the item's own unit one of that unit holds (price multiplier)."""
+        base = product.uom_id
+        if not base:
+            return []
+        cache = self.env.context.get('_uom_cache')
+        if cache is None:
+            cache = {}
+        if base.id not in cache:
+            cache[base.id] = self.env['uom.uom'].search([]).filtered(lambda u: u._has_common_reference(base))
+        units = base | product.uom_ids.filtered(lambda u: u._has_common_reference(base)) | cache[base.id]
+        return [{'id': u.id, 'name': u.name, 'ratio': u._compute_quantity(1, base, round=False)} for u in units]
 
     def _line(self, line):
         lot = line.lot_id
@@ -178,7 +197,7 @@ class SupplyApi(models.AbstractModel):
             'origin': line.line_origin, 'note': line.line_note or '',
             'qty_initial': line.qty_initial, 'qty_requested': line.qty_requested, 'qty_change': line.qty_change,
             'qty_done': line.qty_done, 'qty_invoiced': line.qty_invoiced, 'qty_unplanned': line.qty_unplanned,
-            'uom': line.uom_id.name, 'price_unit': line.price_unit, 'discount': line.discount,
+            'uom': line.uom_id.name, 'uom_id': line.uom_id.id, 'price_unit': line.price_unit, 'discount': line.discount,
             'taxes': line.tax_ids.mapped('name'), 'invoice_group': line.invoice_group_name or '',
             'lot': {'id': lot.id, 'name': lot.name, 'expiration_date': self._iso(lot.expiration_date)} if lot else None,
             'lot_name': line.lot_name or '', 'subtotal': line.price_subtotal,
@@ -223,6 +242,13 @@ class SupplyApi(models.AbstractModel):
                 actions.append('cancel')
         elif order.state == 'cancel':
             actions.append('reset_draft')
+        if order.state in ('confirmed', 'closed') and any(l.qty_done > 0 for l in order.line_ids):
+            actions.append('return')
+        if order.state in ('confirmed', 'closed') and order.line_ids._get_refundable():
+            actions.append('create_credit_note')
+        if order.state in ('draft', 'confirmed') and not live_sales and not live_purchases \
+                and not order.invoice_ids.filtered(lambda m: m.state != 'cancel'):
+            actions.append('set_taxes')
         if order.state in ('draft', 'confirmed'):
             if order.order_type == 'sale' and not live_sales:
                 actions.append('create_sale_order')
@@ -239,7 +265,7 @@ class SupplyApi(models.AbstractModel):
             'partner': {'id': order.partner_id.id, 'name': order.partner_id.name},
             'currency': order.currency_id.name, 'date_order': self._iso(order.date_order),
             'amount_untaxed': order.amount_untaxed, 'amount_tax': order.amount_tax, 'amount_total': order.amount_total,
-            'note': order.note or '', 'line_count': len(order.line_ids),
+            'note': order.note or '', 'line_count': len(order.line_ids), 'with_taxes': order.with_taxes,
             'linked_supply_id': order.linked_supply_id.id or None,
         }
         if detail:
@@ -268,7 +294,7 @@ class SupplyApi(models.AbstractModel):
     LINE_FIELDS = {
         'product_id': 'product_id', 'qty_requested': 'qty_requested', 'price_unit': 'price_unit',
         'discount': 'discount', 'note': 'line_note', 'invoice_group': 'invoice_group_name',
-        'lot_id': 'lot_id', 'lot_name': 'lot_name',
+        'lot_id': 'lot_id', 'lot_name': 'lot_name', 'uom_id': 'uom_id',
     }
 
     def _line_vals(self, values):
@@ -312,13 +338,14 @@ class SupplyApi(models.AbstractModel):
 
     @api.model
     @endpoint(write=True)
-    def order_create(self, partner_id, order_type, supply_ref=None, linked_supply_id=None, note=None, lines=None):
+    def order_create(self, partner_id, order_type, supply_ref=None, linked_supply_id=None, note=None, lines=None,
+                     with_taxes=False):
         self._require('order_create')
         if order_type not in ('sale', 'purchase'):
             raise ApiError('validation_error', _("order_type must be 'sale' or 'purchase'."), 'order_type')
         self._get('res.partner', partner_id, 'partner_id')
         vals = {'partner_id': partner_id, 'order_type': order_type, 'supply_ref': supply_ref or False,
-                'note': note or False}
+                'note': note or False, 'with_taxes': bool(with_taxes)}
         if linked_supply_id:
             vals['linked_supply_id'] = self._get('supply.order', linked_supply_id, 'linked_supply_id').id
         vals['line_ids'] = [(0, 0, self._line_vals(l)) for l in (lines or [])]
@@ -338,7 +365,7 @@ class SupplyApi(models.AbstractModel):
         'confirm': 'action_confirm', 'cancel': 'action_cancel', 'close': 'action_close',
         'reset_draft': 'action_reset_draft', 'prepare_transfer': 'action_prepare_transfer',
         'create_sale_order': 'action_create_sale_order', 'create_purchase_order': 'action_create_purchase_order',
-        'create_invoice': 'action_create_invoice',
+        'create_invoice': 'action_create_invoice', 'create_credit_note': 'action_create_credit_note',
     }
 
     @api.model
@@ -510,23 +537,54 @@ class SupplyApi(models.AbstractModel):
     # ------------------------------------------------------------------
     # autocomplete
     # ------------------------------------------------------------------
+    # Arabic letters people type in more than one way (أ/إ/آ/ا, ى/ي, ة/ه): any of them matches the others
+    _FOLD = str.maketrans({c: '_' for c in 'اأإآٱىيةه'})
+
+    def _like(self, query):
+        """``=ilike`` pattern for ``query``: wildcards typed by the user are literal, Arabic variants match."""
+        q = query.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+        return '%' + q.translate(self._FOLD) + '%'
+
+    def _search_any_language(self, model, text_fields, exact_fields, query, base, limit, order):
+        """Search ``text_fields`` in every installed language (a product named in Arabic is found by its
+        English name too) plus ``exact_fields``; results keep the caller's language for display."""
+        Model = self.env[model]
+        if not query:
+            return Model.search(base, limit=limit, order=order)
+        pattern = self._like(query)
+        found = Model.browse()
+        langs = self.env['res.lang'].sudo().search([]).mapped('code') or [self.env.lang or 'en_US']
+        exact = Domain.OR([Domain(f, 'ilike', query) for f in exact_fields]) if exact_fields else Domain.FALSE
+        for lang in langs:
+            domain = Domain(base) & (Domain.OR([Domain(f, '=ilike', pattern) for f in text_fields]) | exact)
+            found |= Model.with_context(lang=lang).search(domain, limit=limit, order=order)
+            if len(found) >= limit:
+                break
+        return Model.browse(found.ids[:limit])
+
     @api.model
     @api.readonly
     @endpoint()
-    def lookup(self, kind, query, limit=20):
+    def lookup(self, kind, query=None, limit=20, role=None):
+        """Autocomplete. An empty ``query`` lists the first items (shown as soon as the field gets focus).
+        ``role`` (customer/vendor) puts the matching partners first."""
         limit = max(1, min(int(limit or 20), 50))
         query = (query or '').strip()
+        ctx_self = self.with_context(_uom_cache={})
         if kind == 'product':
-            domain = Domain('type', '=', 'consu') & (
-                Domain('name', 'ilike', query) | Domain('default_code', 'ilike', query) | Domain('barcode', '=', query))
-            return [dict(self._product(p), code=p.default_code or '', sale_price=p.lst_price, cost=p.standard_price)
-                    for p in self.env['product.product'].search(domain, limit=limit)]
+            products = self._search_any_language(
+                'product.product', ['name'], ['default_code', 'barcode'], query,
+                [('type', '=', 'consu')],
+                limit, 'default_code, name, id')
+            return [dict(ctx_self._product(p), sale_price=p.lst_price, cost=p.standard_price) for p in products]
         if kind == 'partner':
-            domain = Domain('name', 'ilike', query) | Domain('ref', 'ilike', query) | Domain('phone', 'ilike', query)
-            return [{'id': p.id, 'name': p.name, 'ref': p.ref or '', 'phone': p.phone or ''}
-                    for p in self.env['res.partner'].search(domain, limit=limit)]
+            order = {'customer': 'customer_rank desc, name', 'vendor': 'supplier_rank desc, name'}.get(role, 'name')
+            partners = self._search_any_language(
+                'res.partner', ['name', 'complete_name'], ['ref', 'phone', 'email', 'vat'], query,
+                [('active', '=', True)], limit, order)
+            return [{'id': p.id, 'name': p.name, 'ref': p.ref or '', 'phone': p.phone or ''} for p in partners]
         if kind == 'lot':
-            return [{'id': l.id, 'name': l.name, 'product': self._product(l.product_id),
+            return [{'id': l.id, 'name': l.name, 'product': ctx_self._product(l.product_id),
                      'expiration_date': self._iso(l.expiration_date)}
                     for l in self.env['stock.lot'].search([('name', 'ilike', query)], limit=limit)]
         raise ApiError('validation_error', _("kind must be product, partner or lot."), 'kind')
@@ -710,6 +768,8 @@ class SupplyApiWarehouse(models.AbstractModel):
 
     def _picking_data(self, picking, detail=True):
         kind = {'outgoing': 'delivery', 'incoming': 'receipt'}.get(picking.picking_type_code, 'internal')
+        source_wh = picking.location_id.warehouse_id
+        dest_wh = picking.location_dest_id.warehouse_id
         open_moves = picking.move_ids.filtered(lambda m: m.state not in ('done', 'cancel'))
         data = {
             'id': picking.id, 'name': picking.name, 'state': picking.state, 'kind': kind,
@@ -720,6 +780,11 @@ class SupplyApiWarehouse(models.AbstractModel):
                              'supply_ref': picking.supply_order_id.supply_ref or ''} if picking.supply_order_id else None,
             'backorder_of': {'id': picking.backorder_id.id, 'name': picking.backorder_id.name} if picking.backorder_id else None,
             'move_count': len(picking.move_ids),
+            'from': {'id': picking.location_id.id, 'name': picking.location_id.display_name,
+                     'warehouse': source_wh.name or ''},
+            'to': {'id': picking.location_dest_id.id, 'name': picking.location_dest_id.display_name,
+                   'warehouse': dest_wh.name or ''},
+            'note': picking.note and str(picking.note) or '',
         }
         if detail:
             done_moves = picking.move_ids.filtered(lambda m: m.state == 'done')
@@ -743,9 +808,9 @@ class SupplyApiWarehouse(models.AbstractModel):
     @api.readonly
     @endpoint()
     def picking_search(self, query=None, kind=None, state=None, supply_order_id=None, offset=0, limit=50):
-        domain = Domain('picking_type_code', 'in', ['incoming', 'outgoing'])
-        if kind in ('delivery', 'receipt'):
-            domain &= Domain('picking_type_code', '=', 'outgoing' if kind == 'delivery' else 'incoming')
+        domain = Domain('picking_type_code', 'in', ['incoming', 'outgoing', 'internal'])
+        if kind in ('delivery', 'receipt', 'internal'):
+            domain &= Domain('picking_type_code', '=', {'delivery': 'outgoing', 'receipt': 'incoming'}.get(kind, kind))
         if state:
             domain &= Domain('state', 'in', state)
         if supply_order_id:
@@ -778,7 +843,7 @@ class SupplyApiWarehouse(models.AbstractModel):
         Lot = self.env['stock.lot']
         product = move.product_id
         tracked = bool(product.tracking)
-        outgoing = move.picking_id.picking_type_code == 'outgoing'
+        outgoing = move.picking_id.picking_type_code in ('outgoing', 'internal')  # lots must already exist
         clean = []
         for entry in entries:
             qty = float(entry.get('quantity') or 0)
