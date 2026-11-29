@@ -201,7 +201,7 @@
 <div class="section newpage">
   <h1>٨. السيناريوهات حسب الدور</h1>
   <p>لكل دور سيناريوهاته؛ ويُنصح أن يجرّب كل مشارك سيناريوهات دوره <b>ثم</b> يطّلع على سيناريوهات الأدوار الأخرى ليفهم الدورة كاملة. «حرج» يعني أنه لا يمكن اعتماد النظام دون نجاحه.</p>
-  <table><thead><tr><th>الدور</th><th>السيناريوهات</th><th>منها حرجة</th><th>الدقائق التقريبية</th></tr></thead><tbody><tr><td><span class='chip mgr'>A</span> مدير النظام / الإدارة</td><td class='num'>4</td><td class='num'>3</td><td class='num'>70</td></tr><tr><td><span class='chip sales'>S</span> مندوب المبيعات</td><td class='num'>10</td><td class='num'>5</td><td class='num'>135</td></tr><tr><td><span class='chip wh'>W</span> أمين المخزن</td><td class='num'>13</td><td class='num'>6</td><td class='num'>190</td></tr><tr><td><span class='chip acc'>C</span> المحاسب</td><td class='num'>9</td><td class='num'>4</td><td class='num'>155</td></tr><tr><td><span class='chip mgr'>X</span> الجميع (عبر الأدوار)</td><td class='num'>7</td><td class='num'>1</td><td class='num'>120</td></tr><tr><td><b>المجموع</b></td><td class='num'><b>43</b></td><td class='num'><b>19</b></td><td class='num'><b>670</b></td></tr></tbody></table>
+  <table><thead><tr><th>الدور</th><th>السيناريوهات</th><th>منها حرجة</th><th>الدقائق التقريبية</th></tr></thead><tbody><tr><td><span class='chip mgr'>A</span> مدير النظام / الإدارة</td><td class='num'>4</td><td class='num'>3</td><td class='num'>70</td></tr><tr><td><span class='chip sales'>S</span> مندوب المبيعات</td><td class='num'>13</td><td class='num'>7</td><td class='num'>185</td></tr><tr><td><span class='chip wh'>W</span> أمين المخزن</td><td class='num'>13</td><td class='num'>6</td><td class='num'>190</td></tr><tr><td><span class='chip acc'>C</span> المحاسب</td><td class='num'>10</td><td class='num'>4</td><td class='num'>170</td></tr><tr><td><span class='chip mgr'>X</span> الجميع (عبر الأدوار)</td><td class='num'>7</td><td class='num'>1</td><td class='num'>120</td></tr><tr><td><b>المجموع</b></td><td class='num'><b>47</b></td><td class='num'><b>21</b></td><td class='num'><b>735</b></td></tr></tbody></table>
   <p class="small">تُسجَّل نتيجة كل سيناريو في الجدول الإلكتروني (ورقة «السيناريوهات»)، وتُترك هذه الصفحات للطباعة والتعبئة على الورق إن فُضِّل.</p>
 </div>
 
@@ -251,7 +251,7 @@
   </div>
   <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
 </div>
-<h2><span class="chip sales">S</span> مندوب المبيعات <span class="small">— 10 سيناريوهات، حوالي <span class="num">135</span> دقيقة</span></h2>
+<h2><span class="chip sales">S</span> مندوب المبيعات <span class="small">— 13 سيناريوهات، حوالي <span class="num">185</span> دقيقة</span></h2>
 
 <div class="scn">
   <div class="scn-head"><span class="sid num">S1</span><b>إنشاء أمر توريد لعميل برقم توريد</b>
@@ -359,6 +359,39 @@
   <div class="cols">
     <div><b class="kufi">الخطوات</b><ol><li>أنشئ أمراً (الافتراضي بدون ضرائب) وراجع الإجمالي.</li><li>فعّل مفتاح «الأمر بضرائب» قبل إنشاء أمر البيع.</li><li>أنشئ أمر البيع ثم حاول تغيير المفتاح.</li></ol></div>
     <div><b class="kufi">النتيجة المتوقعة</b><ul><li>بدون ضرائب: لا ضريبة على الأمر ولا على أمر البيع والفاتورة.</li><li>بعد إنشاء أمر البيع أو الفاتورة لا يمكن التغيير.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">S11</span><b>أمر بيع بقواعد أودو (يدوي)</b>
+    <span class="badge b-bad">حرج</span><span class="small">حوالي <span class="num">20</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> إعدادات «سير العمل» مغلقة، وصنف بسياسة فوترة «حسب التسليم»</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>من «أوامر البيع» أنشئ أمراً جديداً: عميل وأصناف بالوحدات المناسبة.</li><li>أكّد الأمر، ثم نفّذ إذن التسليم من شاشة المخزن.</li><li>ارجع للأمر واضغط «إنشاء الفاتورة».</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>التأكيد ينشئ إذن التسليم تلقائياً كما في أودو.</li><li>الفاتورة لا تتاح قبل التسليم، وبعده تُنشأ بالكمية المسلّمة فعلاً.</li><li>الأمر والإذن والفاتورة ظاهرة في أودو مرتبطة ببعضها.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">S12</span><b>أمر شراء واستلام وفاتورة مورد</b>
+    <span class="badge b-warn">مهم</span><span class="small">حوالي <span class="num">15</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> مورد وصنف، ومستخدم التكامل له صلاحية المشتريات</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>من «أوامر الشراء» أنشئ أمراً وأكّده.</li><li>استلم البضاعة من شاشة المخزن، ثم اضغط «إنشاء الفاتورة».</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>يُنشأ إذن الاستلام عند التأكيد، وفاتورة المورد بالكمية المستلمة.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">S13</span><b>المسح والتشغيلات في أوامر البيع والشراء</b>
+    <span class="badge b-bad">حرج</span><span class="small">حوالي <span class="num">15</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> صنف بباركود، وصنف بتتبع تشغيلة له تشغيلة في المخزن</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>في أمر بيع جديد امسح باركود الصنف مرتين، ثم امسح رقم تشغيلة.</li><li>أكّد الأمر وافتح إذن التسليم.</li><li>في أمر شراء: أضف صنفاً بتتبع ثم امسح كوداً جديداً غير معروف.</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>الباركود يضيف الصنف ثم يزيد الكمية، ورقم التشغيلة يُربط بسطر صنفه.</li><li>التشغيلة المختارة محجوزة في إذن التسليم.</li><li>في الشراء يُسجَّل الكود الجديد رقمَ تشغيلة ويظهر في إذن الاستلام.</li></ul></div>
   </div>
   <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
 </div>
@@ -497,7 +530,7 @@
 </div>
 
 <div class="scn">
-  <div class="scn-head"><span class="sid num">W10</span><b>تحويل بين المخازن</b>
+  <div class="scn-head"><span class="sid num">W13</span><b>تحويل بين المخازن</b>
     <span class="badge b-warn">مهم</span><span class="small">حوالي <span class="num">15</span> دقيقة</span></div>
   <p class="small"><b>قبل البدء:</b> مخزنان في أودو ورصيد في الأول</p>
   <div class="cols">
@@ -506,7 +539,7 @@
   </div>
   <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
 </div>
-<h2><span class="chip acc">C</span> المحاسب <span class="small">— 9 سيناريوهات، حوالي <span class="num">155</span> دقيقة</span></h2>
+<h2><span class="chip acc">C</span> المحاسب <span class="small">— 10 سيناريوهات، حوالي <span class="num">170</span> دقيقة</span></h2>
 
 <div class="scn">
   <div class="scn-head"><span class="sid num">C1</span><b>فاتورة من الكميات الفعلية</b>
@@ -603,6 +636,17 @@
   <div class="cols">
     <div><b class="kufi">الخطوات</b><ol><li>افتح «الفواتير» وبدّل بين العملاء والموردين وحالة الدفع.</li><li>افتح فاتورة واطبعها.</li></ol></div>
     <div><b class="kufi">النتيجة المتوقعة</b><ul><li>تظهر الأصناف والضرائب والمتبقي، ولا يوجد أي زر تعديل.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">C10</span><b>أرصدة العملاء والموردين وكشف الحساب</b>
+    <span class="badge b-warn">مهم</span><span class="small">حوالي <span class="num">15</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> عميل ومورد عليهما فواتير ومدفوعات</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>افتح «أرصدة العملاء والموردين» وراجع الأرصدة.</li><li>افتح كشف حساب عميل لفترة محددة واطبعه.</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>الرصيد يطابق أودو، والكشف يعرض الافتتاحي والحركات بالرصيد الجاري والختامي.</li></ul></div>
   </div>
   <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
 </div>

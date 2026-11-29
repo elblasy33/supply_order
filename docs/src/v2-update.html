@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>نظام أوامر التوريد — الإصدار 2.0</title>
+<link rel="stylesheet" href="style.css"><style>
+.scn { border: 1px solid var(--line); border-radius: 2.5mm; padding: 3mm 4mm; margin: 0 0 4mm; break-inside: avoid; }
+.scn-head { display:flex; gap: 3mm; align-items:center; flex-wrap: wrap; font-size: 11.5pt; margin-bottom: 1mm; }
+.scn-head .sid { background: var(--brand); color:#fff; border-radius: 1.5mm; padding: 0 2.5mm; font-family: "Noto Kufi Arabic"; font-size: 10pt; }
+.scn .cols { display:flex; gap: 6mm; } .scn .cols > div { flex:1; } .scn ol, .scn ul { margin: 1mm 0 2mm; font-size: 10.3pt; line-height: 1.8; }
+.scn .res { font-size: 9.5pt; margin: 2mm 0 0; border-top: 1px dashed var(--line); padding-top: 2mm; color: var(--muted); }
+.line { display:inline-block; border-bottom: 1px solid #94a3b8; min-width: 38mm; height: 5mm; }
+
+.new { display:inline-block; background:#dcfce7; color:#166534; font-family:"Noto Kufi Arabic"; font-size:8.5pt; padding:0 2mm; border-radius:1.5mm; margin-inline-start:2mm; vertical-align: middle; }
+.grid2 { display:grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin: 3mm 0; }
+.card { border:1px solid var(--line); border-radius: 2.5mm; padding: 3mm 4mm; break-inside: avoid; }
+.card b.t { display:block; font-family:"Noto Kufi Arabic"; color: var(--brand-dark); font-size: 11pt; margin-bottom: 1mm; }
+.card p { margin: 0; font-size: 10pt; line-height: 1.8; }
+.kpi { display:flex; gap: 4mm; margin: 4mm 0; }
+.kpi div { flex:1; background: var(--brand-soft); border-radius: 2.5mm; padding: 3mm; text-align:center; }
+.kpi b { display:block; font-family:"Noto Kufi Arabic"; font-size: 20pt; color: var(--brand-dark); line-height: 1.4; }
+.kpi span { font-size: 9.5pt; color: var(--muted); }
+.fig img { max-height: 98mm; }
+.flow { break-inside: avoid; }
+</style></head><body>
+
+<div class="cover">
+  <div class="band">
+    <img class="logo" src="../img/logo.png" alt="">
+    <h1>الإصدار 2.0 — ما الجديد</h1>
+    <p class="sub">نظام أوامر التوريد — أودو 20 مع تطبيق الويب<br>التغييرات منذ نسخة التجربة الأولى، وخطة الاختبار الإضافية</p>
+  </div>
+  <table>
+    <tr><td class="small">الإصدار</td><td><b class="num">2.0</b> — يُضاف إلى «وثيقة الحل» و«خطة التجربة» السابقتين ولا يحل محلهما</td></tr>
+    <tr><td class="small">التاريخ</td><td><b>٢٩ نوفمبر ٢٠٢٦</b></td></tr>
+    <tr><td class="small">الحالة</td><td>منشور على سيرفر التجربة (قاعدة <span class="num">abanob_v-1</span>) — بانتظار اختباركم قبل اعتماده</td></tr>
+    <tr><td class="small">الكود</td><td>الفرع <span class="num">release/v2-sales-purchases</span> على GitHub؛ الفرع الرئيسي لم يُمسّ بعد</td></tr>
+    <tr><td class="small">الموجَّه إلى</td><td>الإدارة، والمبيعات والمشتريات، والمخازن، والحسابات، والفريق التقني</td></tr>
+  </table>
+</div>
+
+<div class="section" style="margin-top:0">
+  <h1>المحتويات</h1>
+  <ol class="toc">
+    <li>ملخص</li>
+    <li>أوامر البيع والشراء بقواعد أودو</li>
+    <li>سير العمل التلقائي والمرتجع</li>
+    <li>الأصناف: الوحدات والبحث والمسح والتشغيلات</li>
+    <li>الضرائب والأسعار والصلاحيات</li>
+    <li>المخزن والحسابات</li>
+    <li>تحسينات الواجهة</li>
+    <li>التحديث على السيرفر وطريقة التراجع</li>
+    <li>حدود معروفة</li>
+    <li>خطة الاختبار الإضافية</li>
+  </ol>
+</div>
+
+<div class="section">
+  <h1>١. ملخص</h1>
+  <p>بُني هذا الإصدار على ملاحظاتكم بعد نسخة التجربة الأولى. أهم ما فيه: <b>أوامر بيع وشراء مستقلة</b> تسير بقواعد أودو نفسها، مع خيار أن يتم التسليم والفاتورة <b>تلقائياً</b> عند التأكيد، ووحدات القياس في كل مكان، والتحكم في ظهور الأسعار بالصلاحيات.</p>
+  <div class="kpi">
+    <div><b>٢</b><span>قائمتان جديدتان: أوامر البيع وأوامر الشراء</span></div>
+    <div><b>٥٢</b><span>صلاحية في المجموع (كانت ٢٧)</span></div>
+    <div><b>١٣</b><span>سيناريو اختبار جديد</span></div>
+  </div>
+  <div class="row">
+    <div class="callout ok"><b>كيف تحققنا</b><br>
+      اختبارات آلية على أودو 20 لكل ميزة جديدة (المجموع فوق <span class="num">١٥٠</span> اختباراً، كلها ناجحة)، و<span class="num">٥٣</span> سيناريو في متصفح حقيقي، ثم تجربة محلية على قاعدة بيانات حقيقية قبل النشر.</div>
+    <div class="callout warn"><b>مطلوب منكم قبل الاختبار</b><br>
+      إعطاء مستخدم التكامل في أودو صلاحيتي <b>المبيعات (مستخدم)</b> و<b>المشتريات (مستخدم)</b>؛ بدونهما ترفض شاشتا أوامر البيع والشراء الإنشاء. (التفاصيل في القسم ٨)</div>
+  </div>
+</div>
+
+<div class="section">
+  <h1>٢. أوامر البيع والشراء بقواعد أودو <span class="new">جديد</span></h1>
+  <p>قائمتان جديدتان في الشريط الجانبي تحت «البيع والشراء»، <b>منفصلتان عن أمر التوريد</b>. أمر البيع أو الشراء هنا هو مستند أودو نفسه ويسير بقواعده:</p>
+  <div class="flow"><div class="box"><b>عرض سعر</b>العميل/المورد والأصناف والوحدات والأسعار</div><span class="arrow">←</span><div class="box"><b>تأكيد</b>ينشئ أودو إذن التسليم/الاستلام</div><span class="arrow">←</span><div class="box"><b>تسليم / استلام</b>يُعدّ ويُؤكَّد من شاشة المخزن، أو تلقائياً</div><span class="arrow">←</span><div class="box"><b>فاتورة</b>حسب سياسة الفوترة للصنف، أو تلقائياً</div></div>
+  <div class="grid2">
+    <div class="card"><b class="t">بنفس مواصفات أمر التوريد</b><p>المسح بالباركود والكاميرا، الوحدات، البحث باللغتين، مفتاح الضرائب، إخفاء الأسعار بالصلاحيات، و«مزيد من المعلومات».</p></div>
+    <div class="card"><b class="t">سياسة الفوترة كما في أودو</b><p>صنف «حسب الطلب» يُفوتر بعد التأكيد؛ صنف «حسب التسليم» لا يُفوتر إلا ما سُلِّم فعلاً، والمرتجع يُخصم منه.</p></div>
+    <div class="card"><b class="t">المستندات في مكان واحد</b><p>أذونات المخزن والفواتير والإشعارات الدائنة مرتبطة بالأمر، وتُفتح من شاشته مباشرة.</p></div>
+    <div class="card"><b class="t">صلاحيات مستقلة</b><p>لكل من البيع والشراء: عرض، إنشاء وتعديل، تأكيد، إلغاء، فوترة، مرتجع.</p></div>
+  </div>
+  <figure class="fig"><img class="" src="../img/v2-sales-order.png" alt=""><figcaption>أمر بيع بعد التأكيد: المسلَّم والمفوتر لكل صنف، وزر الفاتورة والمرتجع</figcaption></figure>
+</div>
+
+<div class="section">
+  <h1>٣. سير العمل التلقائي والمرتجع <span class="new">جديد</span></h1>
+  <p>شاشة جديدة: <b>الإعدادات ← سير العمل</b>. تسري على أوامر التوريد وأوامر البيع والشراء معاً، ولكل المستخدمين.</p>
+  <table>
+    <thead><tr><th>الإعداد</th><th>ما يحدث عند تأكيد الأمر</th></tr></thead>
+    <tbody>
+      <tr><td>تسليم تلقائي لأوامر العملاء</td><td>يُنشأ إذن التسليم ويُنفَّذ بالكامل دون خطوة المخزن. إن نقص المخزون أو احتاج صنف لتشغيلة، يبقى الإذن مفتوحاً للمخزن ويُكتب السبب على الأمر.</td></tr>
+      <tr><td>استلام تلقائي لأوامر الموردين</td><td>يُستلم كل شيء مباشرة؛ الأصناف التي تحتاج رقم تشغيلة يدوياً تبقى للمخزن.</td></tr>
+      <tr><td>إنشاء الفاتورة تلقائياً</td><td>بعد التسليم/الاستلام التلقائي تُنشأ الفاتورة، وكذلك الإشعار الدائن بعد المرتجع.</td></tr>
+      <tr><td>ترحيل الفاتورة تلقائياً</td><td>بدونه تبقى الفاتورة مسودة للمراجعة في أودو.</td></tr>
+    </tbody>
+  </table>
+  <div class="row">
+    <figure class="fig"><img class="" src="../img/v2-workflow.png" alt=""><figcaption>إعدادات سير العمل: خيارات الفاتورة تتفعل فقط مع التسليم أو الاستلام التلقائي</figcaption></figure>
+    <figure class="fig"><img class="" src="../img/v2-return.png" alt=""><figcaption>المرتجع من شاشة الأمر: الكمية لكل صنف حتى المنفَّذ منه</figcaption></figure>
+  </div>
+  <p><b>المرتجع من الأمر:</b> زر «مرتجع» في أمر التوريد وأمر البيع والشراء. تُحدَّد الكمية لكل صنف، فيُنشأ إذن مرتجع ويُنفَّذ فوراً وتعود الكمية للمخزن. لما سبقت فوترته زر «إشعار دائن» (أو يُنشأ تلقائياً حسب الإعداد).</p>
+</div>
+
+<div class="section">
+  <h1>٤. الأصناف: الوحدات والبحث والمسح والتشغيلات</h1>
+  <h2>وحدات القياس في كل سطر <span class="new">جديد</span></h2>
+  <p>في كل سطر (الأمر الجديد، إضافة صنف، تعديل سطر، التحويل بين المخازن) قائمة بوحدات الصنف: وحدته الأساسية، والتعبئات المعرّفة عليه (مثل كرتونة ١٢)، وباقي الوحدات القابلة للتحويل (جرام، طن…). <b>السعر يتحول تلقائياً</b> مع الوحدة، والوحدة تنتقل إلى أمر البيع والإذن والفاتورة. الوحدات التي لا تتحول لوحدة الصنف (قطعة مع كيلو) لا تظهر.</p>
+  <figure class="fig"><img class="" src="../img/v2-new-order-units.png" alt=""><figcaption>أمر جديد: اختيار «كرتونة 12» جعل السعر ١٢ ضعف سعر القطعة، والأمر افتراضياً بدون ضرائب</figcaption></figure>
+  <h2>بحث أسرع وباللغتين</h2>
+  <ul>
+    <li>القائمة تظهر <b>بمجرد الضغط</b> على خانة الصنف أو العميل، دون كتابة، وتُغلق بعد الاختيار.</li>
+    <li>الصنف يُوجد باسمه العربي أو الإنجليزي أياً كانت لغة الواجهة، وبالكود والباركود.</li>
+    <li>الهمزات وأشكال الحروف لا تمنع الإيجاد: «احمد» تجد «أحمد»، و«ى/ي» و«ة/ه».</li>
+    <li>العملاء يظهرون أولاً في البيع، والموردون في الشراء. (اسم العميل/المورد في أودو اسم واحد؛ يُبحث معه بالكود والهاتف والبريد والرقم الضريبي.)</li>
+  </ul>
+  <h2>المسح والتشغيلات في أوامر البيع والشراء <span class="new">جديد</span></h2>
+  <ul>
+    <li>خانة مسح وكاميرا الجوال في الأمر الجديد وفي عرض السعر: الباركود يضيف الصنف ثم يزيد الكمية.</li>
+    <li><b>رقم تشغيلة</b> يُربط بسطر صنفه الذي بلا تشغيلة، أو يضيف سطراً بها؛ والسيريال المكرر يُرفض.</li>
+    <li>في الشراء: كود غير معروف بعد صنف بتتبع يُسجَّل رقمَ تشغيلة جديدة.</li>
+    <li>عند التأكيد تنتقل التشغيلة إلى إذن المخزن: تُحجز بعينها في التسليم، وتُكتب في الاستلام.</li>
+  </ul>
+</div>
+
+<div class="section">
+  <h1>٥. الضرائب والأسعار والصلاحيات</h1>
+  <h2>أمر بضرائب أو بدون ضرائب <span class="new">جديد</span></h2>
+  <p>مفتاح على أمر التوريد وأمر البيع والشراء؛ <b>الافتراضي بدون ضرائب</b>، فلا تظهر ضريبة على الأمر ولا على ما يُنشأ منه. عند التشغيل يأخذ كل صنف ضرائبه المضبوطة في أودو. يُغيَّر قبل إنشاء أمر البيع/الشراء أو الفاتورة. الأوامر القديمة التي كانت عليها ضرائب احتفظت بها.</p>
+  <h2>الأسعار بالصلاحيات <span class="new">جديد</span></h2>
+  <ul>
+    <li><b>رؤية أسعار البيع</b> و<b>رؤية التكلفة وأسعار الشراء السابقة</b> صلاحيتان مستقلتان.</li>
+    <li>من لا يملكها <b>لا تصله الأسعار أصلاً</b> من الخادم (ليست مخفية في الشاشة فقط)، وتُرفض له طباعة عرض السعر، ولا يستطيع تغيير السعر.</li>
+    <li>الأدوار الموجودة احتفظت برؤية الأسعار حتى لا يتغير شيء على المستخدمين الحاليين؛ تُعدَّل من «الأدوار والصلاحيات».</li>
+  </ul>
+  <figure class="fig"><img class="" src="../img/v2-insight.png" alt=""><figcaption>«مزيد من المعلومات»: التكلفة وسعر البيع والمخزون وأسعار الموردين وآخر أسعار الشراء والبيع</figcaption></figure>
+  <h2>الصلاحيات الجديدة</h2>
+  <table>
+    <thead><tr><th>المجموعة</th><th>الجديد</th></tr></thead>
+    <tbody>
+      <tr><td>أوامر البيع (٦)</td><td>عرض، إنشاء وتعديل، تأكيد، إلغاء، فوترة، مرتجع</td></tr>
+      <tr><td>أوامر الشراء (٦)</td><td>عرض، إنشاء وتعديل، تأكيد، إلغاء، فوترة، مرتجع</td></tr>
+      <tr><td>الأسعار (٢)</td><td>رؤية أسعار البيع، رؤية التكلفة وأسعار الشراء السابقة</td></tr>
+      <tr><td>أوامر التوريد (٢)</td><td>الأمر بضرائب/بدون، مرتجع من الأمر</td></tr>
+      <tr><td>المخزن (١)</td><td>تحويل بين المخازن</td></tr>
+      <tr><td>المحاسبة (٢)</td><td>عرض الفواتير (عرض فقط)، أرصدة العملاء والموردين وكشف الحساب</td></tr>
+      <tr><td>الخزينة والمصروفات (٥)</td><td>عرض الخزائن، قبض، صرف، تحويل بين الخزائن، مصروف على الشركة</td></tr>
+      <tr><td>الإعدادات (١)</td><td>سير العمل</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="section">
+  <h1>٦. المخزن والحسابات</h1>
+  <div class="row">
+    <figure class="fig"><img class="" src="../img/v2-transfer.png" alt=""><figcaption>تحويل بين المخازن: اختيار المخزنين والأصناف بوحداتها</figcaption></figure>
+    <figure class="fig"><img class="" src="../img/v2-invoice.png" alt=""><figcaption>الفواتير للعرض فقط: الأصناف والضرائب والمتبقي والطباعة، دون أي تعديل</figcaption></figure>
+  </div>
+  <table>
+    <thead><tr><th>الميزة</th><th>الوصف</th></tr></thead>
+    <tbody>
+      <tr><td>تحويل بين المخازن</td><td>زر في شاشة المخزن؛ يُنشأ إذن «تحويل بين المخازن» ويُعدّ ويُؤكَّد مثل أي إذن، ويظهر في القائمة بفلتر خاص.</td></tr>
+      <tr><td>الفواتير (عرض فقط)</td><td>فواتير العملاء والموردين والإشعارات الدائنة، بفلتر حالة الدفع، مع التفاصيل والطباعة.</td></tr>
+      <tr><td>الخزائن والنقدية</td><td>قبض وصرف نقدية كسندات دفع حقيقية في أودو دون تسوية بالفواتير، وتحويل بين الخزائن بسندين مرتبطين.</td></tr>
+      <tr><td>المصروفات</td><td>مصروف على الشركة (لا يُنسب لموظف) من خزينة محددة، معتمد ومرحَّل من وحدة النفقات.</td></tr>
+      <tr><td>أرصدة العملاء والموردين</td><td>الرصيد المفتوح لكل طرف، وكشف حساب بفترة: افتتاحي وحركات برصيد جارٍ وختامي، مع الطباعة.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="section">
+  <h1>٧. تحسينات الواجهة</h1>
+  <ul>
+    <li>قائمة البحث تُغلق بعد اختيار العنصر بالماوس، وتفتح من جديد عند الضغط على الخانة.</li>
+    <li>الوضع الغامق: المبالغ والأسماء داخل الحقول والنوافذ صارت واضحة، وأشرطة التمرير والقوائم المنسدلة غامقة.</li>
+    <li>النوافذ المنبثقة الطويلة (مثل «مزيد من المعلومات») لها شريط تمرير، والعنوان وزر الإغلاق ثابتان.</li>
+  </ul>
+</div>
+
+<div class="section">
+  <h1>٨. التحديث على السيرفر وطريقة التراجع</h1>
+  <h2>ما تم</h2>
+  <ol class="steps">
+    <li>نسخ احتياطية قبل أي تعديل: قاعدة البيانات، والموديولات السابقة، وسورس تطبيق الويب السابق (في مجلد <span class="num">backups</span> على السيرفر).</li>
+    <li>تحديث الموديولات على قاعدة <span class="num">abanob_v-1</span> دون أخطاء، ثم إعادة تشغيل أودو.</li>
+    <li>بناء صورة تطبيق الويب الجديدة وتشغيلها على نفس البورت والنطاق.</li>
+  </ol>
+  <div class="callout warn"><b>إجراء مطلوب: صلاحيات مستخدم التكامل</b><br>
+    في أودو: الإعدادات ← المستخدمون ← مستخدم التكامل، واختر في <b>المبيعات</b> «مستخدم» وفي <b>المشتريات</b> «مستخدم»، ثم احفظ. بدونها ترفض شاشتا أوامر البيع والشراء الإنشاء؛ باقي الشاشات لا تتأثر.</div>
+  <h2>التراجع إن لزم</h2>
+  <p>الإصدار السابق محفوظ: الفرع الرئيسي على GitHub لم يُمسّ، والنسخ الاحتياطية على السيرفر. التراجع = إعادة الموديولات والسورس من النسخ، واستعادة قاعدة البيانات من ملف النسخة. يُعتمد الإصدار ويُدمج في الفرع الرئيسي بعد نجاح الاختبار.</p>
+</div>
+
+<div class="section">
+  <h1>٩. حدود معروفة</h1>
+  <table>
+    <thead><tr><th>البند</th><th>التوضيح</th></tr></thead>
+    <tbody>
+      <tr><td>المسح في أوامر البيع والشراء</td><td>على عرض السعر فقط (قبل التأكيد). بعد التأكيد تُحدَّد التشغيلات وقت العدّ في شاشة المخزن.</td></tr>
+      <tr><td>حذف سطر من أمر بيع/شراء مؤكد</td><td>غير متاح بقواعد أودو؛ تُخفَّض الكمية بدلاً منه.</td></tr>
+      <tr><td>أسماء العملاء والموردين</td><td>اسم واحد في أودو، فلا بحث «بالاسم الآخر» لهم؛ البحث بالكود والهاتف والبريد متاح.</td></tr>
+      <tr><td>الأتمتة عند نقص المخزون</td><td>لا تسليم جزئي تلقائي: يبقى الإذن كاملاً للمخزن مع ذكر السبب.</td></tr>
+      <tr><td>الفواتير</td><td>للعرض والطباعة فقط؛ الدفع والتعديل من أودو أو من شاشة الخزائن.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="section">
+  <h1>١٠. خطة الاختبار الإضافية</h1>
+  <p>تُضاف هذه السيناريوهات إلى «خطة التجربة والاختبار» السابقة وتُنفَّذ <b>بنفس القواعد</b>: قاعدة تجريبية، تسجيل النتيجة لكل سيناريو (نجح / نجح بملاحظة / فشل)، وكتابة كل ملاحظة ولو صغيرة. أرقام السيناريوهات مكمِّلة للخطة السابقة، وتظهر كلها أيضاً في جدول المتابعة (Excel) المحدَّث.</p>
+  <table><thead><tr><th>الدور</th><th>السيناريوهات الجديدة</th><th>حرجة</th><th>الدقائق</th></tr></thead><tbody><tr><td><span class='chip mgr'>A</span> مدير النظام / الإدارة</td><td>A4</td><td class='num'>١</td><td class='num'>١٥</td></tr><tr><td><span class='chip sales'>S</span> مندوب المبيعات</td><td>S9، S10، S11، S12، S13</td><td class='num'>٣</td><td class='num'>٧٥</td></tr><tr><td><span class='chip wh'>W</span> أمين المخزن</td><td>W13</td><td class='num'>٠</td><td class='num'>١٥</td></tr><tr><td><span class='chip acc'>C</span> المحاسب</td><td>C6، C7، C8، C9، C10</td><td class='num'>٢</td><td class='num'>٦٥</td></tr><tr><td><span class='chip mgr'>X</span> الجميع (عبر الأدوار)</td><td>X7</td><td class='num'>١</td><td class='num'>٢٠</td></tr><tr><td><b>المجموع</b></td><td><b>١٣ سيناريو</b></td><td class='num'><b>٧</b></td><td class='num'><b>١٩٠</b></td></tr></tbody></table>
+  <div class="callout"><b>ترتيب مقترح</b><br>
+    ابدأ بـ <b>A4</b> (الصلاحيات) و<b>S10</b> (الضرائب) لأنهما يؤثران على باقي السيناريوهات، ثم أوامر البيع والشراء <b>S11–S13</b>، ثم <b>X7</b> بعد تفعيل سير العمل التلقائي، وفي الآخر سيناريوهات المخزن والحسابات.</div>
+  <h2><span class="chip mgr">A</span> مدير النظام / الإدارة <span class="small">— ١ سيناريو، حوالي <span class="num">١٥</span> دقيقة</span></h2>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">A4</span><b>إخفاء الأسعار بالصلاحيات</b>
+    <span class="badge b-bad">حرج</span><span class="small">حوالي <span class="num">15</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> دور بدون «رؤية أسعار البيع» ودور بدون «رؤية سعر التكلفة»</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>ادخل بمستخدم الدور الأول وافتح أمر توريد لعميل.</li><li>ادخل بمستخدم الدور الثاني وافتح أمر شراء من مورد، وجرّب «مزيد من المعلومات».</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>لا تظهر أسعار البيع ولا الإجماليات للأول، ولا التكلفة وأسعار الشراء السابقة للثاني.</li><li>طباعة عرض السعر مرفوضة لمن لا يرى أسعار الأمر.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+<h2><span class="chip sales">S</span> مندوب المبيعات <span class="small">— ٥ سيناريو، حوالي <span class="num">٧٥</span> دقيقة</span></h2>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">S9</span><b>البحث باللغتين والوحدات</b>
+    <span class="badge b-warn">مهم</span><span class="small">حوالي <span class="num">15</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> صنف له اسم عربي وإنجليزي في أودو ووحدة تعبئة (كرتونة)</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>اضغط داخل خانة الصنف أو العميل دون كتابة: تظهر القائمة فوراً.</li><li>ابحث عن الصنف بالاسم الإنجليزي والواجهة عربية، ثم بالعربي (جرّب احمد/أحمد).</li><li>غيّر وحدة السطر إلى الكرتونة.</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>يظهر الصنف بأي لغة كُتب بها، والهمزات لا تمنع الإيجاد.</li><li>السعر يتحول تلقائياً لسعر الكرتونة، والوحدة تنتقل لأمر البيع والإذن والفاتورة.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">S10</span><b>أمر بضرائب أو بدون ضرائب</b>
+    <span class="badge b-bad">حرج</span><span class="small">حوالي <span class="num">10</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> صنف عليه ضريبة في أودو</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>أنشئ أمراً (الافتراضي بدون ضرائب) وراجع الإجمالي.</li><li>فعّل مفتاح «الأمر بضرائب» قبل إنشاء أمر البيع.</li><li>أنشئ أمر البيع ثم حاول تغيير المفتاح.</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>بدون ضرائب: لا ضريبة على الأمر ولا على أمر البيع والفاتورة.</li><li>بعد إنشاء أمر البيع أو الفاتورة لا يمكن التغيير.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">S11</span><b>أمر بيع بقواعد أودو (يدوي)</b>
+    <span class="badge b-bad">حرج</span><span class="small">حوالي <span class="num">20</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> إعدادات «سير العمل» مغلقة، وصنف بسياسة فوترة «حسب التسليم»</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>من «أوامر البيع» أنشئ أمراً جديداً: عميل وأصناف بالوحدات المناسبة.</li><li>أكّد الأمر، ثم نفّذ إذن التسليم من شاشة المخزن.</li><li>ارجع للأمر واضغط «إنشاء الفاتورة».</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>التأكيد ينشئ إذن التسليم تلقائياً كما في أودو.</li><li>الفاتورة لا تتاح قبل التسليم، وبعده تُنشأ بالكمية المسلّمة فعلاً.</li><li>الأمر والإذن والفاتورة ظاهرة في أودو مرتبطة ببعضها.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">S12</span><b>أمر شراء واستلام وفاتورة مورد</b>
+    <span class="badge b-warn">مهم</span><span class="small">حوالي <span class="num">15</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> مورد وصنف، ومستخدم التكامل له صلاحية المشتريات</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>من «أوامر الشراء» أنشئ أمراً وأكّده.</li><li>استلم البضاعة من شاشة المخزن، ثم اضغط «إنشاء الفاتورة».</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>يُنشأ إذن الاستلام عند التأكيد، وفاتورة المورد بالكمية المستلمة.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">S13</span><b>المسح والتشغيلات في أوامر البيع والشراء</b>
+    <span class="badge b-bad">حرج</span><span class="small">حوالي <span class="num">15</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> صنف بباركود، وصنف بتتبع تشغيلة له تشغيلة في المخزن</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>في أمر بيع جديد امسح باركود الصنف مرتين، ثم امسح رقم تشغيلة.</li><li>أكّد الأمر وافتح إذن التسليم.</li><li>في أمر شراء: أضف صنفاً بتتبع ثم امسح كوداً جديداً غير معروف.</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>الباركود يضيف الصنف ثم يزيد الكمية، ورقم التشغيلة يُربط بسطر صنفه.</li><li>التشغيلة المختارة محجوزة في إذن التسليم.</li><li>في الشراء يُسجَّل الكود الجديد رقمَ تشغيلة ويظهر في إذن الاستلام.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+<h2><span class="chip wh">W</span> أمين المخزن <span class="small">— ١ سيناريو، حوالي <span class="num">١٥</span> دقيقة</span></h2>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">W13</span><b>تحويل بين المخازن</b>
+    <span class="badge b-warn">مهم</span><span class="small">حوالي <span class="num">15</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> مخزنان في أودو ورصيد في الأول</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>من شاشة المخزن اضغط «تحويل بين المخازن»، اختر المخزنين والأصناف والكميات.</li><li>عُدّ الإذن وأكّده.</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>يظهر الإذن بنوع «تحويل بين المخازن» ورصيد الثاني يزيد بالكمية.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+<h2><span class="chip acc">C</span> المحاسب <span class="small">— ٥ سيناريو، حوالي <span class="num">٦٥</span> دقيقة</span></h2>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">C6</span><b>قبض وصرف نقدية دون تسوية</b>
+    <span class="badge b-bad">حرج</span><span class="small">حوالي <span class="num">15</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> يومية نقدية ويومية بنك، وعميل ومورد</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>افتح «الخزائن والنقدية» ثم «قبض نقدية»: اختر الخزينة والعميل والمبلغ واحفظ.</li><li>كرر «صرف نقدية» لمورد.</li><li>قارن الرصيد الظاهر والقيد في أودو (دفتر اليومية وكشف حساب الشريك).</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>رصيد الخزينة يزيد بالقبض وينقص بالصرف فوراً.</li><li>يظهر سند دفع حقيقي في أودو (المحاسبة ← العملاء/الموردين ← المدفوعات) مرحَّل وغير مسوّى بأي فاتورة، ويمكن تسويته لاحقاً.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">C7</span><b>تحويل بين الخزائن</b>
+    <span class="badge b-warn">مهم</span><span class="small">حوالي <span class="num">10</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> خزينة نقدية وحساب بنكي برصيد</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>من «تحويل بين الخزائن» حوّل مبلغاً من النقدية إلى البنك.</li><li>جرّب اختيار الخزينة نفسها.</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>يظهر سندان مرتبطان (صرف من الأولى وقبض في الثانية) ورصيد الأولى ينقص والثانية يزيد بنفس المبلغ.</li><li>اختيار الخزينة نفسها مرفوض برسالة واضحة.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">C8</span><b>مصروف على الشركة</b>
+    <span class="badge b-bad">حرج</span><span class="small">حوالي <span class="num">15</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> وحدة النفقات مثبتة ومنتج «يمكن صرفه كمصروف»</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>افتح «المصروفات» واختر الخزينة وبند المصروف والمبلغ ثم سجّل.</li><li>افتح المصروف في أودو (النفقات).</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>المصروف «مدفوع من الشركة» وليس من موظف، معتمد ومرحَّل، ورصيد الخزينة المختارة ينقص.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">C9</span><b>عرض الفواتير</b>
+    <span class="badge b-warn">مهم</span><span class="small">حوالي <span class="num">10</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> فواتير عملاء وموردين في أودو</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>افتح «الفواتير» وبدّل بين العملاء والموردين وحالة الدفع.</li><li>افتح فاتورة واطبعها.</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>تظهر الأصناف والضرائب والمتبقي، ولا يوجد أي زر تعديل.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">C10</span><b>أرصدة العملاء والموردين وكشف الحساب</b>
+    <span class="badge b-warn">مهم</span><span class="small">حوالي <span class="num">15</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> عميل ومورد عليهما فواتير ومدفوعات</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>افتح «أرصدة العملاء والموردين» وراجع الأرصدة.</li><li>افتح كشف حساب عميل لفترة محددة واطبعه.</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>الرصيد يطابق أودو، والكشف يعرض الافتتاحي والحركات بالرصيد الجاري والختامي.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+<h2><span class="chip mgr">X</span> الجميع (عبر الأدوار) <span class="small">— ١ سيناريو، حوالي <span class="num">٢٠</span> دقيقة</span></h2>
+
+<div class="scn">
+  <div class="scn-head"><span class="sid num">X7</span><b>التسليم والفاتورة التلقائية والمرتجع</b>
+    <span class="badge b-bad">حرج</span><span class="small">حوالي <span class="num">20</span> دقيقة</span></div>
+  <p class="small"><b>قبل البدء:</b> من «سير العمل» فعّل التسليم التلقائي وإنشاء الفاتورة</p>
+  <div class="cols">
+    <div><b class="kufi">الخطوات</b><ol><li>أكّد أمر توريد لعميل بكميات متاحة.</li><li>اعمل «مرتجع» لجزء من الكمية من شاشة الأمر.</li><li>أكّد أمراً بكمية أكبر من المخزون.</li></ol></div>
+    <div><b class="kufi">النتيجة المتوقعة</b><ul><li>بالتأكيد يتم التسليم والفاتورة دون خطوة المخزن.</li><li>المرتجع يعيد الكمية للمخزن ويُنشأ إشعار دائن.</li><li>عند نقص المخزون يبقى الإذن مفتوحاً للمخزن مع سبب واضح.</li></ul></div>
+  </div>
+  <p class="res">النتيجة: <span class="check"></span> نجح &nbsp; <span class="check"></span> نجح بملاحظة &nbsp; <span class="check"></span> فشل &nbsp;&nbsp;|&nbsp;&nbsp; المختبِر: ________________ &nbsp; التاريخ: ____/____</p>
+</div>
+  <h2>اعتماد نتيجة الاختبار</h2>
+  <table>
+    <thead><tr><th>البند</th><th>القرار</th><th>الاسم والتوقيع</th><th>التاريخ</th></tr></thead>
+    <tbody>
+      <tr><td>نتيجة سيناريوهات الإصدار 2.0</td><td>☐ معتمد &nbsp; ☐ معتمد بملاحظات &nbsp; ☐ غير معتمد</td><td></td><td></td></tr>
+      <tr><td>دمج الإصدار في الفرع الرئيسي ونقله للإنتاج</td><td>☐ موافق &nbsp; ☐ بعد تنفيذ الملاحظات</td><td></td><td></td></tr>
+    </tbody>
+  </table>
+</div>
+
+</body></html>

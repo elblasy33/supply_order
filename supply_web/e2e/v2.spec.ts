@@ -31,6 +31,7 @@ test("search opens on focus, finds names in either language, units scale the pri
   await expect(first.getByLabel("السعر")).toHaveValue("10");
   await first.getByLabel("الوحدة").selectOption({ label: "كرتونة 12 (12)" });
   await expect(first.getByLabel("السعر")).toHaveValue("120");
+  await page.screenshot({ path: "e2e/shots/v2-new-order-units.png" });
 
   await expect(page.getByRole("switch", { name: "الأمر بدون ضرائب" })).toHaveAttribute("aria-checked", "false");
   await page.getByRole("button", { name: /إنشاء الأمر/ }).click();
@@ -67,6 +68,7 @@ test("return from the order, then a credit note", async ({ page }) => {
   await page.getByRole("button", { name: "مرتجع" }).click();
   const ret = page.getByRole("dialog");
   await ret.getByLabel(/الكمية المرتجعة/).first().fill("5");
+  await page.screenshot({ path: "e2e/shots/v2-return.png" });
   await ret.getByRole("button", { name: "تنفيذ المرتجع" }).click();
   await expect(page.getByText("تم المرتجع وأُعيدت الكميات للمخزن.")).toBeVisible();
   await page.getByRole("button", { name: "إشعار دائن للمرتجع" }).click();
@@ -80,6 +82,7 @@ test("invoices are readable without editing", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /INV\/2026/ })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "الضرائب" })).toBeVisible();
   await expect(page.getByRole("button", { name: /حذف|تعديل|ترحيل/ })).toHaveCount(0);
+  await page.screenshot({ path: "e2e/shots/v2-invoice.png" });
 });
 
 test("transfer between warehouses", async ({ page }) => {
@@ -91,6 +94,7 @@ test("transfer between warehouses", async ({ page }) => {
   await page.getByPlaceholder("ابحث عن صنف بالاسم أو الكود أو الباركود…").click();
   await page.getByRole("option", { name: /شيبس جبنة/ }).click();
   await page.getByLabel("الكمية").fill("7");
+  await page.screenshot({ path: "e2e/shots/v2-transfer.png" });
   await page.getByRole("button", { name: "إنشاء إذن التحويل" }).click();
   await page.waitForURL(/\/warehouse\/\d+$/);
   await expect(page.getByText(/من المخزن الرئيسي إلى فرع الإسكندرية/)).toBeVisible();
@@ -104,6 +108,7 @@ test("workflow settings: invoice options follow automatic delivery", async ({ pa
   await page.getByRole("switch", { name: "تسليم تلقائي لأوامر العملاء" }).click();
   await expect(invoice).toBeEnabled();
   await invoice.click();
+  await page.screenshot({ path: "e2e/shots/v2-workflow.png" });
   await page.getByRole("button", { name: "حفظ" }).click();
   await expect(page.getByText("تم حفظ إعدادات سير العمل.")).toBeVisible();
   await page.reload();
@@ -149,6 +154,7 @@ test("sales orders run by Odoo's rules; the search list closes after a pick", as
   await page.getByRole("button", { name: "تأكيد الأمر" }).click();
   await expect(page.getByText("تم تأكيد الأمر.")).toBeVisible();
   await expect(page.getByText(/WH\/OUT\//)).toBeVisible();
+  await page.screenshot({ path: "e2e/shots/v2-sales-order.png" });
   await page.goto("/sales");
   await expect(page.getByRole("link", { name: /^S\d+/ }).first()).toBeVisible();
 });
