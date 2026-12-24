@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- the app's integration user is a supply manager: it works with both documents -->
+    <record id="supply_order.group_supply_manager" model="res.groups">
+        <field name="implied_ids" eval="[
+            (4, ref('advance_logistics_billing.group_advance_delivery_manager')),
+            (4, ref('advance_logistics_billing.group_advance_receipt_manager'))]"/>
+    </record>
+</odoo>

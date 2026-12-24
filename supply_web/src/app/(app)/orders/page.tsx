@@ -7,6 +7,7 @@ import { attempt } from "@/lib/safe";
 import { Badge, Empty, ErrorBox, Fulfillment, InvoiceBadge, PageHeader, StateBadge, TYPE, formatDate, money } from "@/components/ui";
 import type { OrderSummary } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
+import { redactOrder } from "@/lib/prices";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -52,7 +53,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       invoice_state: sp.invoice || undefined, offset: (page - 1) * PAGE, limit: PAGE,
     }, { extUserId: user.odooExtId }));
   if (!loaded.ok) return <><PageHeader title={t("أوامر التوريد")} /><ErrorBox message={loaded.error} /></>;
-  const res = loaded.data;
+  const res = { ...loaded.data, data: loaded.data.data.map((o) => redactOrder(o, user.permissions)) };
   {
     const pages = Math.max(1, Math.ceil(res.total / PAGE));
     return (
@@ -94,7 +95,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 </div>
                 <div className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
                   <span className="text-xs text-muted">{formatDate(o.date_order)} · <span className="num">{o.line_count}</span> {t("الأصناف")}</span>
-                  <span className="font-extrabold"><span className="num">{money.format(o.amount_total)}</span> <span className="text-xs font-semibold text-muted">{o.currency}</span></span>
+                  {o.prices_hidden ? <span className="text-muted">—</span> : <span className="font-extrabold"><span className="num">{money.format(o.amount_total)}</span> <span className="text-xs font-semibold text-muted">{o.currency}</span></span>}
                 </div>
               </Link>
             </li>
@@ -120,7 +121,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     <td className="td"><StateBadge state={o.state} /></td>
                     <td className="td"><Fulfillment s={o.fulfillment_state} /></td>
                     <td className="td"><InvoiceBadge s={o.invoice_state} /></td>
-                    <td className="td whitespace-nowrap font-semibold"><span className="num">{money.format(o.amount_total)}</span> <span className="text-xs text-muted">{o.currency}</span></td>
+                    <td className="td whitespace-nowrap font-semibold">{o.prices_hidden ? <span className="text-muted">—</span> : <><span className="num">{money.format(o.amount_total)}</span> <span className="text-xs text-muted">{o.currency}</span></>}</td>
                     <td className="td whitespace-nowrap text-muted">{formatDate(o.date_order)}</td>
                   </tr>
                 ))}

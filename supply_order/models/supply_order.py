@@ -29,6 +29,10 @@ class SupplyOrder(models.Model):
     currency_id = fields.Many2one('res.currency', default=lambda self: self.env.company.currency_id, required=True)
     date_order = fields.Datetime(default=fields.Datetime.now, required=True)
     note = fields.Text()
+    with_taxes = fields.Boolean(
+        string='With Taxes', default=False, tracking=True,
+        help="Off (default): the order and the documents made from it carry no taxes. "
+             "On: each item takes the taxes set on the product.")
     line_ids = fields.One2many('supply.order.line', 'order_id', string='Lines', copy=True)
     change_log_ids = fields.One2many('supply.order.change.log', 'order_id', string='Change Log')
     linked_supply_id = fields.Many2one('supply.order', string='Linked Supply Order', copy=False,
@@ -145,6 +149,96 @@ class SupplyOrder(models.Model):
             for line in order.line_ids:
                 line.with_context(supply_internal=True, skip_auto_plan=True).qty_initial = line.qty_requested
             order._post_app(_("Supply order confirmed."))
+        for order in self:
+            order._auto_complete()
+        return True
+
+    # ------------------------------------------------------------------
+    # workflow settings: what happens on its own after confirmation
+    # ------------------------------------------------------------------
+    WORKFLOW_PARAMS = {
+        'auto_delivery': 'supply_order.auto_delivery',      # sale: deliver everything at confirmation
+        'auto_receipt': 'supply_order.auto_receipt',        # purchase: receive everything at confirmation
+        'auto_invoice': 'supply_order.auto_invoice',        # then invoice what was moved
+        'auto_post_invoice': 'supply_order.auto_post_invoice',  # and post that invoice
+    }
+
+    @api.model
+    def _workflow_settings(self):
+        params = self.env['ir.config_parameter'].sudo()
+        return {key: bool(params.get_bool(param)) for key, param in self.WORKFLOW_PARAMS.items()}
+
+    @api.model
+    def _set_workflow_settings(self, values):
+        params = self.env['ir.config_parameter'].sudo()
+        for key, value in values.items():
+            if key in self.WORKFLOW_PARAMS:
+                params.set_bool(self.WORKFLOW_PARAMS[key], bool(value))
+        return self._workflow_settings()
+
+    def _auto_complete(self):
+        """Settings 'deliver/receive at confirmation' and 'invoice automatically': no warehouse step.
+
+        Done only when it can be done in full and safely: if stock is short or a tracked item still needs its
+        lot, the transfer stays open for the warehouse and the chatter says why."""
+        self.ensure_one()
+        settings = self._workflow_settings()
+        auto_move = settings['auto_delivery'] if self.order_type == 'sale' else settings['auto_receipt']
+        if not auto_move or self.state != 'confirmed':
+            return
+        if not self.line_ids.filtered(lambda l: float_compare(l.qty_unplanned, 0, precision_digits=4) > 0):
+            return
+        picking = self.with_context(skip_auto_plan=True).action_prepare_transfer()
+        reason = self._auto_validate(picking)
+        if reason:
+            self._post_app(_("%(picking)s was left for the warehouse: %(reason)s", picking=picking.name, reason=reason))
+            return
+        self._post_app(_("%s was done automatically (setting).", picking.name))
+        if settings['auto_invoice'] and self.line_ids._get_invoiceable():
+            move = self.action_create_invoice()
+            if settings['auto_post_invoice']:
+                self._post_invoices(move)
+
+    @api.model
+    def _post_invoices(self, moves):
+        """Post invoices made automatically; vendor bills need a bill date to be posted."""
+        for move in moves.filtered(lambda m: m.state == 'draft'):
+            if not move.invoice_date:
+                move.invoice_date = fields.Date.context_today(self)
+            move.action_post()
+
+    @api.model
+    def _auto_validate(self, picking):
+        """Validate ``picking`` for its full demand. Returns why it could not, or '' when done."""
+        incoming = picking.picking_type_code == 'incoming'
+        for move in picking.move_ids.filtered(lambda m: m.state not in ('done', 'cancel')):
+            product = move.product_id
+            if incoming:
+                if product.tracking and not getattr(product, 'lot_auto_generate', False):
+                    return _("%s needs its lot number.", product.display_name)
+                move.quantity = move.product_uom_qty
+            else:
+                if float_compare(move.quantity, move.product_uom_qty, precision_digits=4) < 0:
+                    return _("not enough stock of %s.", product.display_name)
+            move.picked = True
+        result = picking.with_context(skip_backorder=True, skip_sms=True, skip_expired=True).button_validate()
+        if isinstance(result, dict) or picking.state != 'done':
+            return _("Odoo asked for a confirmation; finish it from the warehouse screen.")
+        return ''
+
+    def action_set_taxes(self, with_taxes):
+        """Switch the order between 'without taxes' (no tax on any item) and 'with taxes' (product taxes)."""
+        for order in self:
+            if order.state in ('closed', 'cancel'):
+                raise UserError(_("Order %s cannot be changed any more.", order.name))
+            if order.invoice_ids.filtered(lambda m: m.state != 'cancel') \
+                    or order.sale_order_ids.filtered(lambda s: s.state != 'cancel') \
+                    or order.purchase_order_ids.filtered(lambda p: p.state != 'cancel'):
+                raise UserError(_("Taxes can no longer be switched: a sales/purchase order or an invoice already "
+                                  "exists for %s.", order.name))
+            if order.with_taxes != bool(with_taxes):
+                order.with_taxes = bool(with_taxes)
+                order._post_app(_("Order switched to %s.", _("with taxes") if with_taxes else _("without taxes")))
         return True
 
     def action_cancel(self):
@@ -254,6 +348,102 @@ class SupplyOrder(models.Model):
             })
         move.with_context(supply_internal=True).supply_line_id = line
         return line
+
+    def action_return(self, quantities):
+        """Return part of what was delivered/received: ``quantities`` = {line_id: qty in the line's unit}.
+
+        One validated return transfer per original transfer; the returned quantity lowers the done quantity,
+        and a credit note can then be made for what was already invoiced."""
+        self.ensure_one()
+        if self.state not in ('confirmed', 'closed'):
+            raise UserError(_("Only a confirmed order can have returns."))
+        returns = self.env['stock.picking']
+        wanted = {}
+        for line in self.line_ids:
+            qty = float(quantities.get(line.id) or quantities.get(str(line.id)) or 0.0)
+            if float_compare(qty, 0, precision_digits=4) <= 0:
+                continue
+            if float_compare(qty, line.qty_done, precision_digits=4) > 0:
+                raise UserError(_("%(item)s: only %(done)s can be returned.", item=line.product_id.display_name,
+                                  done=line.qty_done))
+            wanted[line] = qty
+        if not wanted:
+            raise UserError(_("Choose a quantity to return."))
+        forward = (lambda m: m.location_dest_id.usage == 'customer') if self.order_type == 'sale' \
+            else (lambda m: m.location_id.usage == 'supplier')
+        for picking in self.picking_ids.filtered(lambda p: p.state == 'done').sorted('date_done', reverse=True):
+            take = {}
+            for move in picking.move_ids.filtered(lambda m: m.state == 'done' and m.supply_line_id in wanted and forward(m)):
+                line = move.supply_line_id
+                left_line = wanted[line]
+                if float_compare(left_line, 0, precision_digits=4) <= 0:
+                    continue
+                returned = sum(move.returned_move_ids.filtered(lambda r: r.state == 'done').mapped('quantity'))
+                avail = move.uom_id._compute_quantity(move.quantity - returned, line.uom_id)
+                qty = min(avail, left_line)
+                if float_compare(qty, 0, precision_digits=4) <= 0:
+                    continue
+                take[move] = line.uom_id._compute_quantity(qty, move.uom_id)
+                wanted[line] = left_line - qty
+            if not take:
+                continue
+            ret = picking._create_return()
+            for rmove in ret.move_ids:
+                orig = rmove.origin_returned_move_id
+                if orig not in take:
+                    rmove.unlink()
+                    continue
+                rmove.write({'product_uom_qty': take[orig], 'to_refund': True, 'supply_line_id': orig.supply_line_id.id,
+                             'sale_line_id': orig.sale_line_id.id, 'purchase_line_id': orig.purchase_line_id.id,
+                             'rule_id': orig.rule_id.id, 'warehouse_id': orig.warehouse_id.id})
+            ret.action_confirm()
+            ret.action_assign()
+            for rmove in ret.move_ids:
+                orig = rmove.origin_returned_move_id
+                if rmove.product_id.tracking:
+                    remaining = rmove.product_uom_qty
+                    rmove.move_line_ids.unlink()
+                    for ml in orig.move_line_ids:
+                        part = min(ml.quantity, remaining)
+                        if part > 0:
+                            self.env['stock.move.line'].create(dict(rmove._prepare_move_line_vals(), quantity=part,
+                                                                    lot_id=ml.lot_id.id))
+                            remaining -= part
+                else:
+                    rmove.quantity = rmove.product_uom_qty
+                rmove.picked = True
+            ret.with_context(skip_backorder=True, skip_sms=True).button_validate()
+            returns |= ret
+        if not returns:
+            raise UserError(_("Nothing could be returned."))
+        self._post_app(_("Returned via %s.", ", ".join(returns.mapped('name'))))
+        settings = self._workflow_settings()
+        if settings['auto_invoice'] and self.line_ids._get_refundable():
+            credit = self.action_create_credit_note()
+            if settings['auto_post_invoice']:
+                self._post_invoices(credit)
+        return returns
+
+    def action_create_credit_note(self):
+        """Credit note for what was invoiced but then returned (invoiced quantity above the done quantity)."""
+        self.ensure_one()
+        is_sale = self.order_type == 'sale'
+        lines_vals = []
+        for line, product, qty in self.line_ids._get_refundable():
+            lines_vals.append(Command.create({
+                'product_id': product.id, 'quantity': qty, 'price_unit': line.price_unit, 'discount': line.discount,
+                'tax_ids': [Command.set(line.tax_ids.ids)], 'product_uom_id': line.uom_id.id,
+                'supply_line_id': line.id, 'line_no': line.line_no, 'line_note': line.line_note,
+            }))
+        if not lines_vals:
+            raise UserError(_("Nothing to credit: no returned quantity was invoiced."))
+        move = self.env['account.move'].create({
+            'move_type': 'out_refund' if is_sale else 'in_refund',
+            'partner_id': self.partner_id.id, 'company_id': self.company_id.id, 'currency_id': self.currency_id.id,
+            'invoice_origin': self.name, 'supply_order_id': self.id, 'invoice_line_ids': lines_vals,
+        })
+        self._post_app(_("Credit note %s created for returned quantities.", move.name or _('draft')))
+        return move
 
     def action_print_quotation(self):
         self.ensure_one()

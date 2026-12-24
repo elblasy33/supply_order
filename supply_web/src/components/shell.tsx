@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import clsx from "clsx";
 import {
-  Bell, BookUser, ChevronsLeft, ChevronsRight, ClipboardList, Gift, LayoutDashboard, LogOut, Menu, Plug, Scale,
-  ShieldCheck, Users, Warehouse, X, Wallet, Receipt } from "lucide-react";
+  Bell, BookUser, ShoppingBag, ShoppingCart, FileText, Workflow, ChevronsLeft, ChevronsRight, ClipboardList, Gift, LayoutDashboard, LogOut, Menu, Plug, Scale,
+  ShieldCheck, Users, Warehouse, X, Wallet, Receipt, PackageCheck, PackagePlus } from "lucide-react";
 import { LocaleToggle } from "@/components/locale-toggle";
 import { OdooStatusBanner, OdooStatusPill, OdooStatusProvider } from "@/components/odoo-status";
 import { InstallPrompt } from "@/components/pwa";
@@ -18,8 +18,13 @@ type Item = { href: string; label: string; icon: React.ReactNode; perm: string; 
 const ITEMS: Item[] = [
   { href: "/", label: "لوحة التحكم", icon: <LayoutDashboard className="size-5" />, perm: "orders.view" },
   { href: "/orders", label: "أوامر التوريد", icon: <ClipboardList className="size-5" />, perm: "orders.view" },
+  { href: "/sales", label: "أوامر البيع", icon: <ShoppingBag className="size-5" />, perm: "sales.view", section: "البيع والشراء" },
+  { href: "/purchases", label: "أوامر الشراء", icon: <ShoppingCart className="size-5" />, perm: "purchases.view", section: "البيع والشراء" },
+  { href: "/pre-deliveries", label: "التسليم المسبق", icon: <PackageCheck className="size-5" />, perm: "predelivery.view", section: "تسليم واستلام مسبق" },
+  { href: "/pre-receipts", label: "الاستلام المسبق", icon: <PackagePlus className="size-5" />, perm: "prereceipt.view", section: "تسليم واستلام مسبق" },
   { href: "/warehouse", label: "المخزن (تسليم/استلام)", icon: <Warehouse className="size-5" />, perm: "warehouse.view" },
   { href: "/alerts", label: "التنبيهات", icon: <Bell className="size-5" />, perm: "alerts.view" },
+  { href: "/invoices", label: "الفواتير", icon: <FileText className="size-5" />, perm: "invoices.view", section: "المحاسبة" },
   { href: "/accounting/reconcile", label: "التسوية الجماعية", icon: <Scale className="size-5" />, perm: "accounting.reconcile", section: "المحاسبة" },
   { href: "/accounting/balances", label: "أرصدة العملاء والموردين", icon: <BookUser className="size-5" />, perm: "accounting.ledger", section: "المحاسبة" },
   { href: "/rebates", label: "الخصومات المؤجلة", icon: <Gift className="size-5" />, perm: "rebates.view", section: "المحاسبة" },
@@ -27,6 +32,7 @@ const ITEMS: Item[] = [
   { href: "/expenses", label: "المصروفات", icon: <Receipt className="size-5" />, perm: "expenses.create", section: "الخزينة" },
   { href: "/settings/users", label: "المستخدمون", icon: <Users className="size-5" />, perm: "settings.users", section: "الإعدادات" },
   { href: "/settings/roles", label: "الأدوار والصلاحيات", icon: <ShieldCheck className="size-5" />, perm: "settings.roles", section: "الإعدادات" },
+  { href: "/settings/workflow", label: "سير العمل", icon: <Workflow className="size-5" />, perm: "settings.workflow", section: "الإعدادات" },
   { href: "/settings/odoo", label: "الاتصال بأودو", icon: <Plug className="size-5" />, perm: "settings.odoo", section: "الإعدادات" },
 ];
 

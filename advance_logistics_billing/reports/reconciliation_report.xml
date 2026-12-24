@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="advance_reconciliation_view_list" model="ir.ui.view">
+        <field name="name">advance.reconciliation.report.list</field>
+        <field name="model">advance.reconciliation.report</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="has_discrepancy" decoration-muted="doc_state == 'cancelled'" create="0" edit="0">
+                <field name="kind"/>
+                <field name="name"/>
+                <field name="date"/>
+                <field name="partner_id"/>
+                <field name="doc_state" widget="badge"/>
+                <field name="doc_qty"/>
+                <field name="order_qty"/>
+                <field name="doc_stock_qty" optional="hide"/>
+                <field name="move_qty"/>
+                <field name="done_qty" optional="show"/>
+                <field name="invoiced_qty"/>
+                <field name="doc_amount"/>
+                <field name="order_amount" optional="show"/>
+                <field name="invoice_amount"/>
+                <field name="paid_amount" optional="show"/>
+                <field name="qty_diff" optional="hide"/>
+                <field name="amount_diff" optional="hide"/>
+                <field name="has_discrepancy"/>
+                <field name="currency_id" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="advance_reconciliation_view_pivot" model="ir.ui.view">
+        <field name="name">advance.reconciliation.report.pivot</field>
+        <field name="model">advance.reconciliation.report</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="kind" type="row"/>
+                <field name="doc_state" type="col"/>
+                <field name="doc_amount" type="measure"/>
+                <field name="order_amount" type="measure"/>
+                <field name="invoice_amount" type="measure"/>
+                <field name="paid_amount" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="advance_reconciliation_view_graph" model="ir.ui.view">
+        <field name="name">advance.reconciliation.report.graph</field>
+        <field name="model">advance.reconciliation.report</field>
+        <field name="arch" type="xml">
+            <graph type="bar">
+                <field name="date" interval="month"/>
+                <field name="kind"/>
+                <field name="amount_diff" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="advance_reconciliation_view_search" model="ir.ui.view">
+        <field name="name">advance.reconciliation.report.search</field>
+        <field name="model">advance.reconciliation.report</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <filter name="discrepancy" string="With Discrepancy" domain="[('has_discrepancy', '=', True)]"/>
+                <filter name="validated" string="Validated" domain="[('doc_state', '=', 'validated')]"/>
+                <separator/>
+                <filter name="delivery" string="Pre-Deliveries" domain="[('kind', '=', 'delivery')]"/>
+                <filter name="receipt" string="Pre-Receipts" domain="[('kind', '=', 'receipt')]"/>
+                <group>
+                    <filter name="group_kind" string="Type" context="{'group_by': 'kind'}"/>
+                    <filter name="group_partner" string="Partner" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_date" string="Month" context="{'group_by': 'date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="advance_reconciliation_delivery_action" model="ir.actions.act_window">
+        <field name="name">Pre-Delivery Reconciliation</field>
+        <field name="res_model">advance.reconciliation.report</field>
+        <field name="view_mode">list,pivot,graph</field>
+        <field name="domain">[('kind', '=', 'delivery')]</field>
+        <field name="context">{'search_default_validated': 1}</field>
+    </record>
+
+    <record id="advance_reconciliation_receipt_action" model="ir.actions.act_window">
+        <field name="name">Pre-Receipt Reconciliation</field>
+        <field name="res_model">advance.reconciliation.report</field>
+        <field name="view_mode">list,pivot,graph</field>
+        <field name="domain">[('kind', '=', 'receipt')]</field>
+        <field name="context">{'search_default_validated': 1}</field>
+    </record>
+</odoo>

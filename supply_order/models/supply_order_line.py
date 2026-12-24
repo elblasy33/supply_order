@@ -67,9 +67,12 @@ class SupplyOrderLine(models.Model):
                 continue
             line.price_unit = line.product_id.lst_price if line.order_type != 'purchase' else line.product_id.standard_price
 
-    @api.depends('product_id', 'order_id.order_type', 'company_id')
+    @api.depends('product_id', 'order_id.order_type', 'company_id', 'order_id.with_taxes')
     def _compute_tax_ids(self):
         for line in self:
+            if not line.order_id.with_taxes:
+                line.tax_ids = False
+                continue
             taxes = line.product_id.taxes_id if line.order_type != 'purchase' else line.product_id.supplier_taxes_id
             line.tax_ids = taxes.filtered(lambda t: t.company_id == line.company_id)
 
@@ -151,6 +154,23 @@ class SupplyOrderLine(models.Model):
                 remaining = qty - invoiced.get(product, 0.0)
                 if float_compare(remaining, 0, precision_digits=4) > 0:
                     res.append((line, product, remaining))
+        return res
+
+    def _get_refundable(self):
+        """[(line, product, qty)] invoiced above what is done (returned after invoicing), per product."""
+        res = []
+        for line in self:
+            done = defaultdict(float)
+            for move in line.move_ids.filtered(lambda m: m.state == 'done'):
+                done[move.product_id] += line._signed_move_qty(move)
+            invoiced = defaultdict(float)
+            for inv in line.invoice_line_ids.filtered(lambda l: l.move_id.state != 'cancel'):
+                qty = inv.quantity * (-1 if inv.move_id.move_type in ('out_refund', 'in_refund') else 1)
+                invoiced[inv.product_id] += qty
+            for product, qty in invoiced.items():
+                extra = qty - done.get(product, 0.0)
+                if float_compare(extra, 0, precision_digits=4) > 0:
+                    res.append((line, product, extra))
         return res
 
     # ------------------------------------------------------------------

@@ -10,11 +10,11 @@ export async function generateMetadata() {
 
 export default async function NewOrderPage() {
   const t = await getT();
-  await requirePermission("orders.create");
+  const user = await requirePermission("orders.create");
   return (
     <>
       <PageHeader title={t("أمر توريد جديد")} subtitle={t("ابدأ من هنا: عرض السعر والتسليم والفاتورة تُنشأ من الأمر في أي وقت.")} />
-      <NewOrderForm />
+      <NewOrderForm can={[...user.permissions]} />
     </>
   );
 }

@@ -83,6 +83,34 @@ function migrate(db: DatabaseSync) {
     for (const r of ["مدير النظام", "مدير توريد", "محاسب"]) grant(r, ["accounting.ledger"]);
     mark("migrated.ledger.v1");
   }
+  if (!done("migrated.v2.prices")) {
+    // prices were always visible before: keep it that way for every existing role (they can be removed later)
+    const rows = db.prepare("SELECT name FROM roles").all() as { name: string }[];
+    for (const r of rows) grant(r.name, ["prices.sale", "prices.cost"]);
+    grant("مدير النظام", ALL_PERMISSIONS);
+    grant("مدير توريد", ["orders.taxes", "orders.return", "warehouse.transfer", "invoices.view"]);
+    grant("مندوب مبيعات", ["orders.taxes"]);
+    grant("أمين مخزن", ["warehouse.transfer", "orders.return"]);
+    grant("محاسب", ["invoices.view"]);
+    mark("migrated.v2.prices");
+  }
+  if (!done("migrated.v2.trade")) {
+    const all = ["sales.view", "sales.edit", "sales.confirm", "sales.cancel", "sales.invoice", "sales.return",
+      "purchases.view", "purchases.edit", "purchases.confirm", "purchases.cancel", "purchases.invoice", "purchases.return"];
+    grant("مدير النظام", all);
+    grant("مدير توريد", all);
+    grant("مندوب مبيعات", ["sales.view", "sales.edit", "sales.confirm", "sales.cancel", "purchases.view", "purchases.edit", "purchases.confirm"]);
+    grant("أمين مخزن", ["sales.view", "purchases.view", "sales.return", "purchases.return"]);
+    grant("محاسب", ["sales.view", "purchases.view", "sales.invoice", "purchases.invoice"]);
+    mark("migrated.v2.trade");
+  }
+  if (!done("migrated.v3.advance")) {
+    // validating posts an invoice (and maybe a payment): managers only, until the administrator grants it to others
+    const all = ["view", "edit", "validate", "cancel"].flatMap((p) => [`predelivery.${p}`, `prereceipt.${p}`]);
+    grant("مدير النظام", all);
+    grant("مدير توريد", all);
+    mark("migrated.v3.advance");
+  }
 }
 
 export function db(): DatabaseSync {

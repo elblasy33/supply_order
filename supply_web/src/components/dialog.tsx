@@ -29,7 +29,7 @@ export function Dialog({
             <h2 className="font-extrabold">{title}</h2>
             <button className="btn-ghost px-2" aria-label={t("إغلاق")} onClick={onClose}><X className="size-5" /></button>
           </div>
-          <div className="px-5 py-4">{children}</div>
+          <div className="max-h-[70dvh] overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
           {footer && <div className="flex justify-end gap-2 border-t border-line bg-canvas/50 px-5 py-3">{footer}</div>}
         </div>
       )}

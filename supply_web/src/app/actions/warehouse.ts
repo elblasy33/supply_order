@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { guard, type ActionResult } from "@/lib/guard";
 import { odooData } from "@/lib/odoo";
-import type { Picking, PickingScan } from "@/lib/types";
+import type { Picking, PickingScan, Warehouse } from "@/lib/types";
 
 const idem = z.string().min(8).max(80);
 
@@ -50,4 +50,25 @@ export async function returnPicking(id: number, lines: { move_id: number; quanti
   if (!parsed.success || parsed.data.length === 0) return { ok: false, code: "validation_error", error: "حدد كمية المرتجع." };
   return guard("warehouse.return", (u) =>
     odooData<Picking>("picking_return", { id, lines: parsed.data }, { extUserId: u.extId, idempotencyKey: k }), "picking.return");
+}
+
+const transferSchema = z.object({
+  from_warehouse_id: z.number().int().positive(),
+  to_warehouse_id: z.number().int().positive(),
+  note: z.string().max(1000).optional(),
+  lines: z.array(z.object({ product_id: z.number().int().positive(), quantity: z.number().positive(), uom_id: z.number().int().positive().optional() }))
+    .min(1, "أضف صنفاً واحداً على الأقل."),
+});
+
+/** A transfer from one warehouse to another; it is then counted and validated like any other transfer. */
+export async function createTransfer(input: z.input<typeof transferSchema>, k: string): Promise<ActionResult<Picking>> {
+  const parsed = transferSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, code: "validation_error", error: parsed.error.issues[0].message };
+  if (parsed.data.from_warehouse_id === parsed.data.to_warehouse_id) return { ok: false, code: "validation_error", error: "اختر مخزنين مختلفين." };
+  return guard("warehouse.transfer", (u) =>
+    odooData<Picking>("transfer_create", parsed.data, { extUserId: u.extId, idempotencyKey: k }), "transfer.create");
+}
+
+export async function listWarehouses(): Promise<ActionResult<Warehouse[]>> {
+  return guard("warehouse.view", (u) => odooData<Warehouse[]>("warehouse_list", {}, { extUserId: u.extId }));
 }

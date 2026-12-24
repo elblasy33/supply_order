@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_advance_logistics" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.advance.logistics</field>
+        <field name="model">res.config.settings</field>
+        <field name="priority" eval="90"/>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Advance Logistics" string="Advance Logistics" name="advance_logistics_billing"
+                     groups="advance_logistics_billing.group_advance_delivery_manager,advance_logistics_billing.group_advance_receipt_manager">
+                    <block title="Pre-Delivery" name="alb_delivery_block"
+                           groups="advance_logistics_billing.group_advance_delivery_manager">
+                        <setting id="alb_delivery_picking_mode" company_dependent="1" string="Deliveries State"
+                                 help="State of the delivery orders generated on validation (the sales order is always confirmed).">
+                            <field name="alb_delivery_picking_mode"/>
+                        </setting>
+                        <setting id="alb_delivery_invoice_mode" company_dependent="1" string="Customer Invoices State"
+                                 help="State of the customer invoices generated on validation. Immediate payment always posts the invoice.">
+                            <field name="alb_delivery_invoice_mode"/>
+                        </setting>
+                        <setting id="alb_delivery_stock_policy" company_dependent="1" string="Insufficient Stock"
+                                 help="What to do when a Pre-Delivery requests more than the available stock.">
+                            <field name="alb_delivery_stock_policy"/>
+                        </setting>
+                        <setting id="alb_delivery_payment_journal" company_dependent="1" string="Default Payment Journal"
+                                 help="Journal pre-filled on Pre-Deliveries with immediate payment.">
+                            <field name="alb_delivery_payment_journal_id"/>
+                        </setting>
+                    </block>
+                    <block title="Pre-Receipt" name="alb_receipt_block"
+                           groups="advance_logistics_billing.group_advance_receipt_manager">
+                        <setting id="alb_receipt_picking_mode" company_dependent="1" string="Receipts State"
+                                 help="State of the receipts generated on validation (the purchase order is always confirmed).">
+                            <field name="alb_receipt_picking_mode"/>
+                        </setting>
+                        <setting id="alb_receipt_invoice_mode" company_dependent="1" string="Vendor Bills State"
+                                 help="State of the vendor bills generated on validation. Immediate payment always posts the bill.">
+                            <field name="alb_receipt_invoice_mode"/>
+                        </setting>
+                        <setting id="alb_receipt_payment_journal" company_dependent="1" string="Default Payment Journal"
+                                 help="Journal pre-filled on Pre-Receipts with immediate payment.">
+                            <field name="alb_receipt_payment_journal_id"/>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_advance_logistics_settings" model="ir.actions.act_window">
+        <field name="name">Settings</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="context">{'module': 'advance_logistics_billing', 'bin_size': False}</field>
+    </record>
+</odoo>

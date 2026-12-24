@@ -8,6 +8,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const jobs = [
   { html: "report.html", pdf: "SOLUTION_REPORT_AR.pdf", title: "نظام أوامر التوريد — وثيقة الحل ودورة العمل" },
   { html: "trial-plan.html", pdf: "TRIAL_PLAN_AR.pdf", title: "نظام أوامر التوريد — خطة التجربة والاختبار" },
+  { html: "v2-update.html", pdf: "V2_UPDATE_AR.pdf", title: "نظام أوامر التوريد — الإصدار 2.0: ما الجديد وخطة الاختبار الإضافية" },
 ];
 const browser = await chromium.launch({ channel: "chrome" });
 for (const j of jobs) {
