@@ -143,7 +143,7 @@ export function NewOrderForm({ can }: { can: string[] }) {
           <div className="space-y-3 border-b border-line p-5">
             <h2 className="font-extrabold">{t("الأصناف")}</h2>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <ProductPicker onPick={add} clearOnPick />
+              <ProductPicker role={type === "purchase" ? "vendor" : "customer"} onPick={add} clearOnPick />
               <div className="relative">
                 <Barcode className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
                 <input dir="ltr" className="input ps-9 font-mono" placeholder={t("أو امسح باركود ثم Enter")} value={code} disabled={scanning}

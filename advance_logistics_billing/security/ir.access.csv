@@ -1,0 +1,14 @@
+id,name,model_id,group_id/id,operation,domain
+access_advance_delivery_user,advance.delivery user,advance.delivery,advance_logistics_billing.group_advance_delivery_user,cru,
+access_advance_delivery_manager,advance.delivery manager,advance.delivery,advance_logistics_billing.group_advance_delivery_manager,crud,
+access_advance_delivery_line_user,advance.delivery.line user,advance.delivery.line,advance_logistics_billing.group_advance_delivery_user,crud,
+access_advance_report_delivery,reconciliation delivery,advance.reconciliation.report,advance_logistics_billing.group_advance_delivery_user,r,"[('kind', '=', 'delivery')]"
+advance_delivery_comp_rule,Pre-Delivery multi-company,advance.delivery,,crud,"[('company_id', 'in', company_ids)]"
+advance_delivery_line_comp_rule,Pre-Delivery Line multi-company,advance.delivery.line,,crud,"[('company_id', 'in', company_ids)]"
+access_advance_receipt_user,advance.receipt user,advance.receipt,advance_logistics_billing.group_advance_receipt_user,cru,
+access_advance_receipt_manager,advance.receipt manager,advance.receipt,advance_logistics_billing.group_advance_receipt_manager,crud,
+access_advance_receipt_line_user,advance.receipt.line user,advance.receipt.line,advance_logistics_billing.group_advance_receipt_user,crud,
+access_advance_report_receipt,reconciliation receipt,advance.reconciliation.report,advance_logistics_billing.group_advance_receipt_user,r,"[('kind', '=', 'receipt')]"
+advance_receipt_comp_rule,Pre-Receipt multi-company,advance.receipt,,crud,"[('company_id', 'in', company_ids)]"
+advance_receipt_line_comp_rule,Pre-Receipt Line multi-company,advance.receipt.line,,crud,"[('company_id', 'in', company_ids)]"
+advance_reconciliation_report_comp_rule,Reconciliation multi-company,advance.reconciliation.report,,r,"[('company_id', 'in', company_ids)]"

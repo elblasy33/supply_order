@@ -5,7 +5,7 @@ import { canSeePrices } from "@/lib/prices";
 import type { SupplyOrder } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 
-const KINDS = new Set(["quotation", "commercial_bill", "invoice"]);
+const KINDS = new Set(["quotation", "commercial_bill", "invoice", "advance_delivery", "advance_receipt"]);
 const FORMATS = new Set(["html", "pdf", "xlsx"]);
 
 /** Streams an Odoo document to the browser; the Odoo key never leaves the server. */
@@ -14,14 +14,17 @@ export async function GET(_req: Request, ctx: { params: Promise<{ kind: string; 
   const t = await getT();
   const user = await getCurrentUser();
   if (!user) return new NextResponse(t("غير مسجّل"), { status: 401 });
-  const mayPrint = user.permissions.has("orders.print") || (kind === "invoice" && user.permissions.has("invoices.view"));
+  const advance = kind === "advance_delivery" ? "sale" : kind === "advance_receipt" ? "purchase" : null;
+  const mayPrint = advance ? user.permissions.has(advance === "sale" ? "predelivery.view" : "prereceipt.view") : user.permissions.has("orders.print") || (kind === "invoice" && user.permissions.has("invoices.view"));
   if (!mayPrint) return new NextResponse(t("ليست لديك صلاحية الطباعة"), { status: 403 });
   const rid = Number(id);
-  if (!KINDS.has(kind) || !FORMATS.has(fmt) || !Number.isInteger(rid) || rid <= 0) {
+  if (!KINDS.has(kind) || !FORMATS.has(fmt) || !Number.isInteger(rid) || rid <= 0 || (advance && fmt === "xlsx")) {
     return new NextResponse(t("طلب غير صالح"), { status: 400 });
   }
   try {
-    if (kind !== "invoice") {
+    if (advance) {
+      if (!canSeePrices(user.permissions, advance)) return new NextResponse(t("ليست لديك صلاحية رؤية الأسعار"), { status: 403 });
+    } else if (kind !== "invoice") {
       // quotations and commercial bills show prices: only for users who may see this order's prices
       const order = await odooData<SupplyOrder>("order_read", { id: rid }, { extUserId: user.odooExtId });
       if (!canSeePrices(user.permissions, order.order_type)) return new NextResponse(t("ليست لديك صلاحية رؤية الأسعار"), { status: 403 });

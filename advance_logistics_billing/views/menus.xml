@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Pre-Delivery: independent top-level app -->
+    <menuitem id="menu_advance_delivery_root" name="Pre-Delivery"
+              web_icon="advance_logistics_billing,static/description/icon_delivery.png" sequence="45"
+              groups="advance_logistics_billing.group_advance_delivery_user"/>
+    <menuitem id="menu_advance_delivery" name="Pre-Deliveries" parent="menu_advance_delivery_root"
+              action="advance_delivery_action" sequence="10"/>
+    <menuitem id="menu_advance_delivery_reporting" name="Reporting" parent="menu_advance_delivery_root" sequence="80"/>
+    <menuitem id="menu_advance_delivery_reconciliation" name="Reconciliation" parent="menu_advance_delivery_reporting"
+              action="advance_reconciliation_delivery_action" sequence="10"/>
+    <menuitem id="menu_advance_delivery_configuration" name="Configuration" parent="menu_advance_delivery_root"
+              sequence="90" groups="advance_logistics_billing.group_advance_delivery_manager"/>
+    <menuitem id="menu_advance_delivery_settings" name="Settings" parent="menu_advance_delivery_configuration"
+              action="action_advance_logistics_settings" sequence="10"/>
+
+    <!-- Pre-Receipt: independent top-level app -->
+    <menuitem id="menu_advance_receipt_root" name="Pre-Receipt"
+              web_icon="advance_logistics_billing,static/description/icon_receipt.png" sequence="46"
+              groups="advance_logistics_billing.group_advance_receipt_user"/>
+    <menuitem id="menu_advance_receipt" name="Pre-Receipts" parent="menu_advance_receipt_root"
+              action="advance_receipt_action" sequence="10"/>
+    <menuitem id="menu_advance_receipt_reporting" name="Reporting" parent="menu_advance_receipt_root" sequence="80"/>
+    <menuitem id="menu_advance_receipt_reconciliation" name="Reconciliation" parent="menu_advance_receipt_reporting"
+              action="advance_reconciliation_receipt_action" sequence="10"/>
+    <menuitem id="menu_advance_receipt_configuration" name="Configuration" parent="menu_advance_receipt_root"
+              sequence="90" groups="advance_logistics_billing.group_advance_receipt_manager"/>
+    <menuitem id="menu_advance_receipt_settings" name="Settings" parent="menu_advance_receipt_configuration"
+              action="action_advance_logistics_settings" sequence="10"/>
+</odoo>

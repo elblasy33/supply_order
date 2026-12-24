@@ -309,3 +309,32 @@ export type TradeOrder = TradeSummary & {
 };
 export type TradeScan = { outcome: ScanResult["outcome"]; message: string; order: TradeOrder };
 export type LookupLot = { id: number; name: string; product: Product; expiration_date: string | null };
+
+export type AdvanceKind = "delivery" | "receipt";
+export type AdvanceState = "draft" | "validated" | "cancelled";
+export type AdvanceLine = {
+  id: number; product: Product; note: string; quantity: number; uom: string; uom_id: number;
+  price_unit: number; discount: number; taxes: string[]; subtotal: number; total: number;
+};
+export type AdvanceSummary = {
+  id: number; name: string; kind: AdvanceKind; state: AdvanceState; partner: Partner; date: string; currency: string;
+  warehouse: { id: number; name: string }; payment_mode: "deferred" | "immediate"; payment_state: "not_paid" | "partial" | "paid";
+  amount_untaxed: number; amount_total: number; line_count: number; has_discrepancy: boolean; prices_hidden?: boolean;
+};
+export type AdvanceReport = Record<
+  "doc_qty" | "order_qty" | "doc_stock_qty" | "move_qty" | "done_qty" | "invoiced_qty"
+  | "doc_amount" | "promo_amount" | "order_amount" | "invoice_amount" | "paid_amount", number>;
+export type AdvanceDoc = AdvanceSummary & {
+  note: string; with_taxes: boolean; payment_journal: { id: number; name: string } | null; payment_amount: number;
+  apply_promotions: boolean; coupon_codes: string; promo_amount: number;
+  order: { id: number; name: string; state: string } | null;
+  lines: AdvanceLine[];
+  pickings: TradeOrder["pickings"]; invoices: TradeOrder["invoices"];
+  payments: { id: number; name: string; state: string; amount: number; journal: string }[];
+  report: AdvanceReport | null; allowed_actions: string[];
+};
+export type AdvanceOptions = {
+  warehouses: { id: number; name: string; code: string }[]; journals: { id: number; name: string; type: string }[];
+  default_journal_id: number | null; picking_mode: "draft" | "waiting" | "done"; invoice_mode: "draft" | "posted";
+  stock_policy: "block" | "allow" | null; promotions: boolean;
+};

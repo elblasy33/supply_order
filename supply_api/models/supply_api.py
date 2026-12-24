@@ -167,31 +167,34 @@ class SupplyApi(models.AbstractModel):
     # ------------------------------------------------------------------
     # serialisation
     # ------------------------------------------------------------------
-    def _product(self, product):
+    def _product(self, product, uom=None, vendor=False):
+        """``uom``: the unit already used on the line, kept in the list even if it is no longer offered."""
         if not product:
             return None
         return {'id': product.id, 'name': product.display_name, 'barcode': product.barcode or '',
                 'tracking': product.tracking or 'none', 'uom': product.uom_id.name, 'uom_id': product.uom_id.id,
-                'uoms': self._uoms(product), 'code': product.default_code or ''}
+                'uoms': self._uoms(product, uom, vendor), 'code': product.default_code or ''}
 
-    def _uoms(self, product):
-        """Units the item can be counted in: its own unit first, its packagings, then the other units of the
-        same family. ``ratio`` = how many of the item's own unit one of that unit holds (price multiplier)."""
+    def _uoms(self, product, keep=None, vendor=False):
+        """Units the item can be counted in, by Odoo's own rule: its unit first, then the packagings set on it
+        (plus its vendors' units on a purchase) — not every unit of the same family.
+        ``ratio`` = how many of the item's own unit one of that unit holds (price multiplier)."""
         base = product.uom_id
         if not base:
             return []
-        cache = self.env.context.get('_uom_cache')
-        if cache is None:
-            cache = {}
-        if base.id not in cache:
-            cache[base.id] = self.env['uom.uom'].search([]).filtered(lambda u: u._has_common_reference(base))
-        units = base | product.uom_ids.filtered(lambda u: u._has_common_reference(base)) | cache[base.id]
-        return [{'id': u.id, 'name': u.name, 'ratio': u._compute_quantity(1, base, round=False)} for u in units]
+        units = base | product._get_available_uoms()
+        if vendor:
+            units |= product.sudo().seller_ids.filtered(lambda s: s.product_id.id in (False, product.id)).uom_id
+        if keep:
+            units |= keep
+        return [{'id': u.id, 'name': u.name, 'ratio': u._compute_quantity(1, base, round=False)}
+                for u in units if u._has_common_reference(base)]
 
     def _line(self, line):
         lot = line.lot_id
+        vendor = line.order_id.order_type == 'purchase'
         return {
-            'id': line.id, 'line_no': line.line_no, 'product': self._product(line.product_id),
+            'id': line.id, 'line_no': line.line_no, 'product': self._product(line.product_id, line.uom_id, vendor),
             'requested_product': self._product(line.requested_product_id),
             'substitution_reason': line.substitution_reason or '',
             'origin': line.line_origin, 'note': line.line_note or '',
@@ -570,13 +573,12 @@ class SupplyApi(models.AbstractModel):
         ``role`` (customer/vendor) puts the matching partners first."""
         limit = max(1, min(int(limit or 20), 50))
         query = (query or '').strip()
-        ctx_self = self.with_context(_uom_cache={})
         if kind == 'product':
             products = self._search_any_language(
                 'product.product', ['name'], ['default_code', 'barcode'], query,
                 [('type', '=', 'consu')],
                 limit, 'default_code, name, id')
-            return [dict(ctx_self._product(p), sale_price=p.lst_price, cost=p.standard_price) for p in products]
+            return [dict(self._product(p, vendor=role == 'vendor'), sale_price=p.lst_price, cost=p.standard_price) for p in products]
         if kind == 'partner':
             order = {'customer': 'customer_rank desc, name', 'vendor': 'supplier_rank desc, name'}.get(role, 'name')
             partners = self._search_any_language(
@@ -584,7 +586,7 @@ class SupplyApi(models.AbstractModel):
                 [('active', '=', True)], limit, order)
             return [{'id': p.id, 'name': p.name, 'ref': p.ref or '', 'phone': p.phone or ''} for p in partners]
         if kind == 'lot':
-            return [{'id': l.id, 'name': l.name, 'product': ctx_self._product(l.product_id),
+            return [{'id': l.id, 'name': l.name, 'product': self._product(l.product_id, vendor=role == 'vendor'),
                      'expiration_date': self._iso(l.expiration_date)}
                     for l in self.env['stock.lot'].search([('name', 'ilike', query)], limit=limit)]
         raise ApiError('validation_error', _("kind must be product, partner or lot."), 'kind')
@@ -609,7 +611,7 @@ class SupplyApi(models.AbstractModel):
             user = User.create(dict(vals, login=login))
         return {'id': user.id, 'login': user.login, 'name': user.name, 'role': user.role, 'active': user.active}
 
-    OPTIONAL = ('supply_cash',)  # extra modules the app uses when present
+    OPTIONAL = ('supply_cash', 'supply_advance')  # extra modules the app uses when present
     SUITE = ('document_enhancement', 'supply_order', 'product_tracking_plus', 'smart_alerts', 'invoice_customization',
              'discounts_rebates', 'smart_reconciliation', 'supply_api')
 

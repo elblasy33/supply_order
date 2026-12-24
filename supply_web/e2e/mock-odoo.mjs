@@ -413,6 +413,48 @@ Object.assign(handlers, {
   expense_search: () => ({ page: { total: expenses.length, offset: 0, limit: 100 }, data: expenses }),
 });
 
+const advances = new Map();
+const advLine = (l) => { const p = products.find((x) => x.id === l.product_id); const u = l.uom_id ? unitOf(p.id, l.uom_id) : { uom: p.uom, uom_id: p.uom_id };
+  return { id: l.id ?? ++lineSeq, product: P(p.id), note: "", quantity: l.quantity, ...u, price_unit: l.price_unit ?? p.sale_price, discount: l.discount ?? 0, taxes: [] }; };
+const advGet = (b) => { const d = advances.get(b.id); if (!d || d.kind !== b.kind) throw new Err("not_found", "السجل لم يعد موجوداً."); return d; };
+function advData(d) {
+  const lines = d.lines.map((l) => { const s = l.quantity * l.price_unit * (1 - l.discount / 100); return { ...l, subtotal: s, total: s }; });
+  const total = lines.reduce((s, l) => s + l.total, 0), qty = lines.reduce((s, l) => s + l.quantity, 0);
+  const paid = d.payments.filter((p) => p.state === "paid").reduce((s, p) => s + p.amount, 0);
+  return { ...d, lines, line_count: lines.length, currency: "EGP", amount_untaxed: total, amount_total: total, has_discrepancy: false, promo_amount: 0,
+    payment_state: paid >= total && paid > 0 ? "paid" : paid ? "partial" : "not_paid",
+    report: d.state === "validated" ? { doc_qty: qty, order_qty: qty, doc_stock_qty: qty, move_qty: qty, done_qty: 0, invoiced_qty: qty, doc_amount: total, promo_amount: 0, order_amount: total, invoice_amount: total, paid_amount: paid } : null,
+    allowed_actions: { draft: ["edit", "validate", "delete"], validated: ["cancel"], cancelled: ["draft"] }[d.state] };
+}
+Object.assign(handlers, {
+  advance_options: (b) => ({ warehouses: warehouses.map(({ id, name, code }) => ({ id, name, code })), journals: treasuries.map(({ id, name, type }) => ({ id, name, type })),
+    default_journal_id: null, picking_mode: "waiting", invoice_mode: "posted", stock_policy: b.kind === "delivery" ? "block" : null, promotions: b.kind === "delivery" }),
+  advance_search: (b) => { const d = [...advances.values()].filter((x) => x.kind === b.kind && (!b.state || b.state.includes(x.state)) && !b.discrepancy).reverse().map(advData); return { page: { total: d.length, offset: 0, limit: 25 }, data: d }; },
+  advance_read: (b) => advData(advGet(b)),
+  advance_save: (b) => {
+    const v = b.values, id = b.id ?? ++seq, old = b.id ? advGet(b) : null;
+    if (old && old.state !== "draft") throw new Err("user_error", "لا يمكن تعديل غير المسودة.");
+    const j = v.payment_journal_id ? treasury(v.payment_journal_id) : null, w = warehouses.find((x) => x.id === v.warehouse_id);
+    const d = { id, kind: b.kind, name: old?.name ?? `${b.kind === "delivery" ? "PDL" : "PRC"}/2026/${String(id).padStart(5, "0")}`, state: "draft", partner: partners.find((p) => p.id === v.partner_id),
+      date: v.date, warehouse: { id: w.id, name: w.name }, payment_mode: v.payment_mode, payment_journal: j && { id: j.id, name: j.name }, payment_amount: v.payment_amount ?? 0, note: v.note ?? "",
+      with_taxes: !!b.with_taxes, apply_promotions: !!v.apply_promotions, coupon_codes: v.coupon_codes ?? "", order: null, pickings: [], invoices: [], payments: [], lines: b.lines.map(advLine) };
+    advances.set(id, d); return advData(d);
+  },
+  advance_action: (b) => {
+    const d = advGet(b), sale = d.kind === "delivery", total = advData(d).amount_total;
+    if (b.action === "delete") { advances.delete(d.id); return { id: d.id, deleted: true }; }
+    if (b.action === "validate") {
+      if (sale && d.lines.some((l) => l.quantity > 500)) throw new Err("user_error", "الرصيد غير كافٍ في المخزن.");
+      d.state = "validated"; d.order = { id: ++seq, name: `${sale ? "S" : "P"}${seq}`, state: sale ? "sale" : "purchase" };
+      d.pickings = [{ id: ++seq, name: `WH/${sale ? "OUT" : "IN"}/${seq}`, state: "assigned", kind: d.kind }];
+      d.invoices = [{ id: ++seq, name: `${sale ? "INV" : "BILL"}/2026/${seq}`, state: "posted", move_type: sale ? "out_invoice" : "in_invoice", amount_total: total, payment_state: "not_paid" }];
+      if (d.payment_mode === "immediate") d.payments = [{ id: ++seq, name: `PCSH/${seq}`, state: "paid", amount: d.payment_amount || total, journal: d.payment_journal.name }];
+    } else if (b.action === "cancel") { d.state = "cancelled"; d.order.state = "cancel"; for (const x of [...d.pickings, ...d.invoices]) x.state = "cancel"; for (const p of d.payments) p.state = "canceled"; }
+    else d.state = "draft";
+    return advData(d);
+  },
+});
+
 let mode = "up";
 http.createServer(async (req, res) => {
   if (mode === "slow" && !req.url.startsWith("/__")) await new Promise((r) => setTimeout(r, 1700));

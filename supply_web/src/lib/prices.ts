@@ -1,6 +1,6 @@
 import "server-only";
 import type { Permission } from "./permissions";
-import type { LookupProduct, OrderSummary, ProductInsight, SupplyOrder, TradeOrder, TradeSummary } from "./types";
+import type { AdvanceDoc, AdvanceSummary, LookupProduct, OrderSummary, ProductInsight, SupplyOrder, TradeOrder, TradeSummary } from "./types";
 
 /**
  * Prices a user may not see never leave the web server: they are zeroed here, and the screen is told
@@ -46,5 +46,18 @@ export function redactTrade<T extends TradeSummary | TradeOrder>(order: T, perms
   const out = { ...order, prices_hidden: true, amount_untaxed: 0, amount_tax: 0, amount_total: 0 };
   if ("lines" in out && Array.isArray(out.lines)) out.lines = out.lines.map((l) => ({ ...l, price_unit: 0, discount: 0, subtotal: 0, total: 0 }));
   if ("invoices" in out && Array.isArray(out.invoices)) out.invoices = out.invoices.map((i) => ({ ...i, amount_total: 0 }));
+  return out as T;
+}
+
+export function redactAdvance<T extends AdvanceSummary | AdvanceDoc>(doc: T, perms: Perms): T {
+  if (canSeePrices(perms, doc.kind === "delivery" ? "sale" : "purchase")) return doc;
+  const out = { ...doc, prices_hidden: true, amount_untaxed: 0, amount_total: 0 };
+  if ("lines" in out) {
+    out.lines = out.lines.map((l) => ({ ...l, price_unit: 0, discount: 0, subtotal: 0, total: 0 }));
+    out.invoices = out.invoices.map((i) => ({ ...i, amount_total: 0 }));
+    out.payments = out.payments.map((p) => ({ ...p, amount: 0 }));
+    Object.assign(out, { promo_amount: 0, payment_amount: 0 });
+    if (out.report) out.report = { ...out.report, doc_amount: 0, promo_amount: 0, order_amount: 0, invoice_amount: 0, paid_amount: 0 };
+  }
   return out as T;
 }

@@ -6,7 +6,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import {
   Bell, BookUser, ShoppingBag, ShoppingCart, FileText, Workflow, ChevronsLeft, ChevronsRight, ClipboardList, Gift, LayoutDashboard, LogOut, Menu, Plug, Scale,
-  ShieldCheck, Users, Warehouse, X, Wallet, Receipt } from "lucide-react";
+  ShieldCheck, Users, Warehouse, X, Wallet, Receipt, PackageCheck, PackagePlus } from "lucide-react";
 import { LocaleToggle } from "@/components/locale-toggle";
 import { OdooStatusBanner, OdooStatusPill, OdooStatusProvider } from "@/components/odoo-status";
 import { InstallPrompt } from "@/components/pwa";
@@ -20,6 +20,8 @@ const ITEMS: Item[] = [
   { href: "/orders", label: "أوامر التوريد", icon: <ClipboardList className="size-5" />, perm: "orders.view" },
   { href: "/sales", label: "أوامر البيع", icon: <ShoppingBag className="size-5" />, perm: "sales.view", section: "البيع والشراء" },
   { href: "/purchases", label: "أوامر الشراء", icon: <ShoppingCart className="size-5" />, perm: "purchases.view", section: "البيع والشراء" },
+  { href: "/pre-deliveries", label: "التسليم المسبق", icon: <PackageCheck className="size-5" />, perm: "predelivery.view", section: "تسليم واستلام مسبق" },
+  { href: "/pre-receipts", label: "الاستلام المسبق", icon: <PackagePlus className="size-5" />, perm: "prereceipt.view", section: "تسليم واستلام مسبق" },
   { href: "/warehouse", label: "المخزن (تسليم/استلام)", icon: <Warehouse className="size-5" />, perm: "warehouse.view" },
   { href: "/alerts", label: "التنبيهات", icon: <Bell className="size-5" />, perm: "alerts.view" },
   { href: "/invoices", label: "الفواتير", icon: <FileText className="size-5" />, perm: "invoices.view", section: "المحاسبة" },

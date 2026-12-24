@@ -60,6 +60,23 @@ class TestSupplyApiExtra(ApiCase):
         data = self.ok(self.api(self.sales).line_update(line_id=line['id'], values={'uom_id': box.id, 'price_unit': 120}))
         self.assertEqual((data['lines'][0]['uom_id'], data['amount_untaxed']), (box.id, 240))
 
+    def test_04b_only_the_units_set_on_the_item_are_offered(self):
+        unit = self.chips_hot.uom_id
+        make = lambda name, n: self.env['uom.uom'].create({'name': name, 'relative_factor': n, 'relative_uom_id': unit.id})
+        mine, other, bought = make('Mine 6', 6), make('Someone else 24', 24), make('Vendor 48', 48)
+        self.chips_hot.uom_ids = mine
+        self.env['product.supplierinfo'].create({
+            'partner_id': self.vendor.id, 'product_tmpl_id': self.chips_hot.product_tmpl_id.id, 'uom_id': bought.id, 'price': 1})
+        api = self.api(self.sales)
+        ids = lambda product: {u['id'] for u in product['uoms']}
+        self.assertEqual(ids(self.ok(api.lookup(kind='product', query='Chips Hot'))[0]), {unit.id, mine.id})
+        self.assertEqual(ids(self.ok(api.lookup(kind='product', query='Chips Hot', role='vendor'))[0]),
+                         {unit.id, mine.id, bought.id})
+        # a line that already uses another unit keeps showing it
+        order = self.make_order(qty=2)
+        self.env['supply.order.line'].browse(order['lines'][0]['id']).uom_id = other
+        self.assertIn(other.id, ids(self.ok(api.order_read(id=order['id']))['lines'][0]['product']))
+
     # automatic delivery / invoice and returns -------------------------------------------
     def test_05_auto_delivery_and_invoice_then_return_with_credit_note(self):
         self.settings(auto_delivery=True, auto_invoice=True, auto_post_invoice=True)

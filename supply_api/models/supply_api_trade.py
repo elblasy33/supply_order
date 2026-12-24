@@ -121,7 +121,7 @@ class SupplyApiTrade(models.AbstractModel):
         }
         if detail:
             data['lines'] = [{
-                'id': l.id, 'product': self._product(l.product_id), 'note': l.name or '',
+                'id': l.id, 'product': self._product(l.product_id, l[k.uom], k.kind == 'purchase'), 'note': l.name or '',
                 'lot': {'id': l.lot_id.id, 'name': l.lot_id.name, 'expiration_date': self._iso(l.lot_id.expiration_date)}
                 if l.lot_id else None, 'lot_name': l.lot_name or '',
                 'quantity': l[k.qty], 'uom': l[k.uom].name, 'uom_id': l[k.uom].id,

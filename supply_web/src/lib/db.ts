@@ -104,6 +104,13 @@ function migrate(db: DatabaseSync) {
     grant("محاسب", ["sales.view", "purchases.view", "sales.invoice", "purchases.invoice"]);
     mark("migrated.v2.trade");
   }
+  if (!done("migrated.v3.advance")) {
+    // validating posts an invoice (and maybe a payment): managers only, until the administrator grants it to others
+    const all = ["view", "edit", "validate", "cancel"].flatMap((p) => [`predelivery.${p}`, `prereceipt.${p}`]);
+    grant("مدير النظام", all);
+    grant("مدير توريد", all);
+    mark("migrated.v3.advance");
+  }
 }
 
 export function db(): DatabaseSync {

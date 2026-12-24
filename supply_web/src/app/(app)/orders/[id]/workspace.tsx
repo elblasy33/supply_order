@@ -479,7 +479,7 @@ function AddLine({ order, seeInfo }: { order: SupplyOrder; seeInfo: boolean }) {
     <section className="card p-4">
       <h2 className="mb-3 flex items-center gap-2 font-extrabold"><Plus className="size-4" />  {t("إضافة صنف")}</h2>
       <div className={clsx("grid grid-cols-1 gap-3", hidden ? "md:grid-cols-[1fr_6rem_9rem]" : "md:grid-cols-[1fr_6rem_9rem_8rem]")}>
-        <Field label={t("الصنف")}><ProductPicker onPick={pick} clearOnPick={false} /></Field>
+        <Field label={t("الصنف")}><ProductPicker role={isSale ? "customer" : "vendor"} onPick={pick} clearOnPick={false} /></Field>
         <Field label={t("الكمية")}><input className="input num" type="number" min={0} step="any" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>
         <div><span className="label">{t("الوحدة")}</span>{product ? <UnitSelect label={t("الوحدة")} uoms={product.uoms} value={unit?.id} onChange={changeUnit} className="w-full" /> : <span className="text-xs text-muted">—</span>}</div>
         {!hidden && <Field label={t("السعر")}><input className="input num" type="number" min={0} step="any" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>}

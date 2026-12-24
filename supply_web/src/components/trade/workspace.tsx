@@ -202,7 +202,7 @@ function AddLine({ order, hidden, seeInfo }: { order: TradeOrder; hidden: boolea
     <section className="card p-4">
       <h2 className="mb-3 flex items-center gap-2 font-extrabold"><Plus className="size-4" /> {t("إضافة صنف")}</h2>
       <div className={clsx("grid grid-cols-1 gap-3", hidden ? "md:grid-cols-[1fr_6rem_9rem]" : "md:grid-cols-[1fr_6rem_9rem_8rem]")}>
-        <Field label={t("الصنف")}><ProductPicker key={product ? "p" : "e"} onPick={pick} clearOnPick={false} /></Field>
+        <Field label={t("الصنف")}><ProductPicker role={TRADE[order.kind].role} key={product ? "p" : "e"} onPick={pick} clearOnPick={false} /></Field>
         <Field label={t("الكمية")}><input className="input num" type="number" min={0} step="any" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>
         <div><span className="label">{t("الوحدة")}</span>{product ? <UnitSelect className="w-full" label={t("الوحدة")} uoms={product.uoms} value={unit?.id}
           onChange={(u) => { setPrice(String(convertPrice(Number(price), unit, u))); setUnit(u); }} /> : <span className="text-xs text-muted">—</span>}</div>

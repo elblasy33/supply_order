@@ -15,7 +15,7 @@ export function convertPrice(price: number, from: Uom | undefined, to: Uom | und
   return Math.round((price / from.ratio) * to.ratio * 10000) / 10000;
 }
 
-/** Unit picker for a line: the item's own unit, its packagings and the other units of the same family. */
+/** Unit picker for a line: the units set on the item in Odoo. */
 export function UnitSelect({ uoms, value, onChange, label, className }: {
   uoms?: Uom[]; value: number | undefined; onChange: (u: Uom) => void; label: string; className?: string;
 }) {

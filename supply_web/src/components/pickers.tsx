@@ -111,7 +111,7 @@ function Picker<T extends { id: number; name: string }>({
   );
 }
 
-export function ProductPicker(props: { onPick: (p: LookupProduct) => void; autoFocus?: boolean; clearOnPick?: boolean; placeholder?: string; initial?: string }) {
+export function ProductPicker(props: { onPick: (p: LookupProduct) => void; autoFocus?: boolean; clearOnPick?: boolean; placeholder?: string; initial?: string; role?: "customer" | "vendor" }) {
   const t = useT();
   return (
     <Picker<LookupProduct>
@@ -121,6 +121,7 @@ export function ProductPicker(props: { onPick: (p: LookupProduct) => void; autoF
       autoFocus={props.autoFocus}
       clearOnPick={props.clearOnPick}
       initial={props.initial}
+      role={props.role}
       render={(p) => (
         <div className="flex items-center justify-between gap-3">
           <span className="font-semibold">{p.name}</span>

@@ -1,0 +1,46 @@
+<section class="oe_container" style="font-family:sans-serif;max-width:960px;margin:auto;padding:16px">
+  <div class="oe_row oe_spaced" style="text-align:center;margin-bottom:24px">
+    <img src="icon.png" width="96" alt="Advance Logistics Billing"/>
+    <h1 style="margin:8px 0 0">Advance Logistics Billing</h1>
+    <h3 style="color:#666;font-weight:normal">Pre-Delivery &amp; Pre-Receipt — one click creates the order, transfers, invoice and payment</h3>
+  </div>
+
+  <div style="background:#f5f9fc;border-left:4px solid #1b6fa8;padding:14px 18px;margin-bottom:24px">
+    Some businesses ship or receive goods <em>first</em> and paperwork follows. This module adds an independent
+    logistics layer: you record the physical operation, and Odoo builds every standard document for you,
+    in a single transaction.
+  </div>
+
+  <h2>How it works</h2>
+  <table style="width:100%;border-collapse:collapse;margin-bottom:24px">
+    <tr style="background:#1b6fa8;color:#fff"><th style="padding:8px;text-align:left">Pre-document</th><th style="padding:8px;text-align:left">Generates</th></tr>
+    <tr><td style="padding:8px;border-bottom:1px solid #ddd"><b>Pre-Delivery</b></td>
+        <td style="padding:8px;border-bottom:1px solid #ddd">Sales order → Delivery → Customer invoice → Payment (optional)</td></tr>
+    <tr><td style="padding:8px;border-bottom:1px solid #ddd"><b>Pre-Receipt</b></td>
+        <td style="padding:8px;border-bottom:1px solid #ddd">Purchase order → Receipt → Vendor bill → Payment (optional)</td></tr>
+  </table>
+
+  <h2>Key features</h2>
+  <ul style="line-height:1.8">
+    <li><b>Isolated top-level menu</b> — separate from the standard Sales and Purchase apps.</li>
+    <li><b>Configurable result state</b> — keep generated transfers as <i>Draft</i>, <i>Waiting</i> or fully <i>Validated</i>; keep invoices <i>Draft</i> or <i>Posted</i>.</li>
+    <li><b>Immediate or deferred payment</b> — pay in full or partially from a bank/cash journal right away, or leave a posted, unpaid invoice.</li>
+    <li><b>All-or-nothing</b> — any failure (stock shortage, locked period, missing tracking) rolls back everything created for that document.</li>
+    <li><b>Stock protection</b> — Pre-Deliveries are blocked when stock is insufficient (switchable in settings).</li>
+    <li><b>Full traceability</b> — smart buttons to the order, transfers, invoices and payments.</li>
+    <li><b>Reversible</b> — cancelling reverses payments, invoices, transfers (with returns) and the order.</li>
+    <li><b>Reconciliation report</b> — compares quantities and amounts between pre-documents and the standard documents to expose manual tampering. List, Pivot and Graph views.</li>
+    <li><b>PDF report</b> for each pre-document, multi-company and multi-currency aware.</li>
+  </ul>
+
+  <h2>Quick start</h2>
+  <ol style="line-height:1.8">
+    <li>Open <b>Advance Logistics ▸ Configuration ▸ Settings</b> and choose the generated states and default payment journal.</li>
+    <li>Create a <b>Pre-Delivery</b> or <b>Pre-Receipt</b>, add products and choose the payment mode.</li>
+    <li>Click <b>Validate</b>. Use the smart buttons to follow every generated document.</li>
+    <li>Check <b>Reporting ▸ Reconciliation</b> to find discrepancies.</li>
+  </ol>
+
+  <h2>Security</h2>
+  <p>Two groups: <b>User</b> (create and validate) and <b>Administrator</b> (delete, settings). Multi-company record rules are included.</p>
+</section>

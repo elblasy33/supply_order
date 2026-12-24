@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_advance_delivery" model="ir.actions.report">
+        <field name="name">Pre-Delivery</field>
+        <field name="model">advance.delivery</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">advance_logistics_billing.report_advance_delivery</field>
+        <field name="print_report_name">'Pre-Delivery - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_advance_delivery"/>
+        <field name="binding_type">report</field>
+    </record>
+    <record id="action_report_advance_receipt" model="ir.actions.report">
+        <field name="name">Pre-Receipt</field>
+        <field name="model">advance.receipt</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">advance_logistics_billing.report_advance_receipt</field>
+        <field name="print_report_name">'Pre-Receipt - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_advance_receipt"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_advance_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2><t t-out="title"/> <span t-field="o.name"/></h2>
+                        <div class="row mt-3 mb-3">
+                            <div class="col-6">
+                                <strong t-out="partner_label"/>: <span t-field="o.partner_id"/><br/>
+                                <strong>Date:</strong> <span t-field="o.date"/><br/>
+                                <strong>Warehouse:</strong> <span t-field="o.warehouse_id"/>
+                            </div>
+                            <div class="col-6">
+                                <strong>Status:</strong> <span t-field="o.state"/><br/>
+                                <strong>Payment:</strong> <span t-field="o.payment_mode"/>
+                                (<span t-field="o.payment_state"/>)
+                            </div>
+                        </div>
+                        <table class="table table-sm">
+                            <thead><tr>
+                                <th>Product</th><th class="text-end">Qty</th>
+                                <th class="text-end">Unit Price</th><th class="text-end">Subtotal</th>
+                            </tr></thead>
+                            <tbody>
+                                <tr t-foreach="o.line_ids" t-as="l">
+                                    <td><span t-field="l.name"/></td>
+                                    <td class="text-end"><span t-field="l.qty"/> <span t-field="l.uom_id"/></td>
+                                    <td class="text-end"><span t-field="l.price_unit"/></td>
+                                    <td class="text-end"><span t-field="l.price_subtotal"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div class="text-end">
+                            <strong>Total: </strong><span t-field="o.amount_total"/>
+                        </div>
+                        <h5 class="mt-4">Generated Documents</h5>
+                        <ul>
+                            <li t-if="order_field"><t t-out="order_label"/>:
+                                <span t-out="o[order_field].name"/></li>
+                            <li t-foreach="o.picking_ids" t-as="p">Transfer: <span t-field="p.name"/> (<span t-field="p.state"/>)</li>
+                            <li t-foreach="o.invoice_ids" t-as="i">Invoice: <span t-field="i.name"/> (<span t-field="i.state"/>, <span t-field="i.payment_state"/>)</li>
+                            <li t-foreach="o.payment_ids" t-as="pay">Payment: <span t-field="pay.name"/> <span t-field="pay.amount"/></li>
+                        </ul>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_advance_delivery">
+        <t t-call="advance_logistics_billing.report_advance_document">
+            <t t-set="title">Pre-Delivery</t>
+            <t t-set="partner_label">Customer</t>
+            <t t-set="order_field">sale_order_id</t>
+            <t t-set="order_label">Sales Order</t>
+        </t>
+    </template>
+    <template id="report_advance_receipt">
+        <t t-call="advance_logistics_billing.report_advance_document">
+            <t t-set="title">Pre-Receipt</t>
+            <t t-set="partner_label">Vendor</t>
+            <t t-set="order_field">purchase_order_id</t>
+            <t t-set="order_label">Purchase Order</t>
+        </t>
+    </template>
+</odoo>
