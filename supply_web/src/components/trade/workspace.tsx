@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { Ban, Barcode, Camera, CheckCheck, Pencil, Plus, ReceiptText, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { Ban, Barcode, Camera, CheckCheck, Pencil, Plus, ReceiptText, RotateCcw, Trash2, Undo2, CopyPlus } from "lucide-react";
 import { tradeAction, tradeLineAdd, tradeLineRemove, tradeLineUpdate, tradeReturn, tradeScan, tradeSetTaxes, updateTrade } from "@/app/actions/trade";
 import { CameraScanner, type ScanResult as CameraResult } from "@/components/camera-scanner";
 import { ScanInput } from "@/components/scan-input";
@@ -50,7 +51,7 @@ export function TradeWorkspace({ order, can, warehouses }: { order: TradeOrder; 
   const visible = ACTIONS.filter((a) => allowed.has(a.key) && has(a.perm));
 
   return (
-    <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[1fr_22rem]">
+    <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-5">
         <HeaderEditor id={`trade-${order.kind}-${order.id}`} warehouse={order.warehouse} warehouses={warehouses} reference={order.partner_ref} refLabel={t(L.ref)}
           note={order.note.replace(/<[^>]+>/g, "").trim()} canEdit={canEdit && !confirmed} onSave={(v, k) => updateTrade(order.kind, order.id, v, k)} />
@@ -59,6 +60,7 @@ export function TradeWorkspace({ order, can, warehouses }: { order: TradeOrder; 
             <button key={a.key} className={a.tone} disabled={busy} onClick={() => (a.confirm ? setAsk(a.key) : go(a.key))}>{a.icon} {t(a.label)}</button>
           ))}
           {allowed.has("return") && has("return") && <button className="btn-secondary" disabled={busy} onClick={() => setReturning(true)}><Undo2 className="size-4" /> {t("مرتجع")}</button>}
+          {can.includes(`${L.perm}.edit`) && <Link className="btn-secondary ms-auto order-last" href={`${L.base}/new?like=${order.id}`}><CopyPlus className="size-4" /> {t("طلب جديد مثله")}</Link>}
           {visible.length === 0 && !allowed.has("return") && <span className="px-2 text-sm text-muted">{t("لا توجد إجراءات متاحة لك على هذا الأمر الآن.")}</span>}
         </div>
 

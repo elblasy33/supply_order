@@ -298,6 +298,8 @@ test("cash vouchers, transfers and company expenses", async ({ page }) => {
   await dialog.getByRole("option", { name: /شركة النور/ }).click();
   await dialog.getByRole("spinbutton").fill("250");
   await dialog.getByRole("button", { name: "حفظ" }).click();
+  await expect(page.getByRole("heading", { name: "إيصال قبض" })).toBeVisible(); // the receipt opens, to print or send
+  await page.getByRole("link", { name: "الخزائن والنقدية" }).last().click();
   await expect(page.getByRole("cell", { name: "قبض" })).toBeVisible();
   await expect(page.getByText("1,250.00").first()).toBeVisible(); // 1000 + 250
 

@@ -48,6 +48,8 @@ export const PERMISSIONS = {
   "alerts.view": "عرض التنبيهات (الصلاحية والمشتريات التلقائية)",
   "accounting.reconcile": "التسوية الجماعية للفواتير",
   "accounting.ledger": "أرصدة العملاء والموردين وكشوف الحساب",
+  "partners.view": "عرض العملاء والموردين وملفاتهم",
+  "partners.edit": "تعديل هاتف العميل وحد الائتمان",
   "invoices.view": "عرض الفواتير (عرض فقط)",
   "rebates.view": "عرض الخصومات المؤجلة",
   "rebates.manage": "تكوين وتسوية الخصومات المؤجلة",
@@ -79,6 +81,7 @@ export const PERMISSION_GROUPS: { title: string; keys: Permission[] }[] = [
   { title: "أوامر الشراء", keys: ["purchases.view", "purchases.edit", "purchases.confirm", "purchases.cancel", "purchases.invoice", "purchases.return"] },
   { title: "التسليم المسبق", keys: ["predelivery.view", "predelivery.edit", "predelivery.validate", "predelivery.cancel"] },
   { title: "الاستلام المسبق", keys: ["prereceipt.view", "prereceipt.edit", "prereceipt.validate", "prereceipt.cancel"] },
+  { title: "العملاء والموردون", keys: ["partners.view", "partners.edit"] },
   { title: "الأسعار", keys: ["prices.sale", "prices.cost"] },
   { title: "المخزن (التسليم والاستلام)", keys: ["warehouse.view", "warehouse.process", "warehouse.validate", "warehouse.return", "warehouse.cancel", "warehouse.transfer"] },
   { title: "التنبيهات", keys: ["alerts.view"] },
@@ -100,7 +103,7 @@ export const DEFAULT_ROLES: { name: string; permissions: Permission[] }[] = [
       "orders.view", "orders.create", "orders.from_document", "orders.edit_draft", "orders.confirm",
       "orders.cancel", "orders.scan", "orders.create_sale", "orders.create_purchase", "orders.print", "warehouse.view",
       "orders.taxes", "prices.sale",
-      "sales.view", "sales.edit", "sales.confirm", "sales.cancel", "purchases.view", "purchases.edit", "purchases.confirm",
+      "sales.view", "sales.edit", "sales.confirm", "sales.cancel", "purchases.view", "purchases.edit", "purchases.confirm", "partners.view",
     ],
   },
   {
@@ -117,7 +120,7 @@ export const DEFAULT_ROLES: { name: string; permissions: Permission[] }[] = [
     permissions: [
       "orders.view", "orders.invoice", "orders.print", "accounting.reconcile", "rebates.view", "rebates.manage", "warehouse.view",
       "cash.view", "cash.receive", "cash.pay", "cash.transfer", "expenses.create", "accounting.ledger",
-      "invoices.view", "prices.sale", "prices.cost", "sales.view", "purchases.view", "sales.invoice", "purchases.invoice",
+      "invoices.view", "prices.sale", "prices.cost", "sales.view", "purchases.view", "sales.invoice", "purchases.invoice", "partners.view", "partners.edit",
     ],
   },
 ];

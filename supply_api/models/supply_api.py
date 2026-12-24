@@ -677,8 +677,7 @@ class SupplyApi(models.AbstractModel):
             available = {p.id: p.free_qty for p in stock}
             result = []
             for p in products:
-                data = dict(self._product(p, vendor=role == 'vendor'), sale_price=p.lst_price, cost=p.standard_price,
-                            available=available[p.id], storable=p.is_storable)
+                data = dict(self._lookup_product(p, role), available=available[p.id])
                 if partner and role in ('customer', 'vendor'):
                     quote = self._quote(p, p.uom_id, 1.0, partner, 'purchase' if role == 'vendor' else 'sale')
                     data['cost' if role == 'vendor' else 'sale_price'] = quote['price_unit']
@@ -696,6 +695,10 @@ class SupplyApi(models.AbstractModel):
                      'expiration_date': self._iso(l.expiration_date)}
                     for l in self.env['stock.lot'].search([('name', 'ilike', query)], limit=limit)]
         raise ApiError('validation_error', _("kind must be product, partner or lot."), 'kind')
+
+    def _lookup_product(self, product, role=None, uom=None):
+        return dict(self._product(product, uom, vendor=role == 'vendor'), sale_price=product.lst_price,
+                    cost=product.standard_price, storable=product.is_storable)
 
     def _quote(self, product, uom, qty, partner, kind):
         return self.env['supply.order.line']._default_price(product, uom, qty, partner, kind)

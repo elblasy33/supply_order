@@ -11,28 +11,30 @@ import { useAction } from "@/components/use-action";
 import { unlockAudio } from "@/lib/scan/feedback";
 import { ScanInput } from "@/components/scan-input";
 import { StockNote, useLineQuotes } from "@/components/line-pricing";
-import { onlyWarehouse, WarehouseSelect } from "@/components/warehouse-select";
+import { WarehouseSelect } from "@/components/warehouse-select";
 import { baseUnit, matchProduct, plus, scanQuery, scanTarget } from "@/lib/scan/match";
 import { Field } from "@/components/ui";
 import { badPrice, convertPrice, InsightButton, PriceNote, Switch, UnitSelect } from "@/components/order-bits";
 import type { LookupPartner, LookupProduct, Uom, WarehouseRef } from "@/lib/types";
+import { PartnerAlert, RepeatLast } from "@/components/partner-bits";
+import { rowsLike, startWarehouse, type OrderStart } from "@/lib/order-start";
 import { useHold } from "@/lib/hold";
 import { useT } from "@/lib/i18n/client";
 
 type Row = { key: string; product: LookupProduct; qty: string; price: string; disc: string; note: string; uom?: Uom; priceEdited?: boolean; available?: number };
 
-export function NewOrderForm({ can, warehouses }: { can: string[]; warehouses: WarehouseRef[] }) {
+export function NewOrderForm({ can, warehouses, start }: { can: string[]; warehouses: WarehouseRef[]; start?: OrderStart }) {
   const t = useT();
   const router = useRouter();
   const { run, busy } = useAction();
-  const [type, setType] = useState<"sale" | "purchase">("sale");
-  const [partner, setPartner] = useState<LookupPartner | null>(null);
-  const [warehouse, setWarehouse] = useState(onlyWarehouse(warehouses));
+  const [type, setType] = useState<"sale" | "purchase">(start?.kind ?? "sale");
+  const [partner, setPartner] = useState<LookupPartner | null>(start?.partner ?? null);
+  const [warehouse, setWarehouse] = useState(startWarehouse(warehouses, start));
   const [ref, setRef] = useState("");
   const [note, setNote] = useState("");
-  const [rows, setRows] = useState<Row[]>([]);
+  const [rows, setRows] = useState<Row[]>(() => (start?.template ? rowsLike(start.template, start.kind).map((r) => ({ ...r, note: "" })) : []));
   const [camera, setCamera] = useState(false);
-  const [withTaxes, setWithTaxes] = useState(false);
+  const [withTaxes, setWithTaxes] = useState(!!start?.template?.with_taxes && can.includes("orders.taxes"));
   const seePrice = can.includes(type === "sale" ? "prices.sale" : "prices.cost");
   const seeInfo = can.includes("prices.cost") || can.includes("prices.sale");
 
@@ -98,7 +100,7 @@ export function NewOrderForm({ can, warehouses }: { can: string[]; warehouses: W
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_22rem]">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-5">
         <section className="card p-5">
           <h2 className="mb-4 font-extrabold">{t("بيانات الأمر")}</h2>
@@ -121,6 +123,9 @@ export function NewOrderForm({ can, warehouses }: { can: string[]; warehouses: W
               ) : <PartnerPicker key={type} role={type === "sale" ? "customer" : "vendor"} onPick={setPartner} placeholder={type === "sale" ? t("ابحث عن عميل…") : t("ابحث عن مورد…")} />}
             </div>
             <WarehouseSelect warehouses={warehouses} value={warehouse} onChange={setWarehouse} />
+            {partner && <PartnerAlert className="md:col-span-2" partner={partner} kind={type} total={seePrice ? total : 0} />}
+            {partner && rows.length === 0 && <RepeatLast className="md:col-span-2" source="supply" kind={type} partnerId={partner.id} onLoad={(tpl) => {
+              setRows(rowsLike(tpl, type).map((r) => ({ ...r, note: "" }))); if (!warehouse) setWarehouse(startWarehouse(warehouses, { kind: type, template: tpl })); }} />}
             <Field label={<>{t("رقم أمر التوريد (كما يعرفه")} {type === "sale" ? t("العميل") : t("المورد")})</>}>
               <input className="input num" value={ref} onChange={(e) => setRef(e.target.value)} placeholder={t("مثال: 11100")} /></Field>
             {can.includes("orders.taxes") && (

@@ -69,7 +69,7 @@ test("the warehouse is asked for, never guessed; it can be set later on an order
   await expect(page.locator("main").getByText(MAIN).first()).toBeVisible();
 
   await page.goto("/orders/102");
-  await expect(page.getByText("لم يُحدَّد مخزن لهذا الأمر")).toBeVisible();
+  await expect(page.locator("main").getByText("لم يُحدَّد مخزن لهذا الأمر")).toBeVisible();
   await page.getByRole("button", { name: "تعديل بيانات الأمر" }).click();
   await page.getByRole("dialog").getByLabel("المخزن", { exact: true }).selectOption({ label: MAIN });
   await page.getByRole("dialog").getByLabel("رقم أمر التوريد").fill("PO-78");

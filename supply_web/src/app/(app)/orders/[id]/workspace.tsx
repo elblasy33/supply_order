@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import {
   ArrowLeftRight, Ban, Barcode, Camera, CheckCheck, ChevronDown, FileDown, FilePlus2, FileSpreadsheet,
-  Lock, Pencil, Plus, Printer, ReceiptText, RotateCcw, ShoppingCart, Trash2, Truck, Undo2,
-} from "lucide-react";
+  Lock, Pencil, Plus, Printer, ReceiptText, RotateCcw, ShoppingCart, Trash2, Truck, Undo2, CopyPlus } from "lucide-react";
 import { addLine, orderAction, removeLine, returnLines, scan, setTaxes, substituteLine, updateLine, updateOrder } from "@/app/actions/orders";
 import { badPrice, convertPrice, InsightButton, OrderBrief, Switch, UnitSelect } from "@/components/order-bits";
 import { CameraScanner, type ScanResult as CameraResult } from "@/components/camera-scanner";
@@ -51,7 +51,7 @@ export function OrderWorkspace({ order, can, odooUrl, warehouses }: { order: Sup
   const seeInfo = has("prices.cost") || has("prices.sale");
 
   return (
-    <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[1fr_22rem]">
+    <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-5">
         <HeaderEditor id={`order-${order.id}`} warehouse={order.warehouse} warehouses={warehouses} reference={order.supply_ref} refLabel={t("رقم أمر التوريد")} note={order.note}
           canEdit={canEdit} onSave={(v, k) => updateOrder(order.id, v, k)} />
@@ -106,7 +106,7 @@ function ActionBar({ order, allowed, can }: { order: SupplyOrder; allowed: Set<s
       {canReturn && <button className="btn-secondary" disabled={busy} onClick={() => setReturning(true)}><Undo2 className="size-4" /> {t("مرتجع")}</button>}
       {actions.length === 0 && !canReturn && <span className="px-2 text-sm text-muted">{t("لا توجد إجراءات متاحة لك على هذا الأمر الآن.")}</span>}
       {returning && <ReturnDialog order={order} onClose={() => setReturning(false)} />}
-      <div className="ms-auto"><PrintMenu order={order} can={can.includes("orders.print")} /></div>
+      <div className="ms-auto flex flex-wrap gap-2">{can.includes("orders.create") && <Link className="btn-secondary" href={`/orders/new?like=${order.id}${order.order_type === "purchase" ? "&kind=purchase" : ""}`}><CopyPlus className="size-4" /> {t("طلب جديد مثله")}</Link>}<PrintMenu order={order} can={can.includes("orders.print")} /></div>
       <Dialog open={!!ask} onClose={() => setAsk(null)} title={ask ? t(ACTION_UI[ask].label) : ""}
         footer={<>
           <button className="btn-secondary" onClick={() => setAsk(null)}>{t("تراجع")}</button>

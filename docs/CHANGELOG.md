@@ -2,6 +2,27 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v4.3 — customers, collecting, stock
+
+**Collect from the invoice** — One button takes the whole amount or a part into a cash box, matched to the invoice at
+once; vendor bills are paid the same way. A receipt opens, ready to print or send.
+**Customers and vendors** — One page per partner: balance, overdue, credit limit, what they order and at which last
+price, last orders and invoices. Picking a late customer, or one over the limit, shows a warning; it never blocks.
+Who may not see the ledger gets the warning without amounts.
+**Repeat** — "Repeat last order" and "New order like this" fill a new document at today's prices.
+**Stock levels** — Per warehouse: on hand, available, how many days it lasts; shortages, negative and slow items.
+**WhatsApp** — Invoices, receipts, statements and customer pages open WhatsApp with the message written; on a phone the
+invoice PDF goes along. Nothing is sent by the app itself.
+**Permissions** — New: `partners.view`, `partners.edit` (given once to the matching built-in roles).
+
+### API (`supply.api`)
+| Method | Change |
+|---|---|
+| `invoice_pay(id, journal_id, amount, date, ref)`, `cash_read(id)` | new |
+| `partner_search`, `partner_status`, `partner_profile`, `partner_update` | new |
+| `order_template(source, kind, partner_id or order_id)` | new: the lines of an older order, without prices |
+| `stock_search(query, warehouse_id, view, sort)` | new |
+
 ## v4.2 — comfort: lists, dashboard, nothing lost
 
 **Lists** — Orders, sales, purchases, pre-deliveries, pre-receipts, invoices, transfers, cash, expenses and balances

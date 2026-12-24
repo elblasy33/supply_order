@@ -145,3 +145,16 @@ body { overscroll-behavior-y: none; }
   --viz-gray: #3b3b38;
   --viz-grid: #2c2c2a; --viz-axis: #383835; --viz-muted: #898781;
 }
+
+/* Paper: only the document itself, dark on white whatever the theme on screen. */
+@media print {
+  .no-print, body aside.sticky, body header.sticky, [data-no-print] { display: none !important; }
+  .dark { color-scheme: light; --color-ink: #17212b; --color-muted: #5f6b7a; --color-line: #e3e8ee; --color-surface: #fff; --color-canvas: #fff; --color-brand-700: #095f67; }
+  html { background: #fff; }
+  body > div, body .min-h-screen { display: block !important; min-height: 0 !important; }
+  main { padding: 0 !important; }
+  .card { box-shadow: none; break-inside: avoid; }
+  .card:has(table) { break-inside: auto; }
+  tr { break-inside: avoid; }
+  .receipt { border: 0; max-width: none; padding: 0; }
+}

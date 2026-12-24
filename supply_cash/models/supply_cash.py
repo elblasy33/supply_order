@@ -7,6 +7,7 @@ from odoo.addons.supply_api.models.supply_api import ApiError, endpoint, ROLE_MA
 ROLE_MATRIX.update({
     'cash_entry': {'accountant', 'manager'},
     'cash_transfer': {'accountant', 'manager'},
+    'invoice_pay': {'accountant', 'manager'},
     'expense_create': {'accountant', 'manager'},
 })
 CASH_TYPES = ('cash', 'bank')
@@ -131,6 +132,60 @@ class SupplyApiCash(models.AbstractModel):
             'customer' if partner_kind == 'customer' else 'supplier', amount,
             'receipt' if direction == 'in' else 'payment', account)
         return self._cash_move_data(pay)
+
+    @api.model
+    @endpoint(write=True)
+    def invoice_pay(self, id, journal_id, amount, date=None, ref=None):
+        """Collect a customer invoice (or pay a vendor bill) into (from) a cash/bank journal, matched to it at once.
+        ``amount`` may be a part of what is left, never more."""
+        self._require('invoice_pay')
+        move = self._get('account.move', id)
+        if move.move_type not in ('out_invoice', 'in_invoice') or move.state != 'posted':
+            raise ApiError('validation_error', _("Only a posted invoice can be paid here."))
+        journal = self._cash_journal(journal_id)
+        if not journal.default_account_id:
+            raise ApiError('validation_error', _("The journal has no default account."), 'journal_id')
+        if move.currency_id != move.company_id.currency_id:
+            raise ApiError('validation_error', _("Invoices in a foreign currency are paid in Odoo."))
+        # two people collecting the same invoice at the same time: the second one sees what the first has left
+        move.lock_for_update()
+        move.invalidate_recordset()
+        currency = move.currency_id
+        amount = currency.round(self._cash_amount(amount))
+        if currency.compare_amounts(amount, move.amount_residual) > 0:
+            raise ApiError('validation_error', _("Only %s is left to pay on this invoice.", currency.format(move.amount_residual)), 'amount')
+        inbound = move.move_type == 'out_invoice'
+        open_lines = move.line_ids.filtered(
+            lambda l: l.account_id.account_type in ('asset_receivable', 'liability_payable') and not l.reconciled)
+        account = open_lines.account_id[:1]
+        pay = self._cash_payment(
+            journal, 'inbound' if inbound else 'outbound', date, ref or move.name, move.commercial_partner_id,
+            'customer' if inbound else 'supplier', amount, 'receipt' if inbound else 'payment', account)
+        (open_lines.filtered(lambda l: l.account_id == account).sorted('date_maturity')
+         | pay.move_id.line_ids.filtered(lambda l: l.account_id == account)).reconcile()
+        return dict(self._cash_move_data(pay), invoice=self._invoice_data(move, detail=False))
+
+    @api.model
+    @api.readonly
+    @endpoint()
+    def cash_read(self, id):
+        """One voucher, with what its printed receipt says."""
+        pay = self._get('account.payment', id)
+        if not pay.supply_cash_kind:
+            raise ApiError('not_found', _("The record no longer exists."), 'id')
+        data = self._cash_move_data(pay)
+        company, partner = pay.company_id, pay.partner_id.commercial_partner_id
+        kind = 'customer' if pay.partner_type == 'customer' else 'vendor'
+        invoices = pay.reconciled_invoice_ids | pay.reconciled_bill_ids
+        data.update(
+            currency=pay.currency_id.name, amount_text=pay.currency_id.amount_to_text(pay.amount), partner_kind=kind,
+            company={'name': company.name, 'phone': company.phone or '', 'vat': company.vat or '',
+                     'address': self._address(company.partner_id)},
+            invoices=[{'id': m.id, 'name': m.name, 'date': str(m.invoice_date) if m.invoice_date else None,
+                       'amount_total': m.amount_total, 'amount_residual': m.amount_residual} for m in invoices],
+            balance=self._partner_account(partner, kind)[partner.id]['balance'] if data['partner'] else None,
+            phone=partner.phone or '' if data['partner'] else '')
+        return data
 
     @api.model
     @endpoint(write=True)

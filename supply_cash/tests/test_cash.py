@@ -96,3 +96,39 @@ class TestSupplyCash(ApiCase):
             journal_id=self.cash.id, product_id=self.lunch.id, amount=1), 'access_denied')
         # the cash drawer is lower once the payment is posted
         self.assertEqual(self.balance(self.cash), before - 60)
+
+    # ---- collecting an invoice -----------------------------------------------------------
+    def bill(self, move_type, partner, amount):
+        move = self.env['account.move'].create({
+            'move_type': move_type, 'partner_id': partner.id, 'invoice_date': '2026-01-10',
+            'invoice_line_ids': [(0, 0, {'name': 'x', 'quantity': 1, 'price_unit': amount, 'tax_ids': [(5, 0, 0)]})]})
+        move.action_post()
+        return move
+
+    def test_20_collect_an_invoice_in_two_parts(self):
+        api, before = self.api(self.accountant), self.balance(self.cash)
+        move = self.bill('out_invoice', self.customer, 300)
+        first = self.ok(api.invoice_pay(id=move.id, journal_id=self.cash.id, amount=100, idempotency_key='pay-part-1'))
+        again = self.ok(api.invoice_pay(id=move.id, journal_id=self.cash.id, amount=100, idempotency_key='pay-part-1'))
+        self.assertEqual(first['id'], again['id'])
+        self.assertEqual((first['kind'], first['invoice']['amount_residual'], first['invoice']['payment_state']), ('receipt', 200, 'partial'))
+        self.assertEqual(self.balance(self.cash), before + 100)
+        self.assertEqual(self.bad(api.invoice_pay(id=move.id, journal_id=self.cash.id, amount=200.01), 'validation_error')['field'], 'amount')
+        self.ok(api.invoice_pay(id=move.id, journal_id=self.cash.id, amount=200))
+        self.assertEqual((move.amount_residual, move.payment_state), (0, 'paid'))
+        self.bad(api.invoice_pay(id=move.id, journal_id=self.cash.id, amount=1), 'validation_error')
+
+    def test_21_pay_a_vendor_bill_and_read_the_receipt(self):
+        api, before = self.api(self.accountant), self.balance(self.cash)
+        move = self.bill('in_invoice', self.vendor, 80)
+        paid = self.ok(api.invoice_pay(id=move.id, journal_id=self.cash.id, amount=80))
+        self.assertEqual((paid['kind'], move.payment_state, self.balance(self.cash)), ('payment', 'paid', before - 80))
+        receipt = self.ok(api.cash_read(id=paid['id']))
+        self.assertEqual([i['id'] for i in receipt['invoices']], [move.id])
+        self.assertTrue(receipt['amount_text'] and receipt['company']['name'])
+
+    def test_22_who_and_what(self):
+        move = self.bill('out_invoice', self.customer, 50)
+        self.bad(self.api(self.sales).invoice_pay(id=move.id, journal_id=self.cash.id, amount=5), 'access_denied')
+        move.button_draft()
+        self.bad(self.api(self.accountant).invoice_pay(id=move.id, journal_id=self.cash.id, amount=5), 'validation_error')

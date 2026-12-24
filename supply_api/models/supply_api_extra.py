@@ -149,6 +149,7 @@ class SupplyApiExtra(models.AbstractModel):
                 'discount': l.discount, 'taxes': l.tax_ids.mapped('name'), 'subtotal': l.price_subtotal,
                 'total': l.price_total,
             } for l in move.invoice_line_ids.filtered(lambda l: l.display_type == 'product')]
+            data['partner_phone'] = move.commercial_partner_id.phone or ''
             data['narration'] = move.narration and str(move.narration) or ''
         return data
 

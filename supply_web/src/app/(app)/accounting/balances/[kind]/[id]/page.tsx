@@ -4,9 +4,11 @@ import { ChevronRight } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
 import { odooData } from "@/lib/odoo";
 import { attempt } from "@/lib/safe";
-import { ErrorBox, Num, PageHeader, formatDate } from "@/components/ui";
+import { today } from "@/lib/tz";
+import { ErrorBox, Num, PageHeader, formatDate, money } from "@/components/ui";
 import type { Statement } from "@/lib/types";
-import { PrintButton } from "./print";
+import { PrintButton } from "@/components/print-button";
+import { WhatsAppButton } from "@/components/whatsapp";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata() {
@@ -26,16 +28,19 @@ export default async function StatementPage({ params, searchParams }: {
   const from = sp.from && iso.test(sp.from) ? sp.from : undefined;
   const to = sp.to && iso.test(sp.to) ? sp.to : undefined;
   const loaded = await attempt(() => odooData<Statement>("partner_statement", { kind, partner_id: Number(id), date_from: from, date_to: to }, { extUserId: user.odooExtId }));
-  const back = <Link href={`/accounting/balances?kind=${kind}`} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700"><ChevronRight className="size-4 rtl:rotate-0 ltr:rotate-180" /> {t("أرصدة العملاء والموردين")}</Link>;
+  const back = <Link href={`/accounting/balances?kind=${kind}`} className="no-print mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700"><ChevronRight className="size-4 rtl:rotate-0 ltr:rotate-180" /> {t("أرصدة العملاء والموردين")}</Link>;
   if (!loaded.ok) return <>{back}<PageHeader title={t("كشف الحساب")} /><ErrorBox message={loaded.error} /></>;
   const s = loaded.data;
+  const open = s.lines.filter((l) => l.open_amount > 0.005 && (kind === "customer" ? l.debit > 0 : l.credit > 0)).slice(-10);
+  const message = [t("السلام عليكم {0}،", { 0: s.partner.name }), t("كشف حسابكم حتى {0}:", { 0: formatDate(to ?? today()) }), t("الرصيد: {0} {1}", { 0: money.format(s.closing), 1: s.currency }),
+    ...(open.length ? [t("المستندات المفتوحة:"), ...open.map((l) => `- ${l.document.name} (${formatDate(l.date)}): ${money.format(l.open_amount)}`)] : [])].join("\n");
   const stat = (label: string, v: number, strong = false) => <div><p className="text-xs text-muted">{label}</p><p className={strong ? "text-xl font-extrabold" : "text-lg font-bold"}><Num v={v} dec /></p></div>;
   return (
     <>
       {back}
-      <PageHeader title={`${t("كشف الحساب")} — ${s.partner.name}`} subtitle={kind === "customer" ? t("الرصيد = ما يستحقه لنا العميل") : t("الرصيد = ما نستحقه نحن للمورد (علينا)")} actions={<PrintButton />} />
+      <PageHeader title={`${t("كشف الحساب")} — ${s.partner.name}`} subtitle={kind === "customer" ? t("الرصيد = ما يستحقه لنا العميل") : t("الرصيد = ما نستحقه نحن للمورد (علينا)")} actions={<><WhatsAppButton partnerId={s.partner.id} phone={s.partner.phone} text={message} /><PrintButton /></>} />
       <div className="space-y-5">
-        <form className="card flex flex-wrap items-end gap-3 p-4 print:hidden">
+        <form className="card flex flex-wrap items-end gap-3 p-4 no-print">
           <label className="block"><span className="label">{t("من تاريخ")}</span><input type="date" name="from" defaultValue={from} className="input" /></label>
           <label className="block"><span className="label">{t("إلى تاريخ")}</span><input type="date" name="to" defaultValue={to} className="input" /></label>
           <button className="btn-secondary">{t("عرض")}</button>

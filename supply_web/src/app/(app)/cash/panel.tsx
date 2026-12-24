@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Banknote, Landmark, Loader2 } from "lucide-react";
 import { cashEntry, cashTransfer } from "@/app/actions/cash";
@@ -53,7 +54,7 @@ export function CashPanel({ journals, moves, start, can, children, pager }: {
             <tbody className="divide-y divide-line">{moves.map((m) => (
               <tr key={m.id}>
                 <td className="td"><Badge tone={TONE[m.kind]}>{t(CASH_KIND[m.kind])}</Badge></td>
-                <td className="td font-bold" data-l={t("الرقم")}>{m.name}</td><td className="td text-muted" data-l={t("التاريخ")}>{formatDate(m.date)}</td>
+                <td className="td" data-l={t("الرقم")}><Link className="font-bold text-brand-700 hover:underline" href={`/cash/${m.id}`}>{m.name}</Link></td><td className="td text-muted" data-l={t("التاريخ")}>{formatDate(m.date)}</td>
                 <td className="td" data-l={t("الخزينة")}>{m.journal.name}</td><td className="td" data-l={t("الطرف")}>{m.partner?.name ?? (m.counter_journal ? `${m.direction === "outbound" ? "→" : "←"} ${m.counter_journal.name}` : "")}</td>
                 <td className="td font-semibold" data-l={t("المبلغ")}><span className="num">{money.format(m.amount)}</span></td><td className="td text-muted" data-l={t("البيان")}>{m.ref}</td>
               </tr>))}</tbody></table></div>
@@ -69,6 +70,7 @@ export function CashPanel({ journals, moves, start, can, children, pager }: {
 
 function VoucherDialog({ mode, journals, onClose }: { mode: Mode | null; journals: CashJournal[]; onClose: () => void }) {
   const t = useT();
+  const router = useRouter();
   const { run, busy } = useAction();
   const [journalId, setJournalId] = useState(journals[0]?.id ?? 0);
   const [toId, setToId] = useState(journals[1]?.id ?? 0);
@@ -86,7 +88,9 @@ function VoucherDialog({ mode, journals, onClose }: { mode: Mode | null; journal
       ? cashTransfer({ ...common, from_journal_id: journalId, to_journal_id: toId }, k)
       : cashEntry({ ...common, journal_id: journalId, partner_id: partner?.id ?? 0, partner_kind: kind, direction: mode === "receipt" ? "in" : "out" }, k),
       { success: t("تم تسجيل الحركة.") });
-    if (res.ok) onClose();
+    if (!res.ok) return;
+    if (mode === "transfer") onClose();
+    else router.push(`/cash/${res.data.id}`); // the receipt, to print or send
   }
   const ready = Number(amount) > 0 && journalId > 0 && (mode === "transfer" ? toId > 0 && toId !== journalId : !!partner);
   const title = mode === "receipt" ? t("قبض نقدية") : mode === "payment" ? t("صرف نقدية") : t("تحويل بين الخزائن");

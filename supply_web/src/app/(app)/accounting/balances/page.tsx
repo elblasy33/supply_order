@@ -7,6 +7,7 @@ import { ListToolbar, Pager } from "@/components/list-toolbar";
 import { attempt } from "@/lib/safe";
 import { Empty, ErrorBox, Num, PageHeader, formatDate } from "@/components/ui";
 import type { CashJournal, PartnerBalance } from "@/lib/types";
+import { PartnerLink } from "@/components/partner-link";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata() {
@@ -51,7 +52,7 @@ export default async function BalancesPage({ searchParams }: { searchParams: Pro
                 <th className="th">{t("دائن")}</th><th className="th">{t("الرصيد")}</th><th className="th">{t("آخر حركة")}</th><th className="th" /></tr></thead>
               <tbody className="divide-y divide-line">{rows.map((r) => (
                 <tr key={r.partner.id}>
-                  <td className="td font-bold">{r.partner.name}</td>
+                  <td className="td"><PartnerLink partner={r.partner} kind={kind} /></td>
                   <td className="td" data-l={t("مدين")}><Num v={r.debit} dec /></td><td className="td" data-l={t("دائن")}><Num v={r.credit} dec /></td>
                   <td className="td font-extrabold" data-l={t("الرصيد")}><Num v={r.balance} dec /></td><td className="td text-muted" data-l={t("آخر حركة")}>{formatDate(r.last_date)}</td>
                   <td className="td"><Link className="font-semibold text-brand-700 hover:underline" href={`/accounting/balances/${kind}/${r.partner.id}`}>{t("كشف الحساب")}</Link></td>

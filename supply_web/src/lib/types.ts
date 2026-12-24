@@ -307,7 +307,7 @@ export type InvoiceSummary = {
 };
 export type Invoice = InvoiceSummary & {
   lines: { id: number; product: Product | null; label: string; quantity: number; uom: string; price_unit: number; discount: number; taxes: string[]; subtotal: number; total: number }[];
-  narration: string;
+  narration: string; partner_phone?: string;
 };
 export type WorkflowSettings = { auto_delivery: boolean; auto_receipt: boolean; auto_invoice: boolean; auto_post_invoice: boolean };
 
@@ -361,4 +361,32 @@ export type AdvanceOptions = {
   warehouses: { id: number; name: string; code: string }[]; journals: { id: number; name: string; type: string }[];
   default_journal_id: number | null; picking_mode: "draft" | "waiting" | "done"; invoice_mode: "draft" | "posted";
   stock_policy: "block" | "allow" | null; promotions: boolean;
+};
+
+/** Where a partner's account stands; amounts are 0 with `hidden` for who may not see the ledger. */
+export type PartnerStatus = {
+  id: number; name: string; phone: string; balance: number; overdue: number; overdue_days: number; oldest_due: string | null; credit_limit: number;
+  currency?: string; hidden?: boolean; over_limit?: boolean;
+};
+export type PartnerRow = PartnerStatus & { ref: string };
+export type PartnerItem = {
+  product: { id: number; name: string }; orders: number; quantity: number; uom: string; last_price: number; last_discount: number; last_uom: string; last_date: string | null;
+};
+export type PartnerProfile = PartnerRow & {
+  kind: "customer" | "vendor"; email: string; vat: string; address: string; currency: string; last_payment: { date: string; amount: number } | null;
+  items: PartnerItem[]; invoices: InvoiceSummary[]; supply_orders: OrderSummary[]; trade_orders: TradeSummary[]; prices_hidden?: boolean;
+};
+export type OrderTemplate = {
+  order: { id: number; name: string; date: string | null }; partner: LookupPartner; warehouse_id: number | null; with_taxes: boolean;
+  lines: { product: LookupProduct; quantity: number; uom_id: number }[]; skipped: string[];
+};
+export type StockView = "all" | "low" | "negative" | "slow";
+export type StockRow = {
+  id: number; name: string; code: string; barcode: string; uom: string; on_hand: number; free: number; minimum: number; days_left: number | null; last_out: string | null; value: number;
+  warehouses: { id: number; name: string; on_hand: number; free: number }[];
+};
+export type CashReceipt = CashMove & {
+  currency: string; amount_text: string; partner_kind: "customer" | "vendor"; balance: number | null; phone: string;
+  company: { name: string; phone: string; vat: string; address: string };
+  invoices: { id: number; name: string; date: string | null; amount_total: number; amount_residual: number }[];
 };

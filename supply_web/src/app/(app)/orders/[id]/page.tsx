@@ -7,6 +7,7 @@ import { attempt } from "@/lib/safe";
 import { Badge, ErrorBox, PageHeader, StateBadge, TYPE, formatDate } from "@/components/ui";
 import type { SupplyOrder } from "@/lib/types";
 import { OrderWorkspace } from "./workspace";
+import { PartnerLink } from "@/components/partner-link";
 import { getT } from "@/lib/i18n/server";
 import { getConnection } from "@/lib/settings";
 import { warehouseChoices } from "@/lib/warehouses";
@@ -37,7 +38,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         title={<span className="flex flex-wrap items-center gap-3">{order.name} <StateBadge state={order.state} /></span>}
         subtitle={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <b className="text-ink">{order.partner.name}</b>
+            <PartnerLink partner={order.partner} kind={order.order_type === "sale" ? "customer" : "vendor"} />
             <Badge>{t(TYPE[order.order_type])}</Badge>
             {order.supply_ref && <span>{t("رقم التوريد")} <b className="num text-ink">{order.supply_ref}</b></span>}
             <span>{formatDate(order.date_order, true)}</span>

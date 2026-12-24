@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import clsx from "clsx";
 import {
-  Bell, BookUser, ChevronDown, ShoppingBag, ShoppingCart, FileText, Workflow, ChevronsLeft, ChevronsRight, ClipboardList, Gift, LayoutDashboard, LogOut, Menu, Plug, Scale,
+  Bell, BookUser, Boxes, Contact, ChevronDown, ShoppingBag, ShoppingCart, FileText, Workflow, ChevronsLeft, ChevronsRight, ClipboardList, Gift, LayoutDashboard, LogOut, Menu, Plug, Scale,
   ShieldCheck, Users, Warehouse, X, Wallet, Receipt, PackageCheck, PackagePlus } from "lucide-react";
 import { CanProvider } from "@/components/can";
 import { LeaveGuard } from "@/components/leave-guard";
@@ -19,7 +19,7 @@ import { useLocale, useT } from "@/lib/i18n/client";
 
 const ICON: Record<string, React.ReactNode> = Object.fromEntries(Object.entries({
   "/": LayoutDashboard, "/orders": ClipboardList, "/sales": ShoppingBag, "/purchases": ShoppingCart, "/pre-deliveries": PackageCheck, "/pre-receipts": PackagePlus,
-  "/warehouse": Warehouse, "/alerts": Bell, "/invoices": FileText, "/accounting/reconcile": Scale, "/accounting/balances": BookUser, "/rebates": Gift,
+  "/partners": Contact, "/stock": Boxes, "/warehouse": Warehouse, "/alerts": Bell, "/invoices": FileText, "/accounting/reconcile": Scale, "/accounting/balances": BookUser, "/rebates": Gift,
   "/cash": Wallet, "/expenses": Receipt, "/settings/users": Users, "/settings/roles": ShieldCheck, "/settings/workflow": Workflow, "/settings/odoo": Plug,
 }).map(([href, Icon]) => [href, <Icon key={href} className="size-5" />]));
 

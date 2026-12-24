@@ -1,6 +1,6 @@
 import "server-only";
 import type { Permission } from "./permissions";
-import type { AdvanceDoc, AdvanceSummary, DashboardData, Invoice, InvoiceSummary, LookupProduct, OrderSummary, PriceQuote, ProductInsight, SupplyOrder, TradeOrder, TradeSummary } from "./types";
+import type { AdvanceDoc, AdvanceSummary, DashboardData, Invoice, InvoiceSummary, LookupProduct, OrderSummary, PriceQuote, PartnerProfile, PartnerStatus, ProductInsight, StockRow, SupplyOrder, TradeOrder, TradeSummary } from "./types";
 
 /**
  * Prices a user may not see never leave the web server: they are zeroed here, and the screen is told
@@ -100,3 +100,24 @@ export function redactDashboard(data: DashboardData, perms: Perms): DashboardDat
   if (out.prereceipt && hidden.purchase) out.prereceipt = { ...out.prereceipt, amount: 0 };
   return out;
 }
+
+/** Without the ledger permission a seller still learns "late" and "over the limit", never the amounts. */
+export function redactStatus<T extends PartnerStatus>(p: T, perms: Perms): T {
+  const over_limit = p.credit_limit > 0 && p.balance > p.credit_limit;
+  if (perms.has("accounting.ledger")) return { ...p, over_limit };
+  return { ...p, over_limit, hidden: true, balance: 0, overdue: 0, credit_limit: 0 };
+}
+
+export function redactProfile(p: PartnerProfile, perms: Perms): PartnerProfile {
+  const side = p.kind === "customer" ? "sale" : "purchase";
+  const see = canSeePrices(perms, side), ledger = perms.has("accounting.ledger");
+  return {
+    ...redactStatus(p, perms), prices_hidden: !see, last_payment: ledger ? p.last_payment : null,
+    items: see ? p.items : p.items.map((i) => ({ ...i, last_price: 0, last_discount: 0 })),
+    invoices: perms.has("invoices.view") ? p.invoices.map((i) => redactInvoice(i, perms)) : [],
+    supply_orders: perms.has("orders.view") ? p.supply_orders.map((o) => redactOrder(o, perms)) : [],
+    trade_orders: perms.has(side === "sale" ? "sales.view" : "purchases.view") ? p.trade_orders.map((o) => redactTrade(o, perms)) : [],
+  };
+}
+
+export const redactStock = (r: StockRow, perms: Perms): StockRow => (perms.has("prices.cost") ? r : { ...r, value: 0 });

@@ -166,8 +166,8 @@ const warehouses = [{ id: 1, name: "المخزن الرئيسي", code: "WH", lo
 const workflow = { auto_delivery: false, auto_receipt: false, auto_invoice: false, auto_post_invoice: false };
 const invoiceData = (i, detail = true) => {
   const amount = i.lines.reduce((s, l) => s + l.subtotal, 0);
-  const base = { id: i.doc.id, name: i.doc.name, kind: i.doc.kind, state: i.doc.state === "draft" ? "draft" : "posted", payment_state: "not_paid", partner: i.order.partner,
-    date: "2026-11-29", due: "2026-12-29", ref: "", origin: i.order.name, currency: "EGP", amount_untaxed: amount, amount_tax: 0, amount_total: amount, amount_residual: amount,
+  const base = { id: i.doc.id, name: i.doc.name, kind: i.doc.kind, state: i.doc.state === "draft" ? "draft" : "posted", payment_state: !i.paid ? "not_paid" : i.paid >= amount ? "paid" : "partial", partner: i.order.partner,
+    date: "2026-11-29", due: "2026-12-29", ref: "", origin: i.order.name, currency: "EGP", amount_untaxed: amount, amount_tax: 0, amount_total: amount, amount_residual: amount - (i.paid ?? 0),
     supply_order: { id: i.order.id, name: i.order.name } };
   return detail ? { ...base, lines: i.lines, narration: "" } : base;
 };
@@ -442,6 +442,34 @@ Object.assign(handlers, {
   expense_products: () => [{ id: 31, name: "ضيافة", code: "EXP-1", cost: 0 }, { id: 32, name: "وقود", code: "EXP-2", cost: 0 }],
   expense_create: (b) => { const j = treasury(b.journal_id); j.balance -= b.amount; const e = { id: expenses.length + 1, name: b.product_id === 31 ? "ضيافة" : "وقود", state: "paid", amount: b.amount, date: b.date ?? "2026-11-05", product: { id: b.product_id, name: "ضيافة" }, journal: { id: j.id, name: j.name }, move: { id: 900 + expenses.length, name: "EXP/0001" } }; expenses.unshift(e); return e; },
   expense_search: () => ({ page: { total: expenses.length, offset: 0, limit: 100 }, data: expenses }),
+});
+
+invoices.set(9001, { order: seed, doc: { id: 9001, name: "INV/2026/09001", kind: "invoice", state: "posted" }, lines: [{ id: 1, product: P(1), label: "شيبس حار", quantity: 30, uom: "وحدة", price_unit: 10, discount: 0, taxes: [], subtotal: 300, total: 300 }] });
+// ---- phase 3: partners, stock, collecting an invoice, an order to start from
+const limits = { 10: 1000, 11: 0 };
+const status = (id, kind) => { const p = partners.find((x) => x.id === id); if (!p) throw new Err("not_found", "السجل لم يعد موجوداً.", "partner_id"); const late = id === 10 && kind !== "vendor";
+  return { id, name: p.name, phone: p.phone, balance: late ? 800 : 0, overdue: late ? 300 : 0, overdue_days: late ? 12 : 0, oldest_due: late ? "2026-12-01" : null, credit_limit: limits[id] ?? 0, currency: "EGP" }; };
+const full = (p, uomId) => ({ ...P(p.id), sale_price: p.sale_price, cost: p.cost, storable: true, uoms: p.uoms, uom_id: p.uom_id, _uom: uomId });
+const stockRows = () => products.map((p) => { const w = warehouses.map((x) => ({ id: x.id, name: x.name, on_hand: STOCK[x.id]?.[p.id] ?? 0, free: STOCK[x.id]?.[p.id] ?? 0 })); if (p.id === 2) w[1] = { ...w[1], on_hand: -7, free: -7 };
+  const on = w.reduce((s, x) => s + x.on_hand, 0); return { id: p.id, name: p.name, code: p.code, barcode: p.barcode, uom: p.uom, on_hand: on, free: on, minimum: 0, days_left: p.id === 3 ? 5 : p.id === 4 ? null : 60, last_out: p.id === 4 ? null : "2026-12-10T10:00:00Z", value: on * p.cost, warehouses: w }; });
+const VIEW = { all: () => true, low: (r) => r.days_left !== null && r.days_left < 14, negative: (r) => r.warehouses.some((w) => w.on_hand < 0), slow: (r) => !r.last_out };
+Object.assign(handlers, {
+  partner_status: (b) => status(b.partner_id, b.kind),
+  partner_search: (b) => { const d = partners.filter((p) => (b.kind === "vendor") === (p.id === 11) && (!b.query || `${p.name} ${p.ref} ${p.phone}`.includes(b.query))).map((p) => ({ ...status(p.id, b.kind), ref: p.ref })).filter((r) => !b.late || r.overdue_days); return { page: { total: d.length, offset: 0, limit: 25 }, data: d }; },
+  partner_profile: (b) => ({ ...status(b.partner_id, b.kind), kind: b.kind, ref: "C-001", email: "", vat: "", address: "الإسكندرية", last_payment: { date: "2026-12-05", amount: 200 },
+    items: [{ product: { id: 1, name: "شيبس حار" }, orders: 3, quantity: 120, uom: "وحدة", last_price: 9.5, last_discount: 0, last_uom: "وحدة", last_date: "2026-12-10T10:00:00Z" }],
+    invoices: [...invoices.values()].map((i) => invoiceData(i, false)).slice(0, 8), supply_orders: [...orders.values()].filter((o) => o.partner.id === b.partner_id).map(summary).slice(0, 5), trade_orders: [] }),
+  partner_update: (b) => { const p = partners.find((x) => x.id === b.partner_id); if ("phone" in b.values) p.phone = b.values.phone; if ("credit_limit" in b.values) limits[p.id] = b.values.credit_limit; return { id: p.id, phone: p.phone, credit_limit: limits[p.id] ?? 0 }; },
+  order_template: (b) => { const all = b.source === "supply" ? [...orders.values()].filter((o) => o.order_type === b.kind) : [...trades.values()].filter((o) => o.kind === b.kind);
+    const o = b.order_id ? all.find((x) => x.id === b.order_id) : all.filter((x) => x.partner.id === b.partner_id && x.state !== "cancel")[0]; if (!o) { if (b.order_id) throw new Err("not_found", "السجل لم يعد موجوداً."); return null; }
+    return { order: { id: o.id, name: o.name, date: o.date_order }, partner: partners.find((p) => p.id === o.partner.id), warehouse_id: o.warehouse?.id ?? null, with_taxes: false, skipped: [],
+      lines: o.lines.map((l) => ({ product: full(products.find((p) => p.id === l.product.id)), quantity: l.qty_requested ?? l.quantity, uom_id: l.uom_id })) }; },
+  stock_search: (b) => { const base = stockRows().filter((r) => !b.query || `${r.name} ${r.code} ${r.barcode}`.includes(b.query)); const d = base.filter(VIEW[b.view ?? "all"]); if (b.sort === "high") d.sort((x, y) => y.on_hand - x.on_hand);
+    return { page: { total: d.length, offset: 0, limit: 25, counts: Object.fromEntries(Object.entries(VIEW).map(([k, f]) => [k, base.filter(f).length])), value_total: d.reduce((s, r) => s + r.value, 0) }, data: d }; },
+  invoice_pay: (b) => { const i = invoices.get(b.id); const left = invoiceData(i, false).amount_residual; if (b.amount > left) throw new Err("validation_error", "المبلغ أكبر من المتبقي.", "amount"); const j = treasury(b.journal_id); j.balance += b.amount; i.paid = (i.paid ?? 0) + b.amount;
+    const inv = invoiceData(i, false); const m = voucher("receipt", j, b.amount, { partner: inv.partner, ref: b.ref ?? inv.name, direction: "inbound" }); m.of = b.id; return { ...m, invoice: inv }; },
+  cash_read: (b) => { const m = cashMoves.find((x) => x.id === b.id); if (!m) throw new Err("not_found", "السجل لم يعد موجوداً."); const i = m.of && invoiceData(invoices.get(m.of), false);
+    return { ...m, currency: "EGP", amount_text: "مائة جنيه", partner_kind: "customer", balance: m.partner ? 700 : null, phone: "", company: { name: "Mock Co", phone: "0100", vat: "", address: "القاهرة" }, invoices: i ? [{ id: i.id, name: i.name, date: i.date, amount_total: i.amount_total, amount_residual: i.amount_residual }] : [] }; },
 });
 
 const advances = new Map();

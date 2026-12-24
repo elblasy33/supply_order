@@ -115,6 +115,13 @@ function migrate(db: DatabaseSync) {
     grant("مدير توريد", all);
     mark("migrated.v3.advance");
   }
+  if (!done("migrated.v43.partners")) {
+    grant("مدير النظام", ["partners.view", "partners.edit"]);
+    grant("مدير توريد", ["partners.view", "partners.edit"]);
+    grant("محاسب", ["partners.view", "partners.edit"]);
+    grant("مندوب مبيعات", ["partners.view"]);
+    mark("migrated.v43.partners");
+  }
 }
 
 export function db(): DatabaseSync {

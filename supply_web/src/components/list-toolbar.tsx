@@ -26,8 +26,10 @@ function Waiting({ children }: { children: React.ReactNode }) {
 }
 
 /** Search, filters, period, order and the Excel file of a list; all of it lives in the address, so it can be shared and survives "back". */
-export function ListToolbar({ base, list, sp, placeholder, chips = [], amounts = false, dates = true, children }: {
-  base: string; list: string; sp: SP; placeholder?: string; chips?: ChipGroup[]; amounts?: boolean; dates?: boolean; children?: React.ReactNode;
+export function ListToolbar({ base, list, sp, placeholder, chips = [], amounts = false, dates = true, sorts, children }: {
+  base: string; list: string; sp: SP; placeholder?: string; chips?: ChipGroup[]; amounts?: boolean; dates?: boolean;
+  /** the orders of a list that has no dates */
+  sorts?: readonly (readonly [string, string])[]; children?: React.ReactNode;
 }) {
   const t = useT();
   const router = useRouter();
@@ -74,6 +76,11 @@ export function ListToolbar({ base, list, sp, placeholder, chips = [], amounts =
             {SORTS.filter(([v]) => amounts || (v !== "high" && v !== "low")).map(([v, text]) => <option key={v} value={v}>{t(text)}</option>)}
           </select>
         </div>
+      )}
+      {sorts && (
+        <select className="input w-auto py-1.5" aria-label={t("الترتيب")} value={sp.sort ?? ""} onChange={(e) => go({ sort: e.target.value })}>
+          {sorts.map(([v, text]) => <option key={v} value={v}>{t(text)}</option>)}
+        </select>
       )}
       {active && <Link href={base} className="tap inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline"><X className="size-3.5" /> {t("مسح كل المرشحات")}</Link>}
     </div>

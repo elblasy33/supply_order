@@ -9,7 +9,7 @@ import { lookup } from "@/app/actions/orders";
 import { CameraScanner, type ScanResult } from "@/components/camera-scanner";
 import { ScanInput } from "@/components/scan-input";
 import { StockNote, useLineQuotes } from "@/components/line-pricing";
-import { onlyWarehouse, WarehouseSelect } from "@/components/warehouse-select";
+import { WarehouseSelect } from "@/components/warehouse-select";
 import { baseUnit, matchProduct, plus, scanQuery, scanTarget } from "@/lib/scan/match";
 import { parseGs1 } from "@/lib/scan/gs1";
 import { unlockAudio } from "@/lib/scan/feedback";
@@ -18,23 +18,25 @@ import { badPrice, convertPrice, InsightButton, PriceNote, Switch, UnitSelect } 
 import { useAction } from "@/components/use-action";
 import { Field, money } from "@/components/ui";
 import type { LookupLot, LookupPartner, LookupProduct, TradeKind, Uom, WarehouseRef } from "@/lib/types";
+import { PartnerAlert, RepeatLast } from "@/components/partner-bits";
+import { rowsLike, startWarehouse, type OrderStart } from "@/lib/order-start";
 import { useHold } from "@/lib/hold";
 import { useT } from "@/lib/i18n/client";
 import { TRADE } from "./labels";
 
 type Row = { key: string; product: LookupProduct; qty: string; price: string; disc: string; uom?: Uom; lot?: { id?: number; name: string }; priceEdited?: boolean; available?: number };
 
-export function TradeNewForm({ kind, can, warehouses }: { kind: TradeKind; can: string[]; warehouses: WarehouseRef[] }) {
+export function TradeNewForm({ kind, can, warehouses, start }: { kind: TradeKind; can: string[]; warehouses: WarehouseRef[]; start?: OrderStart }) {
   const t = useT();
   const L = TRADE[kind];
   const router = useRouter();
   const { run, busy } = useAction();
-  const [partner, setPartner] = useState<LookupPartner | null>(null);
-  const [warehouse, setWarehouse] = useState(onlyWarehouse(warehouses));
+  const [partner, setPartner] = useState<LookupPartner | null>(start?.partner ?? null);
+  const [warehouse, setWarehouse] = useState(startWarehouse(warehouses, start));
   const [ref, setRef] = useState("");
   const [note, setNote] = useState("");
-  const [withTaxes, setWithTaxes] = useState(false);
-  const [rows, setRows] = useState<Row[]>([]);
+  const [withTaxes, setWithTaxes] = useState(!!start?.template?.with_taxes && can.includes("orders.taxes"));
+  const [rows, setRows] = useState<Row[]>(() => (start?.template ? rowsLike(start.template, kind) : []));
   const [intent] = useState(() => crypto.randomUUID());
   const seePrice = can.includes(kind === "sale" ? "prices.sale" : "prices.cost");
   const seeInfo = can.includes("prices.cost") || can.includes("prices.sale");
@@ -128,7 +130,7 @@ export function TradeNewForm({ kind, can, warehouses }: { kind: TradeKind; can: 
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_22rem]">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-5">
         <section className="card p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -141,6 +143,9 @@ export function TradeNewForm({ kind, can, warehouses }: { kind: TradeKind; can: 
               ) : <PartnerPicker role={L.role} onPick={setPartner} placeholder={t(L.partnerPh)} />}
             </div>
             <WarehouseSelect warehouses={warehouses} value={warehouse} onChange={setWarehouse} />
+            {partner && <PartnerAlert className="md:col-span-2" partner={partner} kind={kind} total={seePrice ? total : 0} />}
+            {partner && rows.length === 0 && <RepeatLast className="md:col-span-2" source="trade" kind={kind} partnerId={partner.id} onLoad={(tpl) => {
+              setRows(rowsLike(tpl, kind)); if (!warehouse) setWarehouse(startWarehouse(warehouses, { kind, template: tpl })); }} />}
             <Field label={t(L.ref)}><input className="input" value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
             {can.includes("orders.taxes") && (
               <div className="md:col-span-2">

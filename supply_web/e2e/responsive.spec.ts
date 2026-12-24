@@ -65,6 +65,7 @@ async function problems(page: Page, phone: boolean): Promise<string[]> {
 
 for (const size of SIZES) {
   test(`layout holds at ${size.name} (${size.width}x${size.height})`, async ({ page }) => {
+    test.setTimeout(90_000); // two dozen screens in one test
     await page.setViewportSize({ width: size.width, height: size.height });
     const phone = size.width < 768;
     await signIn(page);
@@ -74,7 +75,7 @@ for (const size of SIZES) {
       ["dashboard", "/"], ["orders", "/orders"], ["order-new", "/orders/new"], ["order", order], ["warehouse", "/warehouse?state=all"],
       ["transfer", transfer], ["alerts", "/alerts"], ["reconcile", "/accounting/reconcile"], ["rebates", "/rebates"],
       ["users", "/settings/users"], ["roles", "/settings/roles"], ["odoo", "/settings/odoo"], ["sales", "/sales"], ["pre-deliveries", "/pre-deliveries"], ["invoices", "/invoices"], ["cash", "/cash"], ["expenses", "/expenses"],
-      ["balances", "/accounting/balances"], ["account", "/account"], ["missing", "/orders/999999"],
+      ["balances", "/accounting/balances"], ["account", "/account"], ["partners", "/partners"], ["partner", "/partners/customer/10"], ["stock", "/stock"], ["invoice", "/invoices/9001"], ["missing", "/orders/999999"],
     ];
     const report: string[] = [];
     for (const [name, url] of screens) {

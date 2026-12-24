@@ -1,6 +1,6 @@
 {
     'name': 'Supply Cash & Expenses',
-    'version': '20.0.1.1.0',
+    'version': '20.0.1.2.0',
     'category': 'Accounting/Accounting',
     'summary': 'Cash receipts/payments (unreconciled), transfers between treasuries and company-paid '
                'expenses for the Next.js app',

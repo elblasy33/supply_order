@@ -2,11 +2,11 @@ import "server-only";
 import type { CurrentUser } from "./auth";
 import { odooPage } from "./odoo";
 import type { Permission } from "./permissions";
-import { canSeePrices, redactAdvance, redactInvoice, redactOrder, redactTrade } from "./prices";
+import { canSeePrices, redactAdvance, redactInvoice, redactOrder, redactStatus, redactStock, redactTrade } from "./prices";
 import { attempt } from "./safe";
 import { formatDate, TZ } from "./tz";
 import type { T } from "./i18n/core";
-import type { AdvanceSummary, CashMove, ExpenseRow, InvoiceSummary, OrderSummary, PartnerBalance, PickingSummary, TradeSummary } from "./types";
+import type { AdvanceSummary, CashMove, ExpenseRow, InvoiceSummary, OrderSummary, PartnerBalance, PartnerRow, PickingSummary, StockRow, StockView, TradeSummary } from "./types";
 import { INVOICE_STATUS, MOVE_STATUS, TRADE, TRADE_STATE } from "@/components/trade/labels";
 import { ADVANCE, ADVANCE_STATE, PAYMENT_STATE as ADVANCE_PAY } from "@/components/advance/labels";
 import { CASH_KIND, KIND, PICKING_STATE } from "@/components/labels";
@@ -23,6 +23,8 @@ type List<R> = {
   redact?: (row: R, user: CurrentUser) => R;
   /** which prices the amounts are, to sort by them only for who sees them */
   side?: (sp: SP) => "sale" | "purchase" | null;
+  /** what it can be ordered by, when not by date and partner like the documents */
+  sorts?: string[];
   columns: Column<R>[];
 };
 
@@ -59,6 +61,9 @@ const advance = (kind: "delivery" | "receipt") => define<AdvanceSummary>({
     ["الإجمالي", amount((d) => d.amount_total)], ["العملة", (d) => d.currency],
   ],
 });
+
+const VIEWS: StockView[] = ["all", "low", "negative", "slow"];
+export const stockView = (sp: SP): StockView => VIEWS.find((v) => v === sp.view) ?? "all";
 
 export const LISTS = {
   orders: define<OrderSummary>({
@@ -117,6 +122,24 @@ export const LISTS = {
     args: (sp) => ({ kind: sp.kind === "vendor" ? "vendor" : "customer", include_zero: sp.zero === "1" }),
     columns: [["الاسم", (r) => r.partner.name], ["مدين", (r) => r.debit], ["دائن", (r) => r.credit], ["الرصيد", (r) => r.balance], ["آخر حركة", (r) => date(r.last_date)]],
   }),
+  partners: define<PartnerRow>({
+    title: "العملاء والموردون", perm: "partners.view", method: "partner_search",
+    args: (sp) => ({ kind: sp.kind === "vendor" ? "vendor" : "customer", late: sp.late === "1" }),
+    redact: (r, u) => redactStatus(r, u.permissions), sorts: [],
+    columns: [
+      ["الاسم", (r) => r.name], ["الكود", (r) => r.ref], ["الهاتف", (r) => r.phone], ["الرصيد", (r) => (r.hidden ? null : r.balance)],
+      ["متأخر السداد", (r) => (r.hidden ? null : r.overdue)], ["أيام التأخير", (r) => r.overdue_days || null], ["حد الائتمان", (r) => (r.hidden ? null : r.credit_limit || null)],
+    ],
+  }),
+  stock: define<StockRow>({
+    title: "أرصدة المخزون", perm: "warehouse.view", method: "stock_search",
+    args: (sp) => ({ view: stockView(sp), warehouse_id: Number(sp.warehouse) || undefined }),
+    redact: (r, u) => redactStock(r, u.permissions), side: () => "purchase", sorts: ["high", "low", "value"],
+    columns: [
+      ["الصنف", (r) => r.name], ["الكود", (r) => r.code], ["الباركود", (r) => r.barcode], ["الوحدة", (r) => r.uom], ["الرصيد", (r) => r.on_hand], ["المتاح", (r) => r.free],
+      ["حسب المخزن", (r) => r.warehouses.map((w) => `${w.name}: ${w.on_hand}`).join(" | ")], ["يكفي (يوم)", (r) => r.days_left], ["آخر صرف", (r) => date(r.last_out)], ["القيمة بالتكلفة", (r) => r.value || null],
+    ],
+  }),
 };
 export type ListName = keyof typeof LISTS;
 export const isList = (name: string): name is ListName => Object.hasOwn(LISTS, name);
@@ -133,11 +156,12 @@ export const seesAmounts = (name: ListName, user: CurrentUser, sp: SP) => {
 /** One page of a list, as its address asks for it: the screen and the Excel file read the same rows. */
 export async function loadList<R>(name: ListName, user: CurrentUser, sp: SP, offset: number, limit: number) {
   const list = LISTS[name] as unknown as List<R>;
-  const sort = sp.sort && SORTS.includes(sp.sort) && (seesAmounts(name, user, sp) || !["high", "low"].includes(sp.sort)) ? sp.sort : undefined;
+  const money = list.sorts ? ["value"] : ["high", "low"];
+  const sort = sp.sort && (list.sorts ?? SORTS).includes(sp.sort) && (seesAmounts(name, user, sp) || !money.includes(sp.sort)) ? sp.sort : undefined;
   const args = {
     ...list.args(sp), offset, limit,
     ...(name === "expenses" ? {} : { query: sp.q?.trim() || undefined }),
-    ...(name === "balances" ? {} : { date_from: sp.from && ISO.test(sp.from) ? sp.from : undefined, date_to: sp.to && ISO.test(sp.to) ? sp.to : undefined, sort }),
+    ...(name === "balances" || name === "partners" ? {} : name === "stock" ? { sort } : { date_from: sp.from && ISO.test(sp.from) ? sp.from : undefined, date_to: sp.to && ISO.test(sp.to) ? sp.to : undefined, sort }),
   };
   const page = await odooPage<R>(list.method, args, { extUserId: user.odooExtId, tz: TZ });
   return { ...page, data: list.redact ? page.data.map((r) => list.redact!(r, user)) : page.data };
