@@ -1,5 +1,6 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.fields import Domain
 
 from odoo.addons.supply_api.models.supply_api import ApiError, endpoint, ROLE_MATRIX
 
@@ -88,15 +89,18 @@ class SupplyApiCash(models.AbstractModel):
     @api.model
     @api.readonly
     @endpoint()
-    def cash_search(self, journal_id=None, kind=None, offset=0, limit=50):
+    def cash_search(self, journal_id=None, kind=None, offset=0, limit=50, query=None, date_from=None, date_to=None, sort=None):
         limit = max(1, min(int(limit or 50), 200))
         domain = [('supply_cash_kind', '!=', False), ('journal_id.type', 'in', CASH_TYPES)]
         if kind:
             domain.append(('supply_cash_kind', '=', kind))
         if journal_id:
             domain.append(('journal_id', '=', int(journal_id)))
+        domain = Domain(domain) & self._search_period('date', date_from, date_to, is_date=True)
+        if query:
+            domain &= Domain('name', 'ilike', query) | Domain('partner_id.name', 'ilike', query) | Domain('memo', 'ilike', query)
         Pay = self.env['account.payment']
-        moves = Pay.search(domain, offset=int(offset or 0), limit=limit, order='date desc, id desc')
+        moves = Pay.search(domain, offset=int(offset or 0), limit=limit, order=self._search_sort(sort, 'date', 'amount'))
         return {'_page': {'data': [self._cash_move_data(m) for m in moves], 'total': Pay.search_count(domain),
                           'offset': int(offset or 0), 'limit': limit}}
 
@@ -214,14 +218,16 @@ class SupplyApiCash(models.AbstractModel):
     @api.model
     @api.readonly
     @endpoint()
-    def expense_search(self, journal_id=None, offset=0, limit=50):
+    def expense_search(self, journal_id=None, offset=0, limit=50, date_from=None, date_to=None, sort=None):
         limit = max(1, min(int(limit or 50), 200))
         domain = [('payment_mode', '=', 'company_account'),
                   ('employee_id', '=', self._expense_employee().id)]
         if journal_id:
             domain.append(('payment_method_line_id.journal_id', '=', int(journal_id)))
+        domain = Domain(domain) & self._search_period('date', date_from, date_to, is_date=True)
         Expense = self.env['hr.expense'].sudo()  # visibility is the app's role check, not Odoo's expense rules
-        rows = Expense.search(domain, offset=int(offset or 0), limit=limit, order='date desc, id desc')
+        rows = Expense.search(domain, offset=int(offset or 0), limit=limit,
+                              order=self._search_sort(sort, 'date', 'total_amount', 'payment_method_line_id'))
         data = [{'id': e.id, 'name': e.name, 'state': e.state, 'amount': e.total_amount, 'date': str(e.date),
                  'product': {'id': e.product_id.id, 'name': e.product_id.display_name},
                  'journal': {'id': e.payment_method_line_id.journal_id.id,

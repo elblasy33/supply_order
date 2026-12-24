@@ -155,6 +155,10 @@ function dashboard(b) {
   };
   if (want("expiry")) out.expiry = { buckets: [{ key: "expired", lots: 2, qty: 24 }, { key: "d7", lots: 3, qty: 180 }, { key: "d30", lots: 5, qty: 640 }, { key: "d60", lots: 4, qty: 910 }] };
   if (want("rebates")) out.rebates = { by_state: { draft: 1200, confirmed: 800, settled: 3500 }, open_by_kind: { sale: 1500, purchase: 500 } };
+  for (const [k, kind] of [["sales", "sale"], ["purchases", "purchase"]]) if (want(k) && b.sections) out[k] = { orders: { value: 14, previous: 11 }, value: { value: kind === "sale" ? 32500 : 18400, previous: 30000 }, to_confirm: [...trades.values()].filter((o) => o.kind === kind && o.state === "draft").length, to_invoice: 0 };
+  if (b.sections?.includes("customer_invoices")) out.customer_invoices = { overdue: 3, overdue_amount: 4200, drafts: 1 };
+  if (b.sections?.includes("vendor_invoices")) out.vendor_invoices = { overdue: 0, overdue_amount: 0, drafts: 0 };
+  for (const [k, kind] of [["predelivery", "delivery"], ["prereceipt", "receipt"]]) if (b.sections?.includes(k)) out[k] = { drafts: [...advances.values()].filter((d) => d.kind === kind && d.state === "draft").length, validated: 2, amount: 900 };
   return out;
 }
 const invoices = new Map();
@@ -186,9 +190,18 @@ const tradeGet = (b) => { const o = trades.get(b.id ?? b.order_id); if (!o) thro
 const tradeLine = (b) => { for (const o of trades.values()) { const l = o.lines.find((x) => x.id === b.line_id); if (l) return [o, l]; } throw new Err("not_found", "السطر غير موجود."); };
 const newTradeLine = (l) => { const p = products.find((x) => x.id === l.product_id); const u = l.uom_id ? unitOf(p.id, l.uom_id) : { uom: p.uom, uom_id: p.uom_id };
   return { id: ++lineSeq, product: P(p.id), note: "", lot: null, lot_name: "", quantity: l.quantity, ...u, qty_moved: 0, qty_invoiced: 0, price_unit: l.price_unit ?? p.sale_price, discount: l.discount ?? 0 }; };
+/** Period and order of a list, as supply.api does them. */
+const listed = (rows, b, date, amount = "amount_total") => {
+  let d = rows.filter((r) => (!b.date_from || r[date].slice(0, 10) >= b.date_from) && (!b.date_to || r[date].slice(0, 10) <= b.date_to));
+  if (b.sort === "old") d = [...d].reverse();
+  if (b.sort === "high") d = [...d].sort((x, y) => y[amount] - x[amount]);
+  if (b.sort === "low") d = [...d].sort((x, y) => x[amount] - y[amount]);
+  const limit = Math.min(b.limit ?? 50, 200), offset = b.offset ?? 0;
+  return { page: { total: d.length, offset, limit }, data: d.slice(offset, offset + limit) };
+};
 const handlers = {
   dashboard: (b) => dashboard(b),
-  trade_search: (b) => { const d = [...trades.values()].filter((o) => o.kind === b.kind).reverse().map((o) => { const x = tradeData(o); delete x.lines; return x; }); return { page: { total: d.length, offset: 0, limit: 25 }, data: d }; },
+  trade_search: (b) => { const d = [...trades.values()].filter((o) => o.kind === b.kind).reverse().map((o) => { const x = tradeData(o); delete x.lines; return x; }).filter((o) => (!b.state || b.state.includes(o.state)) && (!b.query || `${o.name} ${o.partner.name}`.includes(b.query))); return listed(d, b, "date_order"); },
   trade_read: (b) => tradeData(tradeGet(b)),
   trade_create: (b) => { const id = ++seq; const o = { id, kind: b.kind, name: `${b.kind === "sale" ? "S" : "P"}${String(id).padStart(5, "0")}`, state: "draft",
     partner: partners.find((p) => p.id === b.partner_id), date: new Date().toISOString(), partner_ref: b.partner_ref ?? "", note: b.note ?? "", warehouse: whRef(b.warehouse_id), with_taxes: !!b.with_taxes,
@@ -316,8 +329,7 @@ const handlers = {
     if (b.state) list = list.filter((o) => b.state.includes(o.state));
     if (b.order_type) list = list.filter((o) => o.order_type === b.order_type);
     if (b.invoice_state) list = list.filter((o) => o.invoice_state === b.invoice_state);
-    const limit = Math.min(b.limit ?? 50, 200), offset = b.offset ?? 0;
-    return { page: { total: list.length, offset, limit }, data: list.slice(offset, offset + limit).map(summary) };
+    return listed(list.map(summary), b, "date_order");
   },
   order_read: (b) => { const o = orders.get(b.id); if (!o) throw new Err("not_found", "السجل لم يعد موجوداً.", "id"); return clean(o); },
   order_create: (b) => { if (!b.partner_id) throw new Err("validation_error", "partner_id مطلوب"); whRef(b.warehouse_id); return clean(newOrder(b)); },
@@ -424,7 +436,7 @@ Object.assign(handlers, {
     lines: [{ id: 1, date: "2026-10-10", due: null, document: { id: 1, name: "INV/2026/0001" }, journal: "فواتير العملاء", label: "فاتورة", debit: 500, credit: 0, balance: 500, open_amount: 300, reconciled: false },
       { id: 2, date: "2026-10-20", due: null, document: { id: 2, name: "MISC/2026/0001" }, journal: "الخزينة", label: "قبض", debit: 0, credit: 200, balance: 300, open_amount: 0, reconciled: true }] }),
   cash_journals: () => treasuries,
-  cash_search: (b) => { const d = cashMoves.filter((m) => (!b.kind || m.kind === b.kind) && (!b.journal_id || m.journal.id === b.journal_id)); return { page: { total: d.length, offset: 0, limit: 100 }, data: d }; },
+  cash_search: (b) => { const d = cashMoves.filter((m) => (!b.kind || m.kind === b.kind) && (!b.journal_id || m.journal.id === b.journal_id) && (!b.query || `${m.name} ${m.partner?.name ?? ""} ${m.ref}`.includes(b.query))); return listed(d, b, "date", "amount"); },
   cash_entry: (b) => { if (!(b.amount > 0)) throw new Err("validation_error", "المبلغ يجب أن يكون أكبر من صفر.", "amount"); const j = treasury(b.journal_id); const partner = partners.find((p) => p.id === b.partner_id); j.balance += b.direction === "in" ? b.amount : -b.amount; return voucher(b.direction === "in" ? "receipt" : "payment", j, b.amount, { partner, ref: b.ref ?? "", direction: b.direction === "in" ? "inbound" : "outbound" }); },
   cash_transfer: (b) => { const a = treasury(b.from_journal_id), c = treasury(b.to_journal_id); a.balance -= b.amount; c.balance += b.amount; return voucher("transfer", a, b.amount, { direction: "outbound", counter_journal: { id: c.id, name: c.name } }); },
   expense_products: () => [{ id: 31, name: "ضيافة", code: "EXP-1", cost: 0 }, { id: 32, name: "وقود", code: "EXP-2", cost: 0 }],

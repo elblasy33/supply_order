@@ -60,6 +60,7 @@ test("create an order, confirm it, deliver, invoice", async ({ page }) => {
   await shot(page, "03-order-draft");
 
   await page.getByRole("button", { name: /تأكيد الأمر/ }).click();
+  await page.getByRole("button", { name: "نعم، تابع" }).click();
   await expect(page.getByText("مؤكد").first()).toBeVisible();
   await page.getByRole("button", { name: /تجهيز التسليم/ }).click();
   // the transfer opens right away: this is where the real quantities are counted
@@ -143,6 +144,7 @@ async function newOrder(page: Page, items: [string, number][]) {
   await page.getByRole("button", { name: /إنشاء الأمر/ }).click();
   await expect(page).toHaveURL(/\/orders\/\d+$/);
   await page.getByRole("button", { name: /تأكيد الأمر/ }).click();
+  await page.getByRole("button", { name: "نعم، تابع" }).click();
   await expect(page.getByText("مؤكد").first()).toBeVisible();
   await page.getByRole("button", { name: /تجهيز التسليم/ }).click();
   await expect(page).toHaveURL(/\/warehouse\/\d+$/);
@@ -257,7 +259,7 @@ test("alerts, reconciliation and rebates", async ({ page }) => {
   await expect(page.getByText(/منتهية منذ/)).toBeVisible();
   await shot(page, "08-alerts");
   await page.goto("/alerts?tab=purchases");
-  await expect(page.getByText("P00012")).toBeVisible();
+  await expect(page.getByText("P00012").first()).toBeVisible();
 
   await page.goto("/accounting/reconcile");
   await page.getByPlaceholder("ابحث عن عميل أو مورد…").fill("النور");
@@ -451,8 +453,10 @@ test("Odoo is asked in a language it has: Arabic → ar_SY here (no ar_001 insta
   await login(page, "admin", "secret-pass-1");
   await page.goto("/orders");
   await page.getByRole("button", { name: "English" }).first().click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await page.goto("/orders");
   await page.getByRole("button", { name: "العربية" }).first().click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await page.goto("/orders");
   const calls = (await (await page.request.get(`${MOCK}/__calls`, { headers: { Authorization: "Bearer test-key" } })).json()) as { body: { context?: { lang?: string } } }[];
   const langs = new Set(calls.map((c) => c.body.context?.lang).filter(Boolean));

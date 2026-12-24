@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import clsx from "clsx";
-import { AlertOctagon, AlertTriangle, CalendarClock, ClipboardCheck, Clock, FileText, PackageCheck, Truck } from "lucide-react";
+import { AlertOctagon, AlertTriangle, CalendarClock, CheckCircle2, ClipboardCheck, Clock, FileText, PackageCheck, Truck } from "lucide-react";
 import { ColumnChart, LineChart } from "@/components/viz/charts";
 import { Funnel, Heatmap, Meter, RankedBars, SegmentedBar, StatTile } from "@/components/viz/blocks";
 import { ChartCard, EmptyChart, Legend } from "@/components/viz/parts";
@@ -19,7 +19,7 @@ function Switch<T extends string>({ value, onChange, options, label }: { value: 
   return (
     <div role="group" aria-label={label} className="flex overflow-hidden rounded-lg border border-line text-xs font-bold">
       {options.map(([v, text]) => (
-        <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={clsx("px-3 py-1.5 max-lg:min-h-9", value === v ? "bg-brand-500 text-white" : "bg-surface text-muted hover:text-ink")}>{text}</button>
+        <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={clsx("px-3 py-1.5 max-lg:min-h-9", value === v ? "bg-brand-fill text-white" : "bg-surface text-muted hover:text-ink")}>{text}</button>
       ))}
     </div>
   );
@@ -37,13 +37,32 @@ export function DashboardView({ data, days }: { data: DashboardData; days: numbe
   const granLabel = { day: t("يومي"), week: t("أسبوعي"), month: t("شهري") }[g];
   const totalPoints = o?.series ?? [];
   const spark = totalPoints.map((s) => s.count);
+  const hidden = data.hidden ?? { sale: false, purchase: false };
+  const money = !hidden.sale || !hidden.purchase; // some amounts may be shown
+  const late = (d: DashboardData["customer_invoices"], side: "sale" | "purchase", href: string, label: string) =>
+    d && { href, n: d.overdue, label: hidden[side] || !d.overdue_amount ? label : `${label} · ${compact(d.overdue_amount)} ${cur}`, icon: <AlertTriangle className="size-4" /> };
   const urgent = [
+    late(data.customer_invoices, "sale", "/invoices?kind=customer&pay=overdue", t("فواتير عملاء متأخرة السداد")),
     o && { href: "/orders?state=draft", n: o.kpis.to_confirm, label: t("مسودات تنتظر التأكيد"), icon: <FileText className="size-4" /> },
     o && { href: "/orders?state=confirmed&invoice=to_invoice", n: o.kpis.to_invoice, label: t("جاهزة للفوترة"), icon: <ClipboardCheck className="size-4" /> },
+    data.sales && { href: "/sales?state=draft", n: data.sales.to_confirm, label: t("عروض أسعار تنتظر التأكيد"), icon: <FileText className="size-4" /> },
+    data.sales && { href: "/sales?invoice=to_invoice", n: data.sales.to_invoice, label: t("أوامر بيع جاهزة للفوترة"), icon: <ClipboardCheck className="size-4" /> },
+    data.purchases && { href: "/purchases?state=draft", n: data.purchases.to_confirm, label: t("طلبات شراء تنتظر التأكيد"), icon: <FileText className="size-4" /> },
+    data.predelivery && { href: "/pre-deliveries?state=draft", n: data.predelivery.drafts, label: t("تسليمات مسبقة تنتظر الاعتماد"), icon: <PackageCheck className="size-4" /> },
+    data.prereceipt && { href: "/pre-receipts?state=draft", n: data.prereceipt.drafts, label: t("استلامات مسبقة تنتظر الاعتماد"), icon: <PackageCheck className="size-4" /> },
     w && { href: "/warehouse?kind=delivery", n: w.ready.delivery, label: t("تسليمات جاهزة للتنفيذ"), icon: <Truck className="size-4" /> },
     w && { href: "/warehouse?kind=receipt", n: w.ready.receipt, label: t("استلامات جاهزة للتنفيذ"), icon: <PackageCheck className="size-4" /> },
+    late(data.vendor_invoices, "purchase", "/invoices?kind=vendor&pay=overdue", t("فواتير موردين متأخرة السداد")),
     data.expiry && { href: "/alerts", n: data.expiry.buckets.filter((b) => b.key === "expired" || b.key === "d7").reduce((s, b) => s + b.lots, 0), label: t("تشغيلات منتهية أو تنتهي خلال أسبوع"), icon: <AlertTriangle className="size-4" /> },
-  ].filter(Boolean) as { href: string; n: number; label: string; icon: React.ReactNode }[];
+  ].filter((u) => u && u.n > 0) as { href: string; n: number; label: string; icon: React.ReactNode }[];
+  const tiles = [
+    data.sales && { key: "sales", label: t("أوامر البيع المؤكدة"), d: data.sales, side: "sale" as const },
+    data.purchases && { key: "purchases", label: t("أوامر الشراء المؤكدة"), d: data.purchases, side: "purchase" as const },
+  ].filter((x) => !!x);
+  const ahead = [
+    data.predelivery && { key: "predelivery", label: t("التسليمات المسبقة المعتمدة"), d: data.predelivery, side: "sale" as const },
+    data.prereceipt && { key: "prereceipt", label: t("الاستلامات المسبقة المعتمدة"), d: data.prereceipt, side: "purchase" as const },
+  ].filter((x) => !!x);
 
   return (
     <div className="space-y-5">
@@ -52,18 +71,19 @@ export function DashboardView({ data, days }: { data: DashboardData; days: numbe
         <span className="me-1 text-xs font-bold text-muted">{t("الفترة")}</span>
         {PERIODS.map((p) => (
           <Link key={p} href={`/?days=${p}`} aria-current={days === p ? "true" : undefined} scroll={false}
-            className={clsx("chip", days === p ? "border-brand-500 bg-brand-500 text-white" : "border-line bg-surface hover:border-brand-200")}>
+            className={clsx("chip", days === p ? "border-brand-fill bg-brand-fill text-white" : "border-line bg-surface hover:border-brand-200")}>
             {p === 365 ? t("سنة") : t("{0} يوم", { 0: p })}
           </Link>
         ))}
       </nav>
 
       {/* what needs a person today */}
+      {urgent.length === 0 && <p className="card flex items-center gap-2 px-4 py-3 text-sm text-muted"><CheckCircle2 className="size-4 text-ok" /> {t("لا شيء ينتظر إجراءً منك الآن.")}</p>}
       {urgent.length > 0 && (
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-5" aria-label={t("بحاجة لإجراء")}>
           {urgent.map((u) => (
             <li key={u.href}>
-              <Link href={u.href} className={clsx("card flex items-center justify-between gap-3 px-4 py-3 transition hover:border-brand-200 max-lg:min-h-12", u.n === 0 && "opacity-60")}>
+              <Link href={u.href} className={clsx("card flex items-center justify-between gap-3 px-4 py-3 transition hover:border-brand-200 max-lg:min-h-12")}>
                 <span className="flex min-w-0 items-center gap-2 text-sm leading-5 text-muted"><span className="shrink-0">{u.icon}</span><span>{u.label}</span></span>
                 <b className="num text-xl">{fullNumber(u.n)}</b>
               </Link>
@@ -72,16 +92,27 @@ export function DashboardView({ data, days }: { data: DashboardData; days: numbe
         </ul>
       )}
 
+      {tiles.length + ahead.length > 0 && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {tiles.map(({ key, label, d, side }) => hidden[side]
+            ? <StatTile key={key} label={label} value={fullNumber(d.orders.value)} delta={delta(d.orders.value, d.orders.previous)} />
+            : <StatTile key={key} label={label} value={compact(d.value.value)} unit={cur} delta={delta(d.value.value, d.value.previous)}>
+                <p className="text-xs text-muted">{t("{0} أمر", { 0: d.orders.value })}</p></StatTile>)}
+          {ahead.map(({ key, label, d, side }) => hidden[side] ? <StatTile key={key} label={label} value={fullNumber(d.validated)} />
+            : <StatTile key={key} label={label} value={compact(d.amount)} unit={cur}><p className="text-xs text-muted">{t("{0} مستند", { 0: d.validated })}</p></StatTile>)}
+        </div>
+      )}
+
       {o && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatTile hero label={t("قيمة الأوامر")} value={compact(o.kpis.value.value)} unit={cur}
-            delta={delta(o.kpis.value.value, o.kpis.value.previous)} note={undefined}>
+          {money && <StatTile hero label={t("قيمة أوامر التوريد")} value={compact(o.kpis.value.value)} unit={cur}
+            delta={o.kpis.value.previous === null ? undefined : delta(o.kpis.value.value, o.kpis.value.previous)} note={undefined}>
             <p className="text-xs text-muted">
               <span className="me-3 inline-flex items-center gap-1.5"><span className="h-0.5 w-3 rounded" style={{ background: "var(--viz-1)" }} />{t("توريد لعملاء")} <b className="num text-ink">{compact(o.kpis.value.sale)}</b></span>
               <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3 rounded" style={{ background: "var(--viz-2)" }} />{t("شراء من موردين")} <b className="num text-ink">{compact(o.kpis.value.purchase)}</b></span>
             </p>
-          </StatTile>
-          <StatTile label={t("عدد الأوامر")} value={fullNumber(o.kpis.orders.value)} delta={delta(o.kpis.orders.value, o.kpis.orders.previous)} spark={spark} />
+          </StatTile>}
+          <StatTile label={t("عدد أوامر التوريد")} value={fullNumber(o.kpis.orders.value)} delta={delta(o.kpis.orders.value, o.kpis.orders.previous)} spark={spark} />
           <StatTile label={t("نسبة التنفيذ الفعلي")} value={o.kpis.fill_rate.value === null ? "—" : `${o.kpis.fill_rate.value}%`}
             note={o.kpis.fill_rate.previous === null ? undefined : t("السابقة {0}%", { 0: o.kpis.fill_rate.previous })}>
             {o.kpis.fill_rate.value !== null && <Meter value={o.kpis.fill_rate.value} label={t("نسبة التنفيذ الفعلي")} />}
@@ -95,7 +126,7 @@ export function DashboardView({ data, days }: { data: DashboardData; days: numbe
       )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {o && (
+        {o && money && (
           <ChartCard className="md:col-span-2" title={t("قيمة الأوامر عبر الزمن")} subtitle={`${granLabel} · ${cur}`}
             legend={<Legend items={[{ label: t("توريد لعملاء"), color: "var(--viz-1)", line: true }, { label: t("شراء من موردين"), color: "var(--viz-2)", line: true }]} />}
             table={{ columns: [t("التاريخ"), t("توريد لعملاء"), t("شراء من موردين"), t("عدد الأوامر")], rows: o.series.map((s) => [s.date, s.sale, s.purchase, s.count]) }}>
@@ -159,7 +190,7 @@ export function DashboardView({ data, days }: { data: DashboardData; days: numbe
           </ChartCard>
         )}
 
-        {o && (
+        {o && money && (
           <ChartCard title={t("أكبر الشركاء قيمةً")} subtitle={cur}
             actions={<Switch value={partnersKind} onChange={setPartnersKind} label={t("النوع")} options={[["sale", t("عملاء")], ["purchase", t("موردون")]]} />}
             table={{ columns: [t("الشريك"), cur, t("عدد الأوامر")], rows: o.top_partners[partnersKind].map((p) => [p.partner.name, p.amount, p.orders]) }}>

@@ -151,9 +151,12 @@ class SupplyApiTrade(models.AbstractModel):
     @api.model
     @api.readonly
     @endpoint()
-    def trade_search(self, kind, query=None, state=None, offset=0, limit=50):
+    def trade_search(self, kind, query=None, state=None, offset=0, limit=50, date_from=None, date_to=None, sort=None,
+                     invoice_status=None):
         k = self._kind(kind)
-        domain = Domain.TRUE
+        domain = self._search_period('date_order', date_from, date_to)
+        if invoice_status:
+            domain &= Domain('invoice_status', '=', invoice_status)
         if state:
             domain &= Domain('state', 'in', state if isinstance(state, list) else [state])
         if query:
@@ -161,7 +164,7 @@ class SupplyApiTrade(models.AbstractModel):
                        | Domain(k.partner_ref, 'ilike', query) | Domain('order_line.product_id.name', 'ilike', query))
         Order = self.env[k.model]
         limit = max(1, min(int(limit or 50), 200))
-        rows = Order.search(domain, offset=int(offset or 0), limit=limit, order='id desc')
+        rows = Order.search(domain, offset=int(offset or 0), limit=limit, order=self._search_sort(sort, 'date_order', 'amount_total'))
         return {'_page': {'data': [self._trade_data(o, k, detail=False) for o in rows],
                           'total': Order.search_count(domain), 'offset': int(offset or 0), 'limit': limit}}
 

@@ -72,6 +72,7 @@ function Picker<T extends { id: number; name: string }>({
         value={q}
         autoFocus={autoFocus}
         placeholder={placeholder}
+        aria-label={placeholder}
         role="combobox"
         aria-expanded={open}
         aria-controls={listId}

@@ -13,10 +13,11 @@ import { onlyWarehouse, WarehouseSelect } from "@/components/warehouse-select";
 import { baseUnit, matchProduct, plus, scanQuery, scanTarget } from "@/lib/scan/match";
 import { unlockAudio } from "@/lib/scan/feedback";
 import { PartnerPicker, ProductPicker } from "@/components/pickers";
-import { convertPrice, InsightButton, Switch, UnitSelect } from "@/components/order-bits";
+import { badPrice, convertPrice, InsightButton, PriceNote, Switch, UnitSelect } from "@/components/order-bits";
 import { useAction } from "@/components/use-action";
 import { Field, money } from "@/components/ui";
 import type { AdvanceDoc, AdvanceKind, AdvanceOptions, LookupProduct, Product, Uom } from "@/lib/types";
+import { leave, useHold } from "@/lib/hold";
 import { useT } from "@/lib/i18n/client";
 import { ADVANCE } from "./labels";
 
@@ -78,7 +79,11 @@ export function AdvanceForm({ kind, can, options, today, doc, onClose }: {
 
   const setRow = (key: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const total = rows.reduce((s, r) => s + Number(r.qty) * Number(r.price) * (1 - Number(r.disc) / 100), 0);
-  const valid = !!partner && !!warehouse && !!date && rows.length > 0 && rows.every((r) => Number(r.qty) > 0) && (!payNow || !!journal);
+  const valid = !!partner && !!warehouse && !!date && rows.length > 0 && rows.every((r) => Number(r.qty) > 0 && (!seePrice || !badPrice(r.price))) && (!payNow || !!journal);
+
+  const entered = JSON.stringify([partner?.id, warehouse, date, note, withTaxes, payNow, journal, amount, promos, codes, rows.map((r) => [r.product.id, r.qty, r.price, r.disc, r.uom?.id])]);
+  const [opened] = useState(entered);
+  useHold(doc ? entered !== opened : rows.length > 0 || !!partner || !!note.trim());
 
   async function submit() {
     if (!partner) return;
@@ -97,7 +102,7 @@ export function AdvanceForm({ kind, can, options, today, doc, onClose }: {
     }, k), { success: t("حُفظت المسودة."), refresh: !!doc });
     if (!res.ok) return;
     if (doc) onClose?.();
-    else router.push(`${L.base}/${res.data.id}`);
+    else router.replace(`${L.base}/${res.data.id}`);
   }
 
   return (
@@ -134,18 +139,18 @@ export function AdvanceForm({ kind, can, options, today, doc, onClose }: {
             {camera && <div className="mt-3"><CameraScanner onCode={scanned} onClose={() => setCamera(false)} /></div>}
           </div>
           {rows.length === 0 ? <p className="px-6 py-10 text-center text-muted">{t("أضف أصنافاً بالبحث.")}</p> : (
-            <div className="overflow-x-auto"><table className="w-full min-w-[44rem]">
+            <div className="overflow-x-auto"><table className="stack w-full min-w-[44rem]">
               <thead className="bg-canvas/60"><tr><th className="th">{t("الصنف")}</th><th className="th w-28">{t("الكمية")}</th><th className="th w-40">{t("الوحدة")}</th>
                 {seePrice && <><th className="th w-32">{t("السعر")}</th><th className="th w-24">{t("خصم %")}</th></>}<th className="th w-20" /></tr></thead>
               <tbody className="divide-y divide-line">{rows.map((r) => (
                 <tr key={r.key}>
                   <td className="td min-w-48 font-bold">{r.product.name}{r.product.code && !r.product.name.includes(r.product.code) && <div className="num text-xs font-normal text-muted">{r.product.code}</div>}{kind === "delivery" && <StockNote row={r} rows={rows} />}</td>
-                  <td className="td"><input aria-label={t("الكمية")} className="input num" type="number" min={0} step="any" value={r.qty} onChange={(e) => setRow(r.key, { qty: e.target.value })} /></td>
-                  <td className="td"><UnitSelect label={t("الوحدة")} uoms={r.product.uoms} value={r.uom?.id}
+                  <td className="td" data-l={t("الكمية")}><input aria-label={t("الكمية")} className="input num" type="number" min={0} step="any" value={r.qty} onChange={(e) => setRow(r.key, { qty: e.target.value })} /></td>
+                  <td className="td" data-l={t("الوحدة")}><UnitSelect label={t("الوحدة")} uoms={r.product.uoms} value={r.uom?.id}
                     onChange={(u) => setRow(r.key, { uom: u, price: String(convertPrice(Number(r.price), r.uom, u)) })} /></td>
                   {seePrice && <>
-                    <td className="td"><input aria-label={t("السعر")} className="input num" type="number" min={0} step="any" value={r.price} onChange={(e) => setRow(r.key, { price: e.target.value, priceEdited: true })} /></td>
-                    <td className="td"><input aria-label={t("خصم %")} className="input num" type="number" min={0} max={100} step="any" value={r.disc} onChange={(e) => setRow(r.key, { disc: e.target.value, priceEdited: true })} /></td>
+                    <td className="td" data-l={t("السعر")}><input aria-label={t("السعر")} className="input num" type="number" min={0} step="any" value={r.price} onChange={(e) => setRow(r.key, { price: e.target.value, priceEdited: true })} /><PriceNote price={r.price} /></td>
+                    <td className="td" data-l={t("خصم %")}><input aria-label={t("خصم %")} className="input num" type="number" min={0} max={100} step="any" value={r.disc} onChange={(e) => setRow(r.key, { disc: e.target.value, priceEdited: true })} /></td>
                   </>}
                   <td className="td"><div className="flex items-center gap-0.5">
                     {seeInfo && <InsightButton compact productId={r.product.id} partnerId={partner?.id} />}
@@ -184,7 +189,7 @@ export function AdvanceForm({ kind, can, options, today, doc, onClose }: {
           <button type="button" className="btn-primary mt-5 w-full py-2.5" disabled={!valid || busy} onClick={submit}>
             {busy && <Loader2 className="size-4 animate-spin" />} {t("حفظ كمسودة")}
           </button>
-          {onClose && <button type="button" className="btn-secondary mt-2 w-full" disabled={busy} onClick={onClose}>{t("تراجع")}</button>}
+          {onClose && <button type="button" className="btn-secondary mt-2 w-full" disabled={busy} onClick={() => leave(onClose)}>{t("تراجع")}</button>}
           <p className="mt-2 text-xs text-muted">{t("لا يُنشأ أمر أو فاتورة قبل الاعتماد.")}</p>
         </section>
       </aside>

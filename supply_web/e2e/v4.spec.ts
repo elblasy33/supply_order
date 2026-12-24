@@ -130,6 +130,7 @@ test("counting starts from zero; only what was counted moves; the reservation of
   }
   await page.getByRole("button", { name: /إنشاء الأمر/ }).click();
   await page.getByRole("button", { name: /تأكيد الأمر/ }).click();
+  await page.getByRole("button", { name: "نعم، تابع" }).click();
   await page.getByRole("button", { name: /تجهيز التسليم/ }).click();
   await page.waitForURL(/\/warehouse\/\d+$/);
   const hot = page.getByRole("spinbutton", { name: "كمية شيبس حار", exact: true });

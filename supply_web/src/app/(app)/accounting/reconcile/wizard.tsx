@@ -64,7 +64,7 @@ export function ReconcileWizard() {
           <div><span className="label">{kind === "customer" ? t("العميل") : t("المورد")}</span>
             {partner ? <div className="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 px-3 py-2"><b>{partner.name}</b>
               <button className="tap px-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => { setPartner(null); setItems(null); }}>{t("تغيير")}</button></div>
-              : <PartnerPicker onPick={setPartner} />}</div>
+              : <PartnerPicker role={kind} onPick={setPartner} />}</div>
           <Field label={t("من تاريخ")}><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
           <Field label={t("إلى تاريخ")}><input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
           <div className="flex items-end"><button className="btn-primary w-full" disabled={!partner || busy} onClick={load}>{busy && !items && <Loader2 className="size-4 animate-spin" />}  {t("تحميل")}</button></div>
@@ -74,10 +74,10 @@ export function ReconcileWizard() {
       {result && (
         <section className="card border-green-200 p-5">
           <h2 className="mb-3 flex items-center gap-2 font-extrabold text-ok"><CheckCircle2 className="size-5" />  {t("تمت التسوية —")} <span className="num text-sm">{result.batch}</span></h2>
-          <table className="w-full"><thead className="bg-canvas/60"><tr><th className="th">{t("الفاتورة")}</th><th className="th">{t("الدفعة")}</th><th className="th">{t("المبلغ المسوّى")}</th><th className="th">{t("المتبقي على الفاتورة")}</th></tr></thead>
+          <table className="stack w-full"><thead className="bg-canvas/60"><tr><th className="th">{t("الفاتورة")}</th><th className="th">{t("الدفعة")}</th><th className="th">{t("المبلغ المسوّى")}</th><th className="th">{t("المتبقي على الفاتورة")}</th></tr></thead>
             <tbody className="divide-y divide-line">{result.pairs.map((p, i) => (
-              <tr key={i}><td className="td font-bold">{p.invoice.name}</td><td className="td">{p.payment.name}</td>
-                <td className="td"><span className="num">{money.format(p.amount)}</span></td><td className="td"><span className="num">{money.format(p.invoice_left)}</span></td></tr>))}</tbody></table>
+              <tr key={i}><td className="td font-bold">{p.invoice.name}</td><td className="td" data-l={t("الدفعة")}>{p.payment.name}</td>
+                <td className="td" data-l={t("المبلغ المسوّى")}><span className="num">{money.format(p.amount)}</span></td><td className="td" data-l={t("المتبقي على الفاتورة")}><span className="num">{money.format(p.invoice_left)}</span></td></tr>))}</tbody></table>
           <p className="mt-3 text-sm">{t("المتبقي على الفواتير المحددة:")} <b className="num">{money.format(result.remaining)}</b></p>
         </section>
       )}
@@ -118,14 +118,14 @@ function ItemsTable({ title, rows, selected, onToggle, onAll, empty }: {
     <section className="card overflow-hidden">
       <h2 className="border-b border-line px-5 py-3 font-extrabold">{title}</h2>
       {rows.length === 0 ? <p className="px-5 py-10 text-center text-sm text-muted">{empty}</p> : (
-        <table className="w-full"><thead className="bg-canvas/60"><tr>
+        <table className="stack w-full"><thead className="bg-canvas/60"><tr>
           <th className="th w-10"><input type="checkbox" aria-label={t("تحديد الكل")} checked={all} onChange={(e) => onAll(e.target.checked)} /></th>
           <th className="th">{t("المستند")}</th><th className="th">{t("التاريخ")}</th><th className="th">{t("الاستحقاق")}</th><th className="th">{t("المفتوح")}</th></tr></thead>
           <tbody className="divide-y divide-line">{rows.map((r) => (
             <tr key={r.id} className={clsx("cursor-pointer hover:bg-canvas/50", selected.has(r.document.id) && "bg-brand-50/50")} onClick={() => onToggle(r.document.id)}>
               <td className="td"><input type="checkbox" aria-label={t(`تحديد ${r.document.name}`)} checked={selected.has(r.document.id)} onChange={() => onToggle(r.document.id)} onClick={(e) => e.stopPropagation()} /></td>
-              <td className="td font-bold">{r.document.name}</td><td className="td text-muted">{formatDate(r.date)}</td><td className="td text-muted">{formatDate(r.due)}</td>
-              <td className="td font-semibold"><span className="num">{money.format(r.open_amount)}</span> <span className="text-xs text-muted">{r.currency}</span></td></tr>))}</tbody></table>
+              <td className="td font-bold">{r.document.name}</td><td className="td text-muted" data-l={t("التاريخ")}>{formatDate(r.date)}</td><td className="td text-muted" data-l={t("الاستحقاق")}>{formatDate(r.due)}</td>
+              <td className="td font-semibold" data-l={t("المفتوح")}><span className="num">{money.format(r.open_amount)}</span> <span className="text-xs text-muted">{r.currency}</span></td></tr>))}</tbody></table>
       )}
     </section>
   );

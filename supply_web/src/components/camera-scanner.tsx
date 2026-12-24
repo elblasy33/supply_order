@@ -174,8 +174,8 @@ export function CameraScanner({ onCode, onClose }: { onCode: (code: string, form
         ))}
         {caps && caps.cameras.length > 1 && <button className="btn-secondary px-3" onClick={switchCamera} aria-label={t("تبديل الكاميرا")}><FlipHorizontal2 className="size-4" /></button>}
         <div className="ms-auto flex overflow-hidden rounded-xl border border-line text-xs font-bold" role="group" aria-label={t("نمط المسح")}>
-          <button className={clsx("flex items-center gap-1 px-3 py-2", mode === "continuous" ? "bg-brand-500 text-white" : "bg-surface")} onClick={() => changeMode("continuous")} aria-pressed={mode === "continuous"}><Zap className="size-3.5" />{t("مستمر")}</button>
-          <button className={clsx("flex items-center gap-1 px-3 py-2", mode === "single" ? "bg-brand-500 text-white" : "bg-surface")} onClick={() => changeMode("single")} aria-pressed={mode === "single"}><Pause className="size-3.5" />{t("واحد بواحد")}</button>
+          <button className={clsx("flex items-center gap-1 px-3 py-2", mode === "continuous" ? "bg-brand-fill text-white" : "bg-surface")} onClick={() => changeMode("continuous")} aria-pressed={mode === "continuous"}><Zap className="size-3.5" />{t("مستمر")}</button>
+          <button className={clsx("flex items-center gap-1 px-3 py-2", mode === "single" ? "bg-brand-fill text-white" : "bg-surface")} onClick={() => changeMode("single")} aria-pressed={mode === "single"}><Pause className="size-3.5" />{t("واحد بواحد")}</button>
         </div>
       </div>
 

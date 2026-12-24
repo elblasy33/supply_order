@@ -8,7 +8,7 @@ import {
   Lock, Pencil, Plus, Printer, ReceiptText, RotateCcw, ShoppingCart, Trash2, Truck, Undo2,
 } from "lucide-react";
 import { addLine, orderAction, removeLine, returnLines, scan, setTaxes, substituteLine, updateLine, updateOrder } from "@/app/actions/orders";
-import { convertPrice, InsightButton, Switch, UnitSelect } from "@/components/order-bits";
+import { badPrice, convertPrice, InsightButton, OrderBrief, Switch, UnitSelect } from "@/components/order-bits";
 import { CameraScanner, type ScanResult as CameraResult } from "@/components/camera-scanner";
 import { Dialog } from "@/components/dialog";
 import { ProductPicker } from "@/components/pickers";
@@ -19,10 +19,11 @@ import { ScanInput } from "@/components/scan-input";
 import { HeaderEditor } from "@/components/header-editor";
 import { unlockAudio } from "@/lib/scan/feedback";
 import type { LookupProduct, ScanResult, SupplyLine, SupplyOrder, Uom, WarehouseRef } from "@/lib/types";
+import { useHold } from "@/lib/hold";
 import { useT } from "@/lib/i18n/client";
 
 const ACTION_UI: Record<string, { label: string; icon: React.ReactNode; tone: "primary" | "secondary" | "danger"; confirm?: string; success: string }> = {
-  confirm: { label: "تأكيد الأمر", icon: <CheckCheck className="size-4" />, tone: "primary", success: "تم تأكيد الأمر." },
+  confirm: { label: "تأكيد الأمر", icon: <CheckCheck className="size-4" />, tone: "primary", confirm: "بعد التأكيد يُسجَّل كل تعديل على الأصناف في سجل التعديلات. متابعة؟", success: "تم تأكيد الأمر." },
   prepare_transfer: { label: "تجهيز التسليم/الاستلام", icon: <Truck className="size-4" />, tone: "primary", success: "تم تجهيز الإذن. نفّذه من شاشة المخزن." },
   create_invoice: { label: "إنشاء فاتورة من الفعلي", icon: <ReceiptText className="size-4" />, tone: "primary", success: "تم إنشاء الفاتورة من الكميات الفعلية." },
   create_credit_note: { label: "إشعار دائن للمرتجع", icon: <ReceiptText className="size-4" />, tone: "secondary", success: "تم إنشاء الإشعار الدائن للكميات المرتجعة." },
@@ -113,6 +114,7 @@ function ActionBar({ order, allowed, can }: { order: SupplyOrder; allowed: Set<s
             onClick={async () => { const a = ask!; setAsk(null); await go(a); }}>{t("نعم، تابع")}</button>
         </>}>
         <p className="text-sm leading-7">{ask ? t(ACTION_UI[ask].confirm ?? "") : ""}</p>
+        {ask === "confirm" && <OrderBrief partner={order.partner.name} lines={order.lines.length} total={order.prices_hidden ? null : order.amount_total} currency={order.currency} warehouse={order.warehouse?.name} />}
       </Dialog>
     </div>
   );
@@ -202,7 +204,7 @@ function LinesCard({ order, canEdit, canSubstitute, showMoved, seeInfo }: { orde
       </div>
       {order.grouping_warning && <p className="border-b border-amber-200 bg-amber-50 px-5 py-2 text-xs text-amber-800">{order.grouping_warning}</p>}
       <div className="relative overflow-x-auto">
-        <table className="w-full min-w-[40rem]">
+        <table className="stack w-full min-w-[40rem]">
           <thead className="bg-canvas/60">
             <tr>
               <th className="th w-10">#</th>
@@ -243,7 +245,7 @@ function LineRows({
   return (
     <>
       <tr className={clsx("hover:bg-canvas/40", editing && "bg-brand-50/40")}>
-        <td className="td num text-muted">{l.line_no}</td>
+        <td className="td num text-muted max-md:hidden">{l.line_no}</td>
         <td className="td">
           <p className="font-bold">{l.product.name}</p>
           {substituted && (
@@ -261,7 +263,7 @@ function LineRows({
             {l.note && <span className="text-ink/70">📝 {l.note}</span>}
           </div>
         </td>
-        <td className="td">
+        <td className="td" data-l={t("الكمية")}>
           <p className="font-bold"><Num v={l.qty_requested} /> <span className="text-xs font-normal text-muted">{l.uom}</span></p>
           {showMoved && (
             <p className="text-xs text-muted">
@@ -272,17 +274,17 @@ function LineRows({
           )}
         </td>
         {showMoved && (
-          <td className="td">
-            <div className="mb-1 flex items-baseline justify-between text-sm"><span><Num v={l.qty_done} /> <span className="text-xs text-muted">{t("منفّذ")}</span></span>
+          <td className="td" data-l={t("المنفّذ / المفوتر")}>
+            <div className="mb-1 flex items-baseline justify-between gap-3 text-sm"><span><Num v={l.qty_done} /> <span className="text-xs text-muted">{t("منفّذ")}</span></span>
               <span className="text-xs text-muted"><Num v={l.qty_invoiced} />  {t("مفوتر")}</span></div>
             <Progress done={l.qty_done} total={l.qty_requested} />
           </td>
         )}
-        {!order.prices_hidden && <td className="td"><span className="num">{money.format(l.price_unit)}</span>
+        {!order.prices_hidden && <td className="td" data-l={t("السعر")}><span className="num">{money.format(l.price_unit)}</span>
           <span className="text-xs text-muted"> / {l.uom}</span>
           {l.discount > 0 && <p className="text-xs text-muted">{t("خصم")} <Num v={l.discount} />%</p>}
           {l.taxes.length > 0 && <p className="text-xs text-muted">{l.taxes.join("، ")}</p>}</td>}
-        {!order.prices_hidden && <td className="td font-semibold"><span className="num">{money.format(l.subtotal)}</span></td>}
+        {!order.prices_hidden && <td className="td font-semibold" data-l={t("الإجمالي")}><span className="num">{money.format(l.subtotal)}</span></td>}
         <td className="td">
           <div className="flex items-center justify-end gap-0.5">
             {seeInfo && <InsightButton compact productId={l.product.id} partnerId={order.partner.id} />}
@@ -329,8 +331,9 @@ function EditPanel({ line: l, order, onDone }: { line: SupplyLine; order: Supply
   const newNo = Number(no) !== l.line_no ? Number(no) : undefined;
   const dirty = Object.keys(values).length > 0 || newNo !== undefined;
   const needsReason = confirmed && ("qty_requested" in values || "price_unit" in values || "discount" in values || "uom_id" in values);
-  const invalid = !(Number(qty) > 0) || Number(price) < 0 || Number(disc) < 0 || Number(disc) > 100 || (newNo !== undefined && !(newNo >= 1));
+  const invalid = !(Number(qty) > 0) || (!hidden && badPrice(price)) || Number(disc) < 0 || Number(disc) > 100 || (newNo !== undefined && !(newNo >= 1));
 
+  useHold(dirty);
   async function save() {
     const res = await run(`line-${l.id}-${JSON.stringify([values, newNo])}`, (k) =>
       updateLine(order.id, l.id, values, { line_no: newNo, reason }, k), { success: t("تم حفظ التعديل.") });
@@ -570,11 +573,11 @@ function ReturnDialog({ order, onClose }: { order: SupplyOrder; onClose: () => v
       footer={<><button className="btn-secondary" onClick={onClose}>{t("تراجع")}</button>
         <button className="btn-primary" disabled={busy || chosen.length === 0 || tooMuch} onClick={submit}><Undo2 className="size-4" /> {t("تنفيذ المرتجع")}</button></>}>
       <p className="mb-3 text-sm text-muted">{t("حدّد الكمية المرتجعة لكل صنف (حتى المنفّذ منه). يُنشأ إذن مرتجع ويُنفَّذ فوراً، ثم يمكن عمل إشعار دائن لما سبقت فوترته.")}</p>
-      <div className="overflow-x-auto"><table className="w-full">
+      <div className="overflow-x-auto"><table className="stack w-full">
         <thead className="bg-canvas/60"><tr><th className="th">{t("الصنف")}</th><th className="th">{t("المنفّذ")}</th><th className="th w-36">{t("الكمية المرتجعة")}</th></tr></thead>
         <tbody className="divide-y divide-line">{lines.map((l) => (
-          <tr key={l.id}><td className="td font-bold">{l.product.name}</td><td className="td"><Num v={l.qty_done} /> <span className="text-xs text-muted">{l.uom}</span></td>
-            <td className="td"><input aria-label={t(`الكمية المرتجعة ${l.product.name}`)} className={clsx("input num", Number(qty[l.id] || 0) > l.qty_done && "border-bad")} type="number" min={0} max={l.qty_done} step="any"
+          <tr key={l.id}><td className="td font-bold">{l.product.name}</td><td className="td" data-l={t("المنفّذ")}><Num v={l.qty_done} /> <span className="text-xs text-muted">{l.uom}</span></td>
+            <td className="td" data-l={t("الكمية المرتجعة")}><input aria-label={t(`الكمية المرتجعة ${l.product.name}`)} className={clsx("input num", Number(qty[l.id] || 0) > l.qty_done && "border-bad")} type="number" min={0} max={l.qty_done} step="any"
               value={qty[l.id] ?? ""} onChange={(e) => setQty((q) => ({ ...q, [l.id]: e.target.value }))} /></td></tr>))}</tbody></table></div>
     </Dialog>
   );

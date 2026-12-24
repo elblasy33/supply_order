@@ -60,6 +60,8 @@ function open(): DatabaseSync {
  * should have them (and to the system administrator, who has everything). Edited roles keep their edits.
  */
 function migrate(db: DatabaseSync) {
+  const columns = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("session_epoch")) db.exec("ALTER TABLE users ADD COLUMN session_epoch INTEGER NOT NULL DEFAULT 0");
   const done = (key: string) => db.prepare("SELECT 1 FROM settings WHERE key = ?").get(key) !== undefined;
   const mark = (key: string) => db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, '1')").run(key);
   const grant = (roleName: string, perms: string[]) => {

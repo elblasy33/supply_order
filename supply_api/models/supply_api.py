@@ -2,8 +2,9 @@ import functools
 import inspect
 import json
 import logging
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
+import pytz
 from psycopg2 import IntegrityError
 
 import odoo.release as release
@@ -347,11 +348,44 @@ class SupplyApi(models.AbstractModel):
     # ------------------------------------------------------------------
     # orders
     # ------------------------------------------------------------------
+    # ---- lists: period and order ----------------------------------------------------------------
+    def _search_period(self, field, date_from=None, date_to=None, is_date=False):
+        """Records of the days ``date_from``..``date_to`` (both included), days of the caller's time zone."""
+        days = []
+        for name, value in (('date_from', date_from), ('date_to', date_to)):
+            try:
+                days.append(fields.Date.to_date(value) if value else None)
+            except ValueError:
+                raise ApiError('validation_error', _("A date is written as YYYY-MM-DD."), name)
+        first, last = days
+        if is_date:
+            low, high, below = first, last, '<='
+        else:
+            tz = self._dash_tz()
+            utc = lambda day: tz.localize(datetime.combine(day, time.min)).astimezone(pytz.utc).replace(tzinfo=None)
+            low, high, below = first and utc(first), last and utc(last + timedelta(days=1)), '<'
+        domain = Domain.TRUE
+        if low:
+            domain &= Domain(field, '>=', low)
+        if high:
+            domain &= Domain(field, below, high)
+        return domain
+
+    def _search_sort(self, sort, date, amount, partner='partner_id', default=None):
+        """``sort`` is one of a fixed list, never text from the caller put into the query."""
+        orders = {'new': '%s desc, id desc' % date, 'old': '%s, id' % date, 'partner': '%s, id desc' % partner}
+        if amount:
+            orders.update(high='%s desc, id desc' % amount, low='%s, id desc' % amount)
+        if sort and sort not in orders:
+            raise ApiError('validation_error', _("Unknown sort: %s", sort), 'sort')
+        return orders.get(sort) or default or orders['new']
+
     @api.model
     @api.readonly
     @endpoint()
-    def order_search(self, query=None, state=None, order_type=None, invoice_state=None, offset=0, limit=50):
-        domain = Domain.TRUE
+    def order_search(self, query=None, state=None, order_type=None, invoice_state=None, offset=0, limit=50,
+                     date_from=None, date_to=None, sort=None):
+        domain = self._search_period('date_order', date_from, date_to)
         if query:
             domain &= (Domain('name', 'ilike', query) | Domain('supply_ref', 'ilike', query)
                        | Domain('partner_id.name', 'ilike', query) | Domain('line_ids.product_id.name', 'ilike', query))
@@ -363,7 +397,7 @@ class SupplyApi(models.AbstractModel):
             domain &= Domain('invoice_state', '=', invoice_state)
         Order = self.env['supply.order']
         limit = max(1, min(int(limit or 50), 200))
-        orders = Order.search(domain, offset=int(offset or 0), limit=limit, order='id desc')
+        orders = Order.search(domain, offset=int(offset or 0), limit=limit, order=self._search_sort(sort, 'date_order', 'amount_total'))
         return {'_page': {'data': [self._order_data(o, detail=False) for o in orders],
                           'total': Order.search_count(domain), 'offset': int(offset or 0), 'limit': limit}}
 
@@ -912,8 +946,10 @@ class SupplyApiWarehouse(models.AbstractModel):
     @api.model
     @api.readonly
     @endpoint()
-    def picking_search(self, query=None, kind=None, state=None, supply_order_id=None, offset=0, limit=50):
-        domain = Domain('picking_type_code', 'in', ['incoming', 'outgoing', 'internal'])
+    def picking_search(self, query=None, kind=None, state=None, supply_order_id=None, offset=0, limit=50,
+                       date_from=None, date_to=None, sort=None):
+        domain = Domain('picking_type_code', 'in', ['incoming', 'outgoing', 'internal']) \
+            & self._search_period('scheduled_date', date_from, date_to)
         if kind in ('delivery', 'receipt', 'internal'):
             domain &= Domain('picking_type_code', '=', {'delivery': 'outgoing', 'receipt': 'incoming'}.get(kind, kind))
         if state:
@@ -926,7 +962,8 @@ class SupplyApiWarehouse(models.AbstractModel):
                        | Domain('supply_order_id.name', 'ilike', query))
         Picking = self.env['stock.picking']
         limit = max(1, min(int(limit or 50), 200))
-        rows = Picking.search(domain, offset=int(offset or 0), limit=limit, order='scheduled_date desc, id desc')
+        rows = Picking.search(domain, offset=int(offset or 0), limit=limit, 
+                              order=self._search_sort(sort, 'scheduled_date', None))
         return {'_page': {'data': [self._picking_data(p, detail=False) for p in rows],
                           'total': Picking.search_count(domain), 'offset': int(offset or 0), 'limit': limit}}
 

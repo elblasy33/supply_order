@@ -41,6 +41,7 @@ test("camera counting on a transfer: one count per label, again after it left th
   }
   await page.getByRole("button", { name: /إنشاء الأمر/ }).click();
   await page.getByRole("button", { name: /تأكيد الأمر/ }).click();
+  await page.getByRole("button", { name: "نعم، تابع" }).click();
   await page.getByRole("button", { name: /تجهيز التسليم/ }).click();
   await expect(page).toHaveURL(/\/warehouse\/\d+$/);
   const hot = page.getByRole("spinbutton", { name: "كمية شيبس حار", exact: true });

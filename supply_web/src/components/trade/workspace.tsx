@@ -11,16 +11,17 @@ import { HeaderEditor } from "@/components/header-editor";
 import { unlockAudio } from "@/lib/scan/feedback";
 import { Dialog } from "@/components/dialog";
 import { ProductPicker } from "@/components/pickers";
-import { convertPrice, InsightButton, Switch, UnitSelect } from "@/components/order-bits";
+import { badPrice, convertPrice, InsightButton, OrderBrief, Switch, UnitSelect } from "@/components/order-bits";
 import { useAction } from "@/components/use-action";
 import { Badge, Field, Num, Progress, formatDate, money } from "@/components/ui";
 import type { LookupProduct, TradeLine, TradeOrder, TradeScan, Uom, WarehouseRef } from "@/lib/types";
+import { useHold } from "@/lib/hold";
 import { useT } from "@/lib/i18n/client";
 import { INVOICE_STATUS, MOVE_STATUS, TRADE } from "./labels";
 
 type Act = "confirm" | "create_invoice" | "cancel" | "draft";
 const ACTIONS: { key: Act; label: string; perm: string; tone: string; icon: React.ReactNode; confirm?: string; ok: string }[] = [
-  { key: "confirm", label: "تأكيد الأمر", perm: "confirm", tone: "btn-primary", icon: <CheckCheck className="size-4" />, ok: "تم تأكيد الأمر." },
+  { key: "confirm", label: "تأكيد الأمر", perm: "confirm", tone: "btn-primary", icon: <CheckCheck className="size-4" />, confirm: "سيُؤكَّد الأمر وتُنشأ أذونات المخزن في أودو (والفاتورة إن كانت تلقائية في سير العمل). متابعة؟", ok: "تم تأكيد الأمر." },
   { key: "create_invoice", label: "إنشاء الفاتورة", perm: "invoice", tone: "btn-primary", icon: <ReceiptText className="size-4" />, ok: "تم إنشاء الفاتورة حسب سياسة الفوترة." },
   { key: "draft", label: "إعادته لعرض سعر", perm: "cancel", tone: "btn-secondary", icon: <RotateCcw className="size-4" />, ok: "عاد الأمر عرض سعر." },
   { key: "cancel", label: "إلغاء", perm: "cancel", tone: "btn-danger", icon: <Ban className="size-4" />, confirm: "سيُلغى الأمر وما لم يُنفَّذ من حركاته وفواتيره المسودة. متابعة؟", ok: "تم إلغاء الأمر." },
@@ -65,7 +66,7 @@ export function TradeWorkspace({ order, can, warehouses }: { order: TradeOrder; 
 
         <section className="card overflow-hidden">
           <h2 className="border-b border-line px-5 py-4 font-extrabold">{t("الأصناف")} <span className="num text-sm font-semibold text-muted">({order.lines.length})</span></h2>
-          <div className="overflow-x-auto"><table className="w-full min-w-[44rem]">
+          <div className="overflow-x-auto"><table className="stack w-full min-w-[44rem]">
             <thead className="bg-canvas/60"><tr>
               <th className="th">{t("الصنف")}</th><th className="th">{t("الكمية")}</th>
               {confirmed && <th className="th w-40">{order.kind === "sale" ? t("المُسلَّم / المفوتر") : t("المُستلَم / المفوتر")}</th>}
@@ -102,8 +103,9 @@ export function TradeWorkspace({ order, can, warehouses }: { order: TradeOrder; 
 
       <Dialog open={!!ask} onClose={() => setAsk(null)} title={ask ? t(ACTIONS.find((a) => a.key === ask)!.label) : ""}
         footer={<><button className="btn-secondary" onClick={() => setAsk(null)}>{t("تراجع")}</button>
-          <button className="btn-danger" disabled={busy} onClick={async () => { const a = ask!; setAsk(null); await go(a); }}>{t("نعم، تابع")}</button></>}>
+          <button className={ask === "cancel" ? "btn-danger" : "btn-primary"} disabled={busy} onClick={async () => { const a = ask!; setAsk(null); await go(a); }}>{t("نعم، تابع")}</button></>}>
         <p className="text-sm leading-7">{ask ? t(ACTIONS.find((a) => a.key === ask)!.confirm ?? "") : ""}</p>
+        {ask === "confirm" && <OrderBrief partner={order.partner.name} lines={order.lines.length} total={hidden ? null : order.amount_total} currency={order.currency} warehouse={order.warehouse?.name} />}
       </Dialog>
       {returning && <ReturnDialog order={order} onClose={() => setReturning(false)} />}
     </div>
@@ -115,6 +117,7 @@ function LineRow({ order, line: l, confirmed, hidden, canEdit, seeInfo, editing,
 }) {
   const t = useT();
   const { run, busy } = useAction();
+  const [removing, setRemoving] = useState(false);
   const draft = order.state === "draft" || order.state === "sent";
   const cols = 3 + (confirmed ? 1 : 0) + (hidden ? 0 : 2);
   return (
@@ -125,21 +128,26 @@ function LineRow({ order, line: l, confirmed, hidden, canEdit, seeInfo, editing,
           {!l.lot && l.lot_name && <p className="text-xs text-muted">{t("تشغيلة جديدة")} <span className="num font-semibold text-ink">{l.lot_name}</span></p>}
           {!l.lot && !l.lot_name && l.product.tracking !== "none" && draft && <p className="text-xs text-amber-700">{t("صنف بتتبع: امسح رقم التشغيلة لتحديدها (اختياري)")}</p>}
           {l.note && l.note !== l.product.name && <p className="text-xs text-muted">{l.note}</p>}</td>
-        <td className="td whitespace-nowrap"><b><Num v={l.quantity} /></b> <span className="text-xs text-muted">{l.uom}</span></td>
-        {confirmed && <td className="td">
-          <div className="mb-1 flex justify-between text-sm"><span><Num v={l.qty_moved} /></span><span className="text-xs text-muted"><Num v={l.qty_invoiced} /> {t("مفوتر")}</span></div>
+        <td className="td whitespace-nowrap" data-l={t("الكمية")}><b><Num v={l.quantity} /></b> <span className="text-xs text-muted">{l.uom}</span></td>
+        {confirmed && <td className="td" data-l={order.kind === "sale" ? t("المُسلَّم / المفوتر") : t("المُستلَم / المفوتر")}>
+          <div className="mb-1 flex justify-between gap-3 text-sm"><span><Num v={l.qty_moved} /></span><span className="text-xs text-muted"><Num v={l.qty_invoiced} /> {t("مفوتر")}</span></div>
           <Progress done={l.qty_moved} total={l.quantity} /></td>}
         {!hidden && <>
-          <td className="td whitespace-nowrap"><span className="num">{money.format(l.price_unit)}</span><span className="text-xs text-muted"> / {l.uom}</span>
+          <td className="td whitespace-nowrap" data-l={t("السعر")}><span className="num">{money.format(l.price_unit)}</span><span className="text-xs text-muted"> / {l.uom}</span>
             {l.discount > 0 && <p className="text-xs text-muted">{t("خصم")} <Num v={l.discount} />%</p>}
             {l.taxes.length > 0 && <p className="text-xs text-muted">{l.taxes.join("، ")}</p>}</td>
-          <td className="td whitespace-nowrap font-semibold"><span className="num">{money.format(l.subtotal)}</span></td>
+          <td className="td whitespace-nowrap font-semibold" data-l={t("الإجمالي")}><span className="num">{money.format(l.subtotal)}</span></td>
         </>}
         <td className="td"><div className="flex items-center justify-end gap-0.5">
           {seeInfo && <InsightButton compact productId={l.product.id} partnerId={order.partner.id} />}
           {canEdit && <button className="btn-ghost px-2 py-1.5" aria-label={t("تعديل")} title={t("تعديل")} onClick={onEdit}><Pencil className="size-4" /></button>}
           {canEdit && draft && <button className="btn-ghost px-2 py-1.5 hover:text-bad" aria-label={t("حذف")} title={t("حذف")} disabled={busy}
-            onClick={() => run(`tl-rm-${l.id}`, (k) => tradeLineRemove(order.kind, l.id, k), { success: t("تم حذف الصنف.") })}><Trash2 className="size-4" /></button>}
+            onClick={() => setRemoving(true)}><Trash2 className="size-4" /></button>}
+          <Dialog open={removing} onClose={() => setRemoving(false)} title={t("حذف صنف")}
+            footer={<><button className="btn-secondary" onClick={() => setRemoving(false)}>{t("تراجع")}</button>
+              <button className="btn-danger" disabled={busy} onClick={async () => { const res = await run(`tl-rm-${l.id}`, (k) => tradeLineRemove(order.kind, l.id, k), { success: t("تم حذف الصنف.") }); if (res.ok) setRemoving(false); }}>{t("حذف")}</button></>}>
+            <p className="text-sm">{t("سيُحذف")} <b>{l.product.name}</b> {t("من الأمر.")}</p>
+          </Dialog>
         </div></td>
       </tr>
       {editing && <tr className="bg-brand-50/40"><td colSpan={cols} className="px-4 pb-4"><EditLine order={order} line={l} hidden={hidden} onDone={onDone} /></td></tr>}
@@ -161,6 +169,7 @@ function EditLine({ order, line: l, hidden, onDone }: { order: TradeOrder; line:
   if (!hidden && Number(price) !== l.price_unit) values.price_unit = Number(price);
   if (!hidden && Number(disc) !== l.discount) values.discount = Number(disc);
   if (!hidden && values.uom_id && values.price_unit === undefined) values.price_unit = Number(price);
+  useHold(Object.keys(values).length > 0);
   async function save() {
     const res = await run(`tl-${l.id}-${JSON.stringify(values)}`, (k) => tradeLineUpdate(order.kind, l.id, values, k), { success: t("تم حفظ التعديل.") });
     if (res.ok) onDone();
@@ -176,7 +185,7 @@ function EditLine({ order, line: l, hidden, onDone }: { order: TradeOrder; line:
       </div>
       <div className="mt-3 flex justify-end gap-2">
         <button className="btn-secondary" onClick={onDone}>{t("إلغاء")}</button>
-        <button className="btn-primary" disabled={busy || Object.keys(values).length === 0 || !(Number(qty) > 0)} onClick={save}>{t("حفظ")}</button>
+        <button className="btn-primary" disabled={busy || Object.keys(values).length === 0 || !(Number(qty) > 0) || (!hidden && badPrice(price))} onClick={save}>{t("حفظ")}</button>
       </div>
     </div>
   );
@@ -269,11 +278,11 @@ function ReturnDialog({ order, onClose }: { order: TradeOrder; onClose: () => vo
       footer={<><button className="btn-secondary" onClick={onClose}>{t("تراجع")}</button>
         <button className="btn-primary" disabled={busy || chosen.length === 0 || tooMuch} onClick={submit}><Undo2 className="size-4" /> {t("تنفيذ المرتجع")}</button></>}>
       <p className="mb-3 text-sm text-muted">{t("يُنشأ إذن مرتجع ويُنفَّذ فوراً، ويُخصم من الكمية المسلّمة/المستلمة. الإشعار الدائن يتبع سياسة الفوترة في أودو.")}</p>
-      <div className="overflow-x-auto"><table className="w-full">
+      <div className="overflow-x-auto"><table className="stack w-full">
         <thead className="bg-canvas/60"><tr><th className="th">{t("الصنف")}</th><th className="th">{t("المنفّذ")}</th><th className="th w-36">{t("الكمية المرتجعة")}</th></tr></thead>
         <tbody className="divide-y divide-line">{lines.map((l) => (
-          <tr key={l.id}><td className="td font-bold">{l.product.name}</td><td className="td"><Num v={l.qty_moved} /> <span className="text-xs text-muted">{l.uom}</span></td>
-            <td className="td"><input aria-label={t(`الكمية المرتجعة ${l.product.name}`)} className={clsx("input num", Number(qty[l.id] || 0) > l.qty_moved && "border-bad")}
+          <tr key={l.id}><td className="td font-bold">{l.product.name}</td><td className="td" data-l={t("المنفّذ")}><Num v={l.qty_moved} /> <span className="text-xs text-muted">{l.uom}</span></td>
+            <td className="td" data-l={t("الكمية المرتجعة")}><input aria-label={t(`الكمية المرتجعة ${l.product.name}`)} className={clsx("input num", Number(qty[l.id] || 0) > l.qty_moved && "border-bad")}
               type="number" min={0} max={l.qty_moved} step="any" value={qty[l.id] ?? ""} onChange={(e) => setQty((q) => ({ ...q, [l.id]: e.target.value }))} /></td></tr>))}</tbody></table></div>
     </Dialog>
   );

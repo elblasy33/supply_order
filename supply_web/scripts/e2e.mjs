@@ -7,8 +7,10 @@ const GROUPS = [
   ["v2.spec", "v3-advance.spec", "dashboard.spec"],
   ["responsive.spec", "--grep", "phone|seed"],
   ["responsive.spec", "--grep", "tablet|seed"],
-  ["responsive.spec", "--grep", "laptop|desktop|ultrawide|seed"],
+  ["responsive.spec", "--grep", "laptop|desktop|seed"],
+  ["responsive.spec", "--grep", "ultrawide|seed"],
   ["v4.spec", "camera.spec", "odoo-status.spec", "pwa.spec"],
+  ["v5.spec"],
 ];
 mkdirSync("e2e/.results", { recursive: true });
 const run = (specs, slot) => new Promise((done) => {

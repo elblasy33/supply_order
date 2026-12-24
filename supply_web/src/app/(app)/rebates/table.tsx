@@ -28,7 +28,7 @@ export function RebateTable({ rows, canManage, state, type }: { rows: RebateAccr
         const qs = new URLSearchParams({ state, type, [field]: v });
         for (const [k, val] of [...qs]) if (!val) qs.delete(k);
         return <Link key={v} href={`/rebates${qs.size ? `?${qs}` : ""}`} className={clsx("chip",
-          cur === v ? "border-brand-500 bg-brand-500 text-white" : "border-line bg-surface hover:border-brand-200")}>{t(text)}</Link>;
+          cur === v ? "border-brand-fill bg-brand-fill text-white" : "border-line bg-surface hover:border-brand-200")}>{t(text)}</Link>;
       })}
     </div>
   );
@@ -36,7 +36,7 @@ export function RebateTable({ rows, canManage, state, type }: { rows: RebateAccr
     <>
       <div className="card mb-4 space-y-3 p-4">{chips(t("الحالة"), STATES, state, "state")}{chips(t("النوع"), TYPES, type, "type")}</div>
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[56rem]">
+        <table className="stack w-full min-w-[56rem]">
           <thead className="bg-canvas/60"><tr>
             <th className="th">{t("الشريك")}</th><th className="th">{t("البرنامج")}</th><th className="th">{t("الفترة")}</th><th className="th">{t("حجم التعامل")}</th>
             <th className="th">{t("المكافأة")}</th><th className="th">{t("المستحق")}</th><th className="th">{t("الحالة")}</th><th className="th w-48" />
@@ -45,12 +45,12 @@ export function RebateTable({ rows, canManage, state, type }: { rows: RebateAccr
             {rows.map((a) => (
               <tr key={a.id} className="hover:bg-canvas/50">
                 <td className="td font-bold">{a.partner.name}<div className="text-xs font-normal text-muted">{a.applies_to === "sale" ? t("عميل") : t("مورد")}</div></td>
-                <td className="td">{a.program}</td>
-                <td className="td whitespace-nowrap text-muted">{formatDate(a.date_from)} ← {formatDate(a.date_to)}</td>
-                <td className="td"><span className="num">{money.format(a.turnover)}</span></td>
-                <td className="td">{t(REWARD[a.reward_type] ?? "—")}</td>
-                <td className="td font-bold">{a.reward_type === "free_product" ? (a.free_goods_order ? <Link href={`/orders/${a.free_goods_order.id}`} className="text-brand-700 hover:underline">{a.free_goods_order.name}</Link> : t("بضاعة مجانية")) : <span className="num">{money.format(a.amount)}</span>}</td>
-                <td className="td"><Badge tone={STATE[a.state][1]}>{t(STATE[a.state][0])}</Badge>{a.credit_note && <div className="mt-1 text-xs text-muted">{a.credit_note.name}</div>}</td>
+                <td className="td" data-l={t("البرنامج")}>{a.program}</td>
+                <td className="td whitespace-nowrap text-muted" data-l={t("الفترة")}>{formatDate(a.date_from)} ← {formatDate(a.date_to)}</td>
+                <td className="td" data-l={t("حجم التعامل")}><span className="num">{money.format(a.turnover)}</span></td>
+                <td className="td" data-l={t("المكافأة")}>{t(REWARD[a.reward_type] ?? "—")}</td>
+                <td className="td font-bold" data-l={t("المستحق")}>{a.reward_type === "free_product" ? (a.free_goods_order ? <Link href={`/orders/${a.free_goods_order.id}`} className="text-brand-700 hover:underline">{a.free_goods_order.name}</Link> : t("بضاعة مجانية")) : <span className="num">{money.format(a.amount)}</span>}</td>
+                <td className="td" data-l={t("الحالة")}><Badge tone={STATE[a.state][1]}>{t(STATE[a.state][0])}</Badge>{a.credit_note && <div className="mt-1 text-xs text-muted">{a.credit_note.name}</div>}</td>
                 <td className="td">
                   {canManage && (
                     <div className="flex justify-end gap-1.5">

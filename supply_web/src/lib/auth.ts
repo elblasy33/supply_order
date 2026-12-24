@@ -1,7 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { db, type RoleRow, type UserRow } from "./db";
-import { readSession } from "./session";
+import { createSession, readSession } from "./session";
 import { odooData } from "./odoo";
 import { ALL_PERMISSIONS, type Permission } from "./permissions";
 
@@ -41,8 +41,23 @@ export function loadUser(id: number): CurrentUser | null {
 
 /** The signed-in user, or null. */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
-  const id = await readSession();
-  return id ? loadUser(id) : null;
+  const session = await readSession();
+  if (!session || sessionEpoch(session.uid) !== session.epoch) return null;
+  return loadUser(session.uid);
+}
+
+function sessionEpoch(id: number): number | undefined {
+  return (db().prepare("SELECT session_epoch FROM users WHERE id = ?").get(id) as { session_epoch: number } | undefined)?.session_epoch;
+}
+
+/** Signs the user in on this device. */
+export async function startSession(id: number) {
+  await createSession(id, sessionEpoch(id) ?? 0);
+}
+
+/** Signs the user out on every device (after a new password). */
+export function endSessions(id: number) {
+  db().prepare("UPDATE users SET session_epoch = session_epoch + 1 WHERE id = ?").run(id);
 }
 
 export async function requireUser(): Promise<CurrentUser> {

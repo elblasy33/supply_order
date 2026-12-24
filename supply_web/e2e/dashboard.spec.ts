@@ -13,7 +13,7 @@ test("dashboard: headline numbers, one chart per question, and what needs action
   await expect(page.getByRole("navigation", { name: "الفترة" })).toBeVisible();
   await expect(page.getByRole("link", { name: "30 يوم" })).toHaveAttribute("aria-current", "true");
   // headline tiles
-  for (const label of ["قيمة الأوامر", "عدد الأوامر", "نسبة التنفيذ الفعلي", "أوامر تعدّلت بعد التأكيد"]) await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+  for (const label of ["قيمة أوامر التوريد", "عدد أوامر التوريد", "نسبة التنفيذ الفعلي", "أوامر تعدّلت بعد التأكيد"]) await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
   await expect(page.getByText("87.4%")).toBeVisible();
   await expect(page.getByRole("meter", { name: "نسبة التنفيذ الفعلي" })).toHaveAttribute("aria-valuenow", "87.4");
   // the action strip links to the lists
@@ -29,6 +29,7 @@ test("dashboard: headline numbers, one chart per question, and what needs action
 test("dashboard: hover reads every series at that day; keyboard works too", async ({ page }) => {
   await signIn(page);
   const chart = page.getByRole("img", { name: "قيمة الأوامر عبر الزمن" });
+  await chart.scrollIntoViewIfNeeded();
   const box = (await chart.boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5);
   const tip = page.getByRole("tooltip");

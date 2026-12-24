@@ -8,23 +8,22 @@ import { PartnerPicker } from "@/components/pickers";
 import { Dialog } from "@/components/dialog";
 import { useAction } from "@/components/use-action";
 import { Badge } from "@/components/badge";
+import { CASH_KIND } from "@/components/labels";
 import { Empty, Field, Num, formatDate, money } from "@/components/ui";
 import type { CashJournal, CashMove, LookupPartner } from "@/lib/types";
 import { today } from "@/lib/tz";
 import { useT } from "@/lib/i18n/client";
 
 type Mode = "receipt" | "payment" | "transfer";
-const KIND = { receipt: "قبض", payment: "صرف", transfer: "تحويل", expense: "مصروف" } as const;
 const TONE = { receipt: "green", payment: "amber", transfer: "slate", expense: "red" } as const;
 
-export function CashPanel({ journals, moves, kind, journal, can }: {
-  journals: CashJournal[]; moves: CashMove[]; kind: string; journal: string;
+export function CashPanel({ journals, moves, start, can, children, pager }: {
+  journals: CashJournal[]; moves: CashMove[]; start: Mode | null; children: React.ReactNode; pager: React.ReactNode;
   can: { receive: boolean; pay: boolean; transfer: boolean };
 }) {
   const t = useT();
   const router = useRouter();
-  const [mode, setMode] = useState<Mode | null>(null);
-  const filter = (k: string, j: string) => router.push(`/cash?${new URLSearchParams({ ...(k && { kind: k }), ...(j && { journal: j }) })}`);
+  const [mode, setMode] = useState<Mode | null>(start);
 
   return (
     <div className="space-y-5">
@@ -45,33 +44,25 @@ export function CashPanel({ journals, moves, kind, journal, can }: {
         {can.transfer && <button className="btn-secondary" onClick={() => setMode("transfer")}><ArrowLeftRight className="size-4" /> {t("تحويل بين الخزائن")}</button>}
       </div>
 
+      <div>{children}
       <section className="card overflow-hidden">
-        <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
-          <h2 className="font-extrabold">{t("آخر الحركات")}</h2>
-          <select className="input ms-auto w-auto" aria-label={t("النوع")} value={kind} onChange={(e) => filter(e.target.value, journal)}>
-            <option value="">{t("كل الأنواع")}</option>
-            {(["receipt", "payment", "transfer"] as const).map((k) => <option key={k} value={k}>{t(KIND[k])}</option>)}
-          </select>
-          <select className="input w-auto" aria-label={t("الخزينة")} value={journal} onChange={(e) => filter(kind, e.target.value)}>
-            <option value="">{t("كل الخزائن")}</option>
-            {journals.map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}
-          </select>
-        </div>
         {moves.length === 0 ? <Empty title={t("لا توجد حركات بعد")} /> : (
-          <div className="overflow-x-auto"><table className="w-full">
+          <div className="overflow-x-auto"><table className="stack w-full">
             <thead className="bg-canvas/60"><tr><th className="th">{t("النوع")}</th><th className="th">{t("الرقم")}</th><th className="th">{t("التاريخ")}</th>
               <th className="th">{t("الخزينة")}</th><th className="th">{t("الطرف")}</th><th className="th">{t("المبلغ")}</th><th className="th">{t("البيان")}</th></tr></thead>
             <tbody className="divide-y divide-line">{moves.map((m) => (
               <tr key={m.id}>
-                <td className="td"><Badge tone={TONE[m.kind]}>{t(KIND[m.kind])}</Badge></td>
-                <td className="td font-bold">{m.name}</td><td className="td text-muted">{formatDate(m.date)}</td>
-                <td className="td">{m.journal.name}</td><td className="td">{m.partner?.name ?? (m.counter_journal ? `${m.direction === "outbound" ? "→" : "←"} ${m.counter_journal.name}` : "")}</td>
-                <td className="td font-semibold"><span className="num">{money.format(m.amount)}</span></td><td className="td text-muted">{m.ref}</td>
+                <td className="td"><Badge tone={TONE[m.kind]}>{t(CASH_KIND[m.kind])}</Badge></td>
+                <td className="td font-bold" data-l={t("الرقم")}>{m.name}</td><td className="td text-muted" data-l={t("التاريخ")}>{formatDate(m.date)}</td>
+                <td className="td" data-l={t("الخزينة")}>{m.journal.name}</td><td className="td" data-l={t("الطرف")}>{m.partner?.name ?? (m.counter_journal ? `${m.direction === "outbound" ? "→" : "←"} ${m.counter_journal.name}` : "")}</td>
+                <td className="td font-semibold" data-l={t("المبلغ")}><span className="num">{money.format(m.amount)}</span></td><td className="td text-muted" data-l={t("البيان")}>{m.ref}</td>
               </tr>))}</tbody></table></div>
         )}
       </section>
+      {pager}
+      </div>
 
-      <VoucherDialog key={mode ?? "none"} mode={mode} journals={journals} onClose={() => setMode(null)} />
+      <VoucherDialog key={mode ?? "none"} mode={mode} journals={journals} onClose={() => { setMode(null); if (start) router.replace("/cash"); }} />
     </div>
   );
 }
@@ -118,7 +109,7 @@ function VoucherDialog({ mode, journals, onClose }: { mode: Mode | null; journal
             <div><span className="label">{kind === "customer" ? t("العميل") : t("المورد")}</span>
               {partner ? <div className="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 px-3 py-2"><b>{partner.name}</b>
                 <button className="tap px-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => setPartner(null)}>{t("تغيير")}</button></div>
-                : <PartnerPicker onPick={setPartner} />}</div>
+                : <PartnerPicker role={kind} onPick={setPartner} />}</div>
           </>
         )}
         <div className="grid grid-cols-2 gap-3">

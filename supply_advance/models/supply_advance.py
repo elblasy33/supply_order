@@ -53,6 +53,19 @@ class SupplyApiAdvance(models.AbstractModel):
     by ``advance_logistics_billing`` itself; here records are only read, filled in and handed over."""
     _inherit = 'supply.api'
 
+    # ---- dashboard --------------------------------------------------------------------------
+    def _dash_more(self, want, w):
+        out = super()._dash_more(want, w)
+        for section, kind in (('predelivery', 'delivery'), ('prereceipt', 'receipt')):
+            if section in want:
+                Doc = self.env[ADVANCE_KINDS[kind].model]
+                rows = Doc._read_group([('state', '=', 'validated'), ('date', '>=', w['start']), ('date', '<=', w['today'])],
+                                       [], ['__count', 'amount_total:sum'])
+                count, amount = rows[0]
+                out[section] = {'drafts': Doc.search_count([('state', '=', 'draft')]),
+                                'validated': count, 'amount': round(amount or 0.0, 2)}
+        return out
+
     # ---- helpers ----------------------------------------------------------------------------
     def _advance_kind(self, kind):
         if kind not in ADVANCE_KINDS:
@@ -225,9 +238,10 @@ class SupplyApiAdvance(models.AbstractModel):
     @api.model
     @api.readonly
     @endpoint()
-    def advance_search(self, kind, query=None, state=None, discrepancy=False, offset=0, limit=50):
+    def advance_search(self, kind, query=None, state=None, discrepancy=False, offset=0, limit=50, date_from=None,
+                       date_to=None, sort=None):
         k = self._advance_kind(kind)
-        domain = Domain.TRUE
+        domain = self._search_period('date', date_from, date_to, is_date=True)
         if state:
             domain &= Domain('state', 'in', state if isinstance(state, list) else [state])
         if query:
@@ -239,7 +253,7 @@ class SupplyApiAdvance(models.AbstractModel):
             domain &= Domain('id', 'in', rows.mapped('doc_id'))
         Doc = self.env[k.model]
         offset, limit = int(offset or 0), max(1, min(int(limit or 50), 200))
-        docs = Doc.search(domain, offset=offset, limit=limit, order='id desc')
+        docs = Doc.search(domain, offset=offset, limit=limit, order=self._search_sort(sort, 'date', 'amount_total'))
         reports = self._advance_reports(docs, k)
         return {'_page': {'data': [self._advance_data(d, k, reports.get(d.id), detail=False) for d in docs],
                           'total': Doc.search_count(domain), 'offset': offset, 'limit': limit}}

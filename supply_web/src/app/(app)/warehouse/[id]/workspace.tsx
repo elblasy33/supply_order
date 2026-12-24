@@ -13,6 +13,7 @@ import { Badge, Num, formatDate } from "@/components/ui";
 import { applyScan, type CountMove } from "@/lib/scan/engine";
 import { feedback, unlockAudio } from "@/lib/scan/feedback";
 import type { Picking, PickingMove } from "@/lib/types";
+import { useHold } from "@/lib/hold";
 import { useT } from "@/lib/i18n/client";
 
 type EntryDraft = { lot: string; qty: string };
@@ -120,12 +121,7 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
     const timer = setTimeout(() => setTouched(null), 1400);
     return () => clearTimeout(timer);
   }, [touched]);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useHold(dirty && editable);
 
   const countMoves = useMemo<CountMove[]>(() => open.map((m) => ({
     id: m.id, name: m.product.name, barcode: m.product.barcode, code: m.product.code ?? "",
@@ -174,7 +170,7 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
       {picking.state === "done" && can.includes("warehouse.return") && picking.can_return && (
         <div className="card flex items-center gap-2 p-3">
           <button className="btn-secondary" disabled={busy} onClick={() => setAsk("return")}><Undo2 className="size-4" />  {t("إنشاء مرتجع")}</button>
-          <span className="text-sm text-muted">{t("يعيد الكميات للمخزن ويخصمها من المنفّذ في أمر التوريد.")}</span>
+          <span className="text-sm text-muted">{picking.supply_order ? t("يعيد الكميات للمخزن ويخصمها من المنفّذ في أمر التوريد.") : t("ينشئ إذناً عكسياً بالكميات التي تحددها وينفّذه فوراً.")}</span>
         </div>
       )}
 
@@ -186,7 +182,7 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
           {short.length > 0 && editable && <Badge tone="amber">{short.length}  {t("صنف ناقص عن المطلوب")}</Badge>}
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[40rem]">
+          <table className="stack w-full min-w-[40rem]">
             <thead className="bg-canvas/60"><tr>
               <th className="th w-10">#</th><th className="th">{t("الصنف")}</th><th className="th w-28">{t("المطلوب")}</th>
               <th className="th w-72">{picking.state === "done" ? t("المنفّذ") : t("المنفّذ فعلاً (العدّ)")}</th><th className="th w-32">{t("الفرق")}</th>
@@ -199,19 +195,19 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
                 const reserved = isOpen && !m.picked && picking.kind !== "receipt" ? m.quantity : 0;
                 return (
                   <tr key={m.id} id={`move-${m.id}`} className={clsx("align-top transition-colors hover:bg-canvas/40", touched === m.id && "bg-brand-100/60")}>
-                    <td className="td num text-muted">{m.line_no || ""}</td>
+                    <td className="td num text-muted max-md:hidden">{m.line_no || ""}</td>
                     <td className="td">
                       <p className="font-bold">{m.product.name}</p>
                       <p className="text-xs text-muted">{m.uom}{m.product.tracking !== "none" && <> · {m.product.tracking === "serial" ? t("رقم تسلسلي") : t("بالتشغيلات")}</>}{m.note && <> · 📝 {m.note}</>}</p>
                     </td>
-                    <td className="td font-semibold"><Num v={m.demand} /> <span className="text-xs font-normal text-muted">{m.uom}</span>
+                    <td className="td font-semibold" data-l={t("المطلوب")}><Num v={m.demand} /> <span className="text-xs font-normal text-muted">{m.uom}</span>
                       {m.pack && <p className="text-xs font-normal text-muted">= <Num v={Math.round((m.demand * m.uom_ratio / m.pack.ratio) * 100) / 100} /> {m.pack.name}</p>}</td>
-                    <td className="td">
+                    <td className="td" data-l={picking.state === "done" ? t("المنفّذ") : t("المنفّذ فعلاً (العدّ)")}>
                       {isOpen && editable ? <Counter draft={draft} move={m} onChange={(f) => patch(m.id, f)} receipt={picking.kind === "receipt"} />
                         : <ReadCount move={m} total={total} />}
                       {reserved > 0 && <p className="mt-1 text-xs text-muted">{t("محجوز في أودو:")} <Num v={reserved} /></p>}
                     </td>
-                    <td className="td"><Diff demand={m.demand} total={total} /></td>
+                    <td className="td" data-l={t("الفرق")}><Diff demand={m.demand} total={total} /></td>
                   </tr>
                 );
               })}
@@ -247,7 +243,9 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
       <Dialog open={ask === "cancel"} onClose={() => setAsk(null)} title={t("إلغاء الإذن")}
         footer={<><button className="btn-secondary" onClick={() => setAsk(null)}>{t("تراجع")}</button>
           <button className="btn-danger" disabled={busy} onClick={async () => { const r = await run("cancel-picking", (k) => cancelPicking(picking.id, k), { success: t("أُلغي الإذن.") }); if (r.ok) setAsk(null); }}>{t("نعم، ألغِ")}</button></>}>
-        <p className="text-sm leading-7">{t("سيُلغى الإذن ويرجع المطلوب غير مخطَّط في أمر التوريد، فتستطيع تجهيز إذن جديد.")}</p>
+        <p className="text-sm leading-7">{picking.kind === "internal" ? t("سيُلغى إذن التحويل ولن تتحرك أي بضاعة بين المخزنين.")
+          : picking.supply_order ? t("سيُلغى الإذن ويرجع المطلوب غير مخطَّط في أمر التوريد، فتستطيع تجهيز إذن جديد.")
+          : t("سيُلغى الإذن في أودو ولن تتحرك بضاعته. لا يمكن التراجع عن الإلغاء.")}</p>
       </Dialog>
       <ReturnDialog open={ask === "return"} onClose={() => setAsk(null)} picking={picking} />
     </div>

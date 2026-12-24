@@ -25,6 +25,7 @@ async function signIn(page: Page) {
 
 async function firstId(page: Page, list: string, pattern: RegExp) {
   await page.goto(list);
+  await page.waitForLoadState("networkidle"); // the rows stream in after the frame
   const hrefs = await page.locator("main a[href]").evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""));
   const href = hrefs.find((h) => pattern.test(h));
   expect(href, `no link like ${pattern} on ${list}`).toBeTruthy();
@@ -72,7 +73,8 @@ for (const size of SIZES) {
     const screens: [string, string][] = [
       ["dashboard", "/"], ["orders", "/orders"], ["order-new", "/orders/new"], ["order", order], ["warehouse", "/warehouse?state=all"],
       ["transfer", transfer], ["alerts", "/alerts"], ["reconcile", "/accounting/reconcile"], ["rebates", "/rebates"],
-      ["users", "/settings/users"], ["roles", "/settings/roles"], ["odoo", "/settings/odoo"],
+      ["users", "/settings/users"], ["roles", "/settings/roles"], ["odoo", "/settings/odoo"], ["sales", "/sales"], ["pre-deliveries", "/pre-deliveries"], ["invoices", "/invoices"], ["cash", "/cash"], ["expenses", "/expenses"],
+      ["balances", "/accounting/balances"], ["account", "/account"], ["missing", "/orders/999999"],
     ];
     const report: string[] = [];
     for (const [name, url] of screens) {

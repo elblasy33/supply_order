@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { assertPermission, PermissionError } from "@/lib/auth";
+import { assertPermission, endSessions, PermissionError, startSession } from "@/lib/auth";
 import { audit, db } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { ALL_PERMISSIONS } from "@/lib/permissions";
@@ -75,11 +75,12 @@ export async function saveUser(input: { id?: number; name: string; username: str
       const res = guarded(() => {
         db().prepare("UPDATE users SET username = ?, name = ?, role_id = ?, active = ?, odoo_ext_id = CASE WHEN username <> ? OR name <> ? THEN NULL ELSE odoo_ext_id END WHERE id = ?")
           .run(login.data, name.data, input.roleId, input.active ? 1 : 0, login.data, name.data, id);
-        if (hash) db().prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hash, id);
+        if (hash) { db().prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hash, id); endSessions(id); }
         return { ok: true };
       });
       if (!res.ok) return res;
-      audit(me, "user.update", { id });
+      if (hash && id === me) await startSession(me); // the administrator stays signed in here
+      audit(me, "user.update", { id, password: !!hash });
     }
     revalidatePath("/settings/users");
     return { ok: true };

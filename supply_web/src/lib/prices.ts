@@ -1,6 +1,6 @@
 import "server-only";
 import type { Permission } from "./permissions";
-import type { AdvanceDoc, AdvanceSummary, Invoice, InvoiceSummary, LookupProduct, OrderSummary, PriceQuote, ProductInsight, SupplyOrder, TradeOrder, TradeSummary } from "./types";
+import type { AdvanceDoc, AdvanceSummary, DashboardData, Invoice, InvoiceSummary, LookupProduct, OrderSummary, PriceQuote, ProductInsight, SupplyOrder, TradeOrder, TradeSummary } from "./types";
 
 /**
  * Prices a user may not see never leave the web server: they are zeroed here, and the screen is told
@@ -74,4 +74,29 @@ export function redactAdvance<T extends AdvanceSummary | AdvanceDoc>(doc: T, per
     if (out.report) out.report = { ...out.report, doc_amount: 0, promo_amount: 0, order_amount: 0, invoice_amount: 0, paid_amount: 0 };
   }
   return out as T;
+}
+
+/** The dashboard's money follows the same two permissions as the documents it sums. */
+export function redactDashboard(data: DashboardData, perms: Perms): DashboardData {
+  const hidden = { sale: !perms.has("prices.sale"), purchase: !perms.has("prices.cost") };
+  const out: DashboardData = { ...data, hidden };
+  if (!hidden.sale && !hidden.purchase) return out;
+  const keep = (kind: "sale" | "purchase", n: number) => (hidden[kind] ? 0 : n);
+  if (out.orders) {
+    const v = out.orders.kpis.value, sale = keep("sale", v.sale), purchase = keep("purchase", v.purchase);
+    out.orders = {
+      ...out.orders,
+      kpis: { ...out.orders.kpis, value: { value: sale + purchase, previous: null, sale, purchase } },
+      series: out.orders.series.map((s) => ({ ...s, sale: keep("sale", s.sale), purchase: keep("purchase", s.purchase) })),
+      top_partners: { sale: hidden.sale ? [] : out.orders.top_partners.sale, purchase: hidden.purchase ? [] : out.orders.top_partners.purchase },
+    };
+  }
+  const none = { value: 0, previous: 0 };
+  if (out.sales && hidden.sale) out.sales = { ...out.sales, value: none };
+  if (out.purchases && hidden.purchase) out.purchases = { ...out.purchases, value: none };
+  if (out.customer_invoices && hidden.sale) out.customer_invoices = { ...out.customer_invoices, overdue_amount: 0 };
+  if (out.vendor_invoices && hidden.purchase) out.vendor_invoices = { ...out.vendor_invoices, overdue_amount: 0 };
+  if (out.predelivery && hidden.sale) out.predelivery = { ...out.predelivery, amount: 0 };
+  if (out.prereceipt && hidden.purchase) out.prereceipt = { ...out.prereceipt, amount: 0 };
+  return out;
 }

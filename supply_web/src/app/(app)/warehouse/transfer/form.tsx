@@ -14,6 +14,7 @@ import { UnitSelect } from "@/components/order-bits";
 import { useAction } from "@/components/use-action";
 import { Field } from "@/components/ui";
 import type { LookupProduct, Uom, Warehouse } from "@/lib/types";
+import { useHold } from "@/lib/hold";
 import { useT } from "@/lib/i18n/client";
 
 type Row = { key: string; product: LookupProduct; qty: string; uom?: Uom; available?: number };
@@ -54,12 +55,14 @@ export function TransferForm({ warehouses }: { warehouses: Warehouse[] }) {
   const setRow = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const valid = from > 0 && to > 0 && from !== to && rows.length > 0 && rows.every((r) => Number(r.qty) > 0);
 
+  useHold(rows.length > 0 || !!note.trim());
+
   async function submit() {
     const res = await run(`transfer-${intent}`, (k) => createTransfer({
       from_warehouse_id: from, to_warehouse_id: to, note: note.trim() || undefined,
       lines: rows.map((r) => ({ product_id: r.product.id, quantity: Number(r.qty), uom_id: r.uom?.id })),
     }, k), { success: t("تم إنشاء إذن التحويل. عُدّ الأصناف ثم أكّده."), refresh: false });
-    if (res.ok) router.push(`/warehouse/${res.data.id}`);
+    if (res.ok) router.replace(`/warehouse/${res.data.id}`);
   }
 
   if (warehouses.length < 2) {
@@ -90,13 +93,13 @@ export function TransferForm({ warehouses }: { warehouses: Warehouse[] }) {
           </div>
         </div>
         {rows.length === 0 ? <p className="px-6 py-10 text-center text-muted">{t("أضف الأصناف المراد تحويلها.")}</p> : (
-          <div className="overflow-x-auto"><table className="w-full min-w-[32rem]">
+          <div className="overflow-x-auto"><table className="stack w-full min-w-[32rem]">
             <thead className="bg-canvas/60"><tr><th className="th">{t("الصنف")}</th><th className="th w-32">{t("الكمية")}</th><th className="th w-40">{t("الوحدة")}</th><th className="th w-12" /></tr></thead>
             <tbody className="divide-y divide-line">{rows.map((r, i) => (
               <tr key={r.key}>
                 <td className="td font-bold">{r.product.name}{r.product.code && !r.product.name.includes(r.product.code) && <div className="num text-xs font-normal text-muted">{r.product.code}</div>}{from > 0 && <StockNote row={r} rows={rows} />}</td>
-                <td className="td"><input aria-label={t("الكمية")} className="input num" type="number" min={0} step="any" value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} /></td>
-                <td className="td"><UnitSelect label={t("الوحدة")} uoms={r.product.uoms} value={r.uom?.id} onChange={(u) => setRow(i, { uom: u })} /></td>
+                <td className="td" data-l={t("الكمية")}><input aria-label={t("الكمية")} className="input num" type="number" min={0} step="any" value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} /></td>
+                <td className="td" data-l={t("الوحدة")}><UnitSelect label={t("الوحدة")} uoms={r.product.uoms} value={r.uom?.id} onChange={(u) => setRow(i, { uom: u })} /></td>
                 <td className="td"><button className="btn-ghost px-2 hover:text-bad" aria-label={t("حذف")} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button></td>
               </tr>))}</tbody></table></div>
         )}

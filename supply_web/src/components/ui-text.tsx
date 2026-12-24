@@ -1,6 +1,10 @@
 "use client";
 
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
 import clsx from "clsx";
+import { RefreshCw } from "lucide-react";
+import { useCan } from "@/components/can";
 import { Badge } from "@/components/badge";
 import { useT } from "@/lib/i18n/client";
 import type { OrderState } from "@/lib/types";
@@ -42,11 +46,17 @@ export function Empty({ title, hint }: { title: string; hint?: string }) {
 
 export function ErrorBox({ message }: { message: string }) {
   const t = useT();
+  const can = useCan();
+  const router = useRouter();
+  const [pending, start] = useTransition();
   return (
     <div className="card border-red-200 bg-red-50 p-5 text-sm text-red-800" role="alert">
       <p className="font-bold">{t("تعذّر تحميل البيانات من أودو")}</p>
       <p className="mt-1">{t(message)}</p>
-      <a href="/settings/odoo" className="mt-3 inline-block font-bold underline">{t("افتح إعدادات الاتصال بأودو")}</a>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button type="button" className="btn-secondary" disabled={pending} onClick={() => start(() => router.refresh())}><RefreshCw className={clsx("size-4", pending && "animate-spin")} /> {t("إعادة المحاولة")}</button>
+        {can.has("settings.odoo") ? <a href="/settings/odoo" className="font-bold underline">{t("افتح إعدادات الاتصال بأودو")}</a> : <span>{t("إن تكرر الخطأ أبلغ مدير النظام.")}</span>}
+      </div>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useCallback, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "./toast";
 import type { ActionResult } from "@/lib/guard";
+import { hold } from "@/lib/hold";
 
 /**
  * Runs a server action once per user intent: the idempotency key is made when the intent starts
@@ -28,6 +29,7 @@ export function useAction() {
         keys.current.set(intent, k);
       }
       setBusy(true);
+      const release = hold("running"); // leaving now would hide whether it worked
       try {
         const res = await call(k);
         if (res.ok) {
@@ -41,6 +43,7 @@ export function useAction() {
         }
         return res;
       } finally {
+        release();
         setBusy(false);
       }
     },

@@ -2,13 +2,10 @@
 
 import { Badge } from "@/components/badge";
 import { useT } from "@/lib/i18n/client";
+import { PICKING_STATE } from "./labels";
 import type { PickingState } from "@/lib/types";
 
-export const PICKING_STATE: Record<PickingState, [string, "slate" | "amber" | "brand" | "green" | "red"]> = {
-  draft: ["مسودة", "slate"], waiting: ["بانتظار", "amber"], confirmed: ["بانتظار التوفر", "amber"],
-  assigned: ["جاهز", "brand"], done: ["منفّذ", "green"], cancel: ["ملغي", "red"],
-};
-export { KIND } from "./labels";
+export { KIND, PICKING_STATE } from "./labels";
 
 export function PickingStateBadge({ state }: { state: PickingState }) {
   const t = useT();

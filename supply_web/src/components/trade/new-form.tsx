@@ -14,10 +14,11 @@ import { baseUnit, matchProduct, plus, scanQuery, scanTarget } from "@/lib/scan/
 import { parseGs1 } from "@/lib/scan/gs1";
 import { unlockAudio } from "@/lib/scan/feedback";
 import { PartnerPicker, ProductPicker } from "@/components/pickers";
-import { convertPrice, InsightButton, Switch, UnitSelect } from "@/components/order-bits";
+import { badPrice, convertPrice, InsightButton, PriceNote, Switch, UnitSelect } from "@/components/order-bits";
 import { useAction } from "@/components/use-action";
 import { Field, money } from "@/components/ui";
 import type { LookupLot, LookupPartner, LookupProduct, TradeKind, Uom, WarehouseRef } from "@/lib/types";
+import { useHold } from "@/lib/hold";
 import { useT } from "@/lib/i18n/client";
 import { TRADE } from "./labels";
 
@@ -109,7 +110,9 @@ export function TradeNewForm({ kind, can, warehouses }: { kind: TradeKind; can: 
   }
   const setRow = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const total = rows.reduce((s, r) => s + Number(r.qty) * Number(r.price) * (1 - Number(r.disc) / 100), 0);
-  const valid = !!partner && !!warehouse && rows.length > 0 && rows.every((r) => Number(r.qty) > 0);
+  const valid = !!partner && !!warehouse && rows.length > 0 && rows.every((r) => Number(r.qty) > 0 && (!seePrice || !badPrice(r.price)));
+
+  useHold(rows.length > 0 || !!partner || !!ref.trim() || !!note.trim());
 
   async function submit() {
     if (!partner) return;
@@ -121,7 +124,7 @@ export function TradeNewForm({ kind, can, warehouses }: { kind: TradeKind; can: 
         ...(seePrice ? { price_unit: Number(r.price), discount: Number(r.disc) || 0 } : {}),
       })),
     }, k), { success: t("تم إنشاء الأمر كعرض سعر."), refresh: false });
-    if (res.ok) router.push(`${L.base}/${res.data.id}`);
+    if (res.ok) router.replace(`${L.base}/${res.data.id}`);
   }
 
   return (
@@ -161,7 +164,7 @@ export function TradeNewForm({ kind, can, warehouses }: { kind: TradeKind; can: 
             {camera && <div className="mt-3"><CameraScanner onCode={scanned} onClose={() => setCamera(false)} /></div>}
           </div>
           {rows.length === 0 ? <p className="px-6 py-10 text-center text-muted">{t("أضف أصنافاً بالبحث.")}</p> : (
-            <div className="overflow-x-auto"><table className="w-full min-w-[44rem]">
+            <div className="overflow-x-auto"><table className="stack w-full min-w-[44rem]">
               <thead className="bg-canvas/60"><tr><th className="th">{t("الصنف")}</th><th className="th w-28">{t("الكمية")}</th><th className="th w-40">{t("الوحدة")}</th>
                 {seePrice && <><th className="th w-32">{t("السعر")}</th><th className="th w-24">{t("خصم %")}</th></>}<th className="th w-20" /></tr></thead>
               <tbody className="divide-y divide-line">{rows.map((r, i) => (
@@ -170,12 +173,12 @@ export function TradeNewForm({ kind, can, warehouses }: { kind: TradeKind; can: 
                     {r.lot && <div className="text-xs font-normal text-muted">{r.lot.id ? t("تشغيلة") : t("تشغيلة جديدة")} <span className="num font-semibold text-ink">{r.lot.name}</span></div>}
                     {!r.lot && r.product.tracking !== "none" && <div className="text-xs font-normal text-amber-700">{t("صنف بتتبع: امسح رقم التشغيلة لتحديدها (اختياري)")}</div>}
                     {kind === "sale" && <StockNote row={r} rows={rows} />}</td>
-                  <td className="td"><input aria-label={t("الكمية")} className="input num" type="number" min={0} step="any" value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} /></td>
-                  <td className="td"><UnitSelect label={t("الوحدة")} uoms={r.product.uoms} value={r.uom?.id}
+                  <td className="td" data-l={t("الكمية")}><input aria-label={t("الكمية")} className="input num" type="number" min={0} step="any" value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} /></td>
+                  <td className="td" data-l={t("الوحدة")}><UnitSelect label={t("الوحدة")} uoms={r.product.uoms} value={r.uom?.id}
                     onChange={(u) => setRow(i, { uom: u, price: String(convertPrice(Number(r.price), r.uom, u)) })} /></td>
                   {seePrice && <>
-                    <td className="td"><input aria-label={t("السعر")} className="input num" type="number" min={0} step="any" value={r.price} onChange={(e) => setRow(i, { price: e.target.value, priceEdited: true })} /></td>
-                    <td className="td"><input aria-label={t("خصم %")} className="input num" type="number" min={0} max={100} step="any" value={r.disc} onChange={(e) => setRow(i, { disc: e.target.value, priceEdited: true })} /></td>
+                    <td className="td" data-l={t("السعر")}><input aria-label={t("السعر")} className="input num" type="number" min={0} step="any" value={r.price} onChange={(e) => setRow(i, { price: e.target.value, priceEdited: true })} /><PriceNote price={r.price} /></td>
+                    <td className="td" data-l={t("خصم %")}><input aria-label={t("خصم %")} className="input num" type="number" min={0} max={100} step="any" value={r.disc} onChange={(e) => setRow(i, { disc: e.target.value, priceEdited: true })} /></td>
                   </>}
                   <td className="td"><div className="flex items-center gap-0.5">
                     {seeInfo && <InsightButton compact productId={r.product.id} partnerId={partner?.id} />}

@@ -2,6 +2,28 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v4.2 — comfort: lists, dashboard, nothing lost
+
+**Lists** — Orders, sales, purchases, pre-deliveries, pre-receipts, invoices, transfers, cash, expenses and balances
+share one toolbar: search, filters, period, order, and an Excel file of the same rows (amounts only for who may see
+prices). Everything is in the address, so a filtered list can be shared or bookmarked.
+**Dashboard** — Covers plain sales and purchases, pre-deliveries, pre-receipts and overdue invoices, each only for who
+has that permission. A user without the orders screen starts on the first screen they have.
+**Nothing lost** — Leaving a page with unsaved entries asks first (links, back button, sign-out, closing the tab).
+A form dialog with entries closes only by its buttons. Confirming an order shows a summary first; an empty price is
+refused and a zero price is pointed out.
+**New operation** — One button on every screen explains the eight documents and when to use each.
+**Phone** — Tables become cards; no sideways scrolling.
+**Accounts** — "My account" changes the password; a new password signs the other devices out.
+**Errors** — Arabic pages for a wrong address, a failed screen, and loading.
+
+### API (`supply.api`)
+| Method | Change |
+|---|---|
+| `order_search`, `trade_search`, `invoice_search`, `picking_search`, `advance_search`, `cash_search`, `expense_search` | `date_from`, `date_to` (the caller's days), `sort` = new, old, high, low, partner |
+| `trade_search` / `invoice_search` / `cash_search` | `invoice_status` / `overdue` / `query` |
+| `dashboard(sections=…)` | new sections: `sales`, `purchases`, `customer_invoices`, `vendor_invoices`, `predelivery`, `prereceipt` |
+
 ## v4.1 — correct quantities, prices and stock
 
 **Scanning** — A barcode gun faster than the network loses nothing: codes wait in a queue. Packaging (carton) barcodes

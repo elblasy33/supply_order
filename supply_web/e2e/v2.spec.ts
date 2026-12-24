@@ -157,6 +157,7 @@ test("sales orders run by Odoo's rules; the search list closes after a pick", as
   await expect(page.getByText(/زادت الكمية/)).toBeVisible();
   await expect(page.getByText("عرض سعر").first()).toBeVisible();
   await page.getByRole("button", { name: "تأكيد الأمر" }).click();
+  await page.getByRole("button", { name: "نعم، تابع" }).click();
   await expect(page.getByText("تم تأكيد الأمر.")).toBeVisible();
   await expect(page.getByText(/WH\/OUT\//)).toBeVisible();
   await page.screenshot({ path: "e2e/shots/v2-sales-order.png" });

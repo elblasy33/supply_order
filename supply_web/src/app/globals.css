@@ -10,6 +10,8 @@
   --color-brand-500: #0d8f99;
   --color-brand-600: #0b7882;
   --color-brand-700: #095f67;
+  --color-brand-fill: #0b7882;       /* behind white text: 5.2:1 */
+  --color-brand-fill-dark: #095f67;
   --color-ink: #17212b;
   --color-muted: #5f6b7a;
   --color-line: #e3e8ee;
@@ -71,7 +73,7 @@ input, select, textarea, button { font-family: inherit; }
     disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500;
 }
 @utility btn-primary {
-  @apply btn bg-brand-500 text-white hover:bg-brand-600;
+  @apply btn bg-brand-fill text-white hover:bg-brand-fill-dark;
 }
 @utility btn-secondary {
   @apply btn border border-line bg-surface text-ink hover:bg-canvas;
@@ -108,6 +110,22 @@ body { overscroll-behavior-y: none; }
 .safe-top { padding-top: env(safe-area-inset-top); }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 @media (display-mode: standalone) { body { user-select: none; -webkit-user-select: none; } input, textarea { user-select: text; -webkit-user-select: text; } }
+
+/* On phones a table becomes one card per row: the first cell is the heading, the others carry their column name
+   (data-l). Written once here, so every table of the app reads without scrolling sideways. */
+@layer components {
+  @media (width < 48rem) {
+    table.stack { display: block; min-width: 0 !important; }
+    .stack > thead { display: none; }
+    .stack > tbody { display: block; }
+    .stack > tbody > tr { display: flow-root; padding: .75rem 1rem; }
+    .stack > tbody > tr > td { display: flow-root; width: auto !important; min-width: 0 !important; padding: .25rem 0 !important; overflow-wrap: anywhere; }
+    .stack > tbody > tr > td[data-l] { text-align: end; }
+    .stack > tbody > tr > td[data-l]::before { content: attr(data-l); float: inline-start; margin-inline-end: 1rem; padding-top: .1rem; font-size: .75rem; font-weight: 600; color: var(--color-muted); }
+    .stack > tbody > tr > td[data-l]:empty { display: none; }
+    .stack > tbody > tr > td[data-l]:has(> :is(.input, .grow-cell)) { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: center; text-align: start; }
+  }
+}
 
 /* touch-sized controls on phones, compact on desktop */
 @utility chip { @apply inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold transition max-lg:min-h-9 max-lg:px-3.5; }

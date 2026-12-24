@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { CheckCircle2, CircleAlert, Gauge, Loader2, PlugZap, RefreshCw, WifiOff } from "lucide-react";
+import { useCan } from "@/components/can";
 import { useT } from "@/lib/i18n/client";
 import type { OdooStatus } from "@/app/api/odoo-status/route";
 
@@ -93,12 +94,14 @@ export function OdooStatusPill({ compact = false, className }: { compact?: boole
   const { status, label, detail } = useLabel();
   const look = LOOK[status.state];
   const Icon = look.icon;
+  const settings = useCan().has("settings.odoo");
+  const Box = settings ? Link : "span";
   return (
-    <Link href="/settings/odoo" title={`${label}${detail ? ` — ${detail}` : ""}`} aria-label={label} role="status" data-odoo-state={status.state}
+    <Box href={(settings ? "/settings/odoo" : undefined) as string} title={`${label}${detail ? ` — ${detail}` : ""}`} aria-label={label} role="status" data-odoo-state={status.state}
       className={clsx("flex items-center gap-1.5 rounded-full text-xs font-semibold", compact ? "justify-center" : "", className)}>
       <Icon className={clsx("size-4 shrink-0", look.dot, status.state === "checking" && "animate-spin")} aria-hidden />
-      {!compact && <span className="truncate">{label}{status.ms !== null && <span className="num ms-1 font-normal text-muted">{status.ms}ms</span>}</span>}
-    </Link>
+      {!compact && <span className="truncate">{label}{settings && status.ms !== null && <span className="num ms-1 font-normal text-muted">{status.ms}ms</span>}</span>}
+    </Box>
   );
 }
 

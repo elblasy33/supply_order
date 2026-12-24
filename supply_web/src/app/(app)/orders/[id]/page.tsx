@@ -8,6 +8,7 @@ import { Badge, ErrorBox, PageHeader, StateBadge, TYPE, formatDate } from "@/com
 import type { SupplyOrder } from "@/lib/types";
 import { OrderWorkspace } from "./workspace";
 import { getT } from "@/lib/i18n/server";
+import { getConnection } from "@/lib/settings";
 import { warehouseChoices } from "@/lib/warehouses";
 import { redactOrder } from "@/lib/prices";
 
@@ -27,7 +28,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     return <><PageHeader title={t("أمر توريد")} /><ErrorBox message={loaded.error} /></>;
   }
   const order = redactOrder(loaded.data, user.permissions);
-  const odooUrl = (process.env.ODOO_PUBLIC_URL || process.env.ODOO_URL || "").replace(/\/+$/, "");
+  const odooUrl = (process.env.ODOO_PUBLIC_URL || getConnection().url || "").replace(/\/+$/, "");
   const warehouses = await warehouseChoices(user.odooExtId);
   return (
     <>

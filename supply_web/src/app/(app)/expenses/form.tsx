@@ -12,7 +12,7 @@ import { useT } from "@/lib/i18n/client";
 
 const STATE: Record<string, string> = { draft: "مسودة", submitted: "مقدَّم", approved: "معتمد", posted: "مرحَّل", in_payment: "قيد الدفع", paid: "مدفوع", refused: "مرفوض" };
 
-export function ExpenseForm({ journals, rows }: { journals: CashJournal[]; rows: ExpenseRow[] }) {
+export function ExpenseForm({ journals, rows, children }: { journals: CashJournal[]; rows: ExpenseRow[]; children: React.ReactNode }) {
   const t = useT();
   const { run, busy } = useAction();
   const [journalId, setJournalId] = useState(journals[0]?.id ?? 0);
@@ -58,18 +58,20 @@ export function ExpenseForm({ journals, rows }: { journals: CashJournal[]; rows:
         <p className="mt-3 text-xs text-muted">{t("يُصرف المصروف دائماً على الشركة (وليس من موظف) ويُعتمد ويُرحَّل فوراً.")}</p>
       </section>
 
+      <div>{children}
       <section className="card overflow-hidden">
         <h2 className="border-b border-line px-5 py-3 font-extrabold">{t("آخر المصروفات")}</h2>
         {rows.length === 0 ? <Empty title={t("لا توجد مصروفات بعد")} /> : (
-          <div className="overflow-x-auto"><table className="w-full">
+          <div className="overflow-x-auto"><table className="stack w-full">
             <thead className="bg-canvas/60"><tr><th className="th">{t("البند")}</th><th className="th">{t("التاريخ")}</th><th className="th">{t("الخزينة")}</th>
               <th className="th">{t("المبلغ")}</th><th className="th">{t("الحالة")}</th></tr></thead>
             <tbody className="divide-y divide-line">{rows.map((r) => (
-              <tr key={r.id}><td className="td font-bold">{r.name}</td><td className="td text-muted">{formatDate(r.date)}</td><td className="td">{r.journal.name}</td>
-                <td className="td font-semibold"><span className="num">{money.format(r.amount)}</span></td>
-                <td className="td"><Badge tone={r.state === "paid" || r.state === "posted" ? "green" : "slate"}>{t(STATE[r.state] ?? r.state)}</Badge></td></tr>))}</tbody></table></div>
+              <tr key={r.id}><td className="td font-bold">{r.name}</td><td className="td text-muted" data-l={t("التاريخ")}>{formatDate(r.date)}</td><td className="td" data-l={t("الخزينة")}>{r.journal.name}</td>
+                <td className="td font-semibold" data-l={t("المبلغ")}><span className="num">{money.format(r.amount)}</span></td>
+                <td className="td" data-l={t("الحالة")}><Badge tone={r.state === "paid" || r.state === "posted" ? "green" : "slate"}>{t(STATE[r.state] ?? r.state)}</Badge></td></tr>))}</tbody></table></div>
         )}
       </section>
+      </div>
     </div>
   );
 }

@@ -132,7 +132,8 @@ class SupplyApiExtra(models.AbstractModel):
         data = {
             'id': move.id, 'name': move.name or '', 'kind': MOVE_KIND.get(move.move_type, 'invoice'),
             'state': move.state, 'payment_state': move.payment_state,
-            'partner': {'id': move.partner_id.id, 'name': move.partner_id.display_name},
+            # a draft made by hand in Odoo may have no partner yet
+            'partner': {'id': move.partner_id.id, 'name': move.partner_id.display_name or ''},
             'date': str(move.invoice_date) if move.invoice_date else None,
             'due': str(move.invoice_date_due) if move.invoice_date_due else None,
             'ref': move.ref or '', 'origin': move.invoice_origin or '', 'currency': move.currency_id.name,
@@ -151,11 +152,15 @@ class SupplyApiExtra(models.AbstractModel):
             data['narration'] = move.narration and str(move.narration) or ''
         return data
 
+    def _invoice_overdue(self):
+        return Domain('state', '=', 'posted') & Domain('payment_state', 'in', ['not_paid', 'partial']) \
+            & Domain('invoice_date_due', '<', fields.Date.context_today(self))
+
     @api.model
     @api.readonly
     @endpoint()
     def invoice_search(self, kind=None, query=None, state=None, payment_state=None, partner_id=None,
-                       date_from=None, date_to=None, offset=0, limit=50):
+                       date_from=None, date_to=None, offset=0, limit=50, sort=None, overdue=False):
         types = INVOICE_TYPES.get(kind) or INVOICE_TYPES['customer'] + INVOICE_TYPES['vendor']
         domain = Domain('move_type', 'in', list(types))
         if state:
@@ -164,16 +169,15 @@ class SupplyApiExtra(models.AbstractModel):
             domain &= Domain('payment_state', 'in', payment_state if isinstance(payment_state, list) else [payment_state])
         if partner_id:
             domain &= Domain('partner_id', 'child_of', int(partner_id))
-        if date_from:
-            domain &= Domain('invoice_date', '>=', date_from)
-        if date_to:
-            domain &= Domain('invoice_date', '<=', date_to)
+        domain &= self._search_period('invoice_date', date_from, date_to, is_date=True)
+        if overdue:
+            domain &= self._invoice_overdue()
         if query:
             domain &= (Domain('name', 'ilike', query) | Domain('partner_id.name', 'ilike', query)
                        | Domain('ref', 'ilike', query) | Domain('invoice_origin', 'ilike', query))
         Move = self.env['account.move']
         limit = max(1, min(int(limit or 50), 200))
-        rows = Move.search(domain, offset=int(offset or 0), limit=limit, order='invoice_date desc, id desc')
+        rows = Move.search(domain, offset=int(offset or 0), limit=limit, order=self._search_sort(sort, 'invoice_date', 'amount_total'))
         return {'_page': {'data': [self._invoice_data(m, detail=False) for m in rows],
                           'total': Move.search_count(domain), 'offset': int(offset or 0), 'limit': limit}}
 

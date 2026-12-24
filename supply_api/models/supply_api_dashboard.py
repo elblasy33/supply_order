@@ -4,10 +4,13 @@ from datetime import datetime, time, timedelta
 import pytz
 
 from odoo import api, fields, models
+from odoo.fields import Domain
 
 from .supply_api import endpoint
+from .supply_api_trade import KINDS
 
-SECTIONS = ('orders', 'warehouse', 'expiry', 'rebates')
+DEFAULT_SECTIONS = ('orders', 'warehouse', 'expiry', 'rebates')
+SECTIONS = DEFAULT_SECTIONS + ('sales', 'purchases', 'customer_invoices', 'vendor_invoices', 'predelivery', 'prereceipt')
 CAP = 20000  # records read per query: a dashboard is a summary, never a full export
 
 
@@ -42,9 +45,9 @@ class SupplyApiDashboard(models.AbstractModel):
     @api.readonly
     @endpoint()
     def dashboard(self, days=30, sections=None):
-        """``days``: length of the period (1-366). ``sections``: any of orders / warehouse / expiry / rebates."""
+        """``days``: length of the period (1-366). ``sections``: any of ``SECTIONS`` (the first four when left out)."""
         days = max(1, min(int(days or 30), 366))
-        want = [s for s in (sections or SECTIONS) if s in SECTIONS] or list(SECTIONS)
+        want = [s for s in (sections or DEFAULT_SECTIONS) if s in SECTIONS] or list(DEFAULT_SECTIONS)
         tz = self._dash_tz()
         today = datetime.now(tz).date()
         start = today - timedelta(days=days - 1)
@@ -65,7 +68,39 @@ class SupplyApiDashboard(models.AbstractModel):
             data['expiry'] = self._dash_expiry(window)
         if 'rebates' in want:
             data['rebates'] = self._dash_rebates()
+        for section, kind in (('sales', 'sale'), ('purchases', 'purchase')):
+            if section in want:
+                data[section] = self._dash_trade(window, KINDS[kind])
+        for section, kind in (('customer_invoices', 'customer'), ('vendor_invoices', 'vendor')):
+            if section in want:
+                data[section] = self._dash_invoices(kind)
+        data.update(self._dash_more(want, window))
         return data
+
+    def _dash_more(self, want, w):
+        """Sections of the modules that extend this API."""
+        return {}
+
+    # ---- plain sales / purchase orders, invoices ------------------------------------------------
+    def _dash_trade(self, w, k):
+        Order = self.env[k.model]
+        confirmed = [('state', 'in', list(k.confirmed))]
+        total = lambda start, end: Order._read_group(
+            confirmed + [('date_order', '>=', start), ('date_order', '<', end)], [], ['__count', 'amount_total:sum'])[0]
+        count, amount = total(w['start_dt'], w['end_dt'])
+        before, before_amount = total(w['prev_dt'], w['start_dt'])
+        return {'orders': {'value': count, 'previous': before},
+                'value': {'value': round(amount or 0.0, 2), 'previous': round(before_amount or 0.0, 2)},
+                'to_confirm': Order.search_count([('state', 'in', ['draft', 'sent'])]),
+                'to_invoice': Order.search_count(confirmed + [('invoice_status', '=', 'to invoice')])}
+
+    def _dash_invoices(self, kind):
+        types = [('move_type', '=', 'out_invoice' if kind == 'customer' else 'in_invoice')]
+        rows = self.env['account.move']._read_group(
+            Domain(types) & self._invoice_overdue(), [], ['__count', 'amount_residual_signed:sum'])
+        count, amount = rows[0]
+        return {'overdue': count, 'overdue_amount': round(abs(amount or 0.0), 2),
+                'drafts': self.env['account.move'].search_count(types + [('state', '=', 'draft')])}
 
     # ---- orders ---------------------------------------------------------------------------------
     def _dash_axis(self, window):

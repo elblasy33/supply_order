@@ -36,7 +36,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
       <div className="card relative w-full max-w-md p-8">
         <div className="absolute end-3 top-3 flex"><ThemeToggle compact /><LocaleToggle compact /></div>
         <div className="mb-6 flex items-center gap-3">
-          <div className="grid size-11 place-items-center rounded-xl bg-brand-500 text-xl font-black text-white">{t("ت")}</div>
+          <div className="grid size-11 place-items-center rounded-xl bg-brand-fill text-xl font-black text-white">{t("ت")}</div>
           <div>
             <h1 className="text-xl font-extrabold">{title}</h1>
             <p className="text-sm text-muted">{subtitle}</p>

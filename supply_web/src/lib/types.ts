@@ -231,7 +231,7 @@ export type DashboardData = {
   orders?: {
     kpis: {
       orders: { value: number; previous: number };
-      value: { value: number; previous: number; sale: number; purchase: number };
+      value: { value: number; previous: number | null; sale: number; purchase: number };
       fill_rate: { value: number | null; previous: number | null };
       changed_share: { value: number | null };
       to_confirm: number;
@@ -252,7 +252,18 @@ export type DashboardData = {
   };
   expiry?: { buckets: { key: "expired" | "d7" | "d30" | "d60"; lots: number; qty: number }[] };
   rebates?: { by_state: Record<"draft" | "confirmed" | "settled", number>; open_by_kind: Record<"sale" | "purchase", number> };
+  sales?: DashTrade;
+  purchases?: DashTrade;
+  customer_invoices?: DashInvoices;
+  vendor_invoices?: DashInvoices;
+  predelivery?: DashAdvance;
+  prereceipt?: DashAdvance;
+  /** prices this user may not see (their amounts are zero above) */
+  hidden?: { sale: boolean; purchase: boolean };
 };
+export type DashTrade = { orders: { value: number; previous: number }; value: { value: number; previous: number }; to_confirm: number; to_invoice: number };
+export type DashInvoices = { overdue: number; overdue_amount: number; drafts: number };
+export type DashAdvance = { drafts: number; validated: number; amount: number };
 
 export type CashJournal = { id: number; name: string; type: "cash" | "bank"; code: string; balance: number; currency: string; has_account: boolean };
 export type CashMove = {

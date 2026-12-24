@@ -73,14 +73,14 @@ export function AdvanceWorkspace({ doc, options, can, today }: { doc: AdvanceDoc
 
         <section className="card overflow-hidden">
           <h2 className="border-b border-line px-5 py-4 font-extrabold">{t("الأصناف")} <span className="num text-sm font-semibold text-muted">({doc.lines.length})</span></h2>
-          <div className="overflow-x-auto"><table className="w-full min-w-[36rem]">
+          <div className="overflow-x-auto"><table className="stack w-full min-w-[36rem]">
             <thead className="bg-canvas/60"><tr><th className="th">{t("الصنف")}</th><th className="th">{t("الكمية")}</th>
               {!hidden && <><th className="th">{t("السعر")}</th><th className="th">{t("خصم %")}</th><th className="th">{t("الإجمالي")}</th></>}</tr></thead>
             <tbody className="divide-y divide-line">{doc.lines.map((l) => (
               <tr key={l.id}>
                 <td className="td"><p className="font-bold">{l.product.name}</p>{!!l.taxes.length && <p className="text-xs text-muted">{l.taxes.join("، ")}</p>}</td>
-                <td className="td whitespace-nowrap"><b><Num v={l.quantity} /></b> <span className="text-xs text-muted">{l.uom}</span></td>
-                {!hidden && <><td className="td num">{money.format(l.price_unit)}</td><td className="td"><Num v={l.discount} /></td><td className="td num font-semibold">{money.format(l.total)}</td></>}
+                <td className="td whitespace-nowrap" data-l={t("الكمية")}><b><Num v={l.quantity} /></b> <span className="text-xs text-muted">{l.uom}</span></td>
+                {!hidden && <><td className="td num" data-l={t("السعر")}>{money.format(l.price_unit)}</td><td className="td" data-l={t("خصم %")}><Num v={l.discount} /></td><td className="td num font-semibold" data-l={t("الإجمالي")}>{money.format(l.total)}</td></>}
               </tr>))}</tbody></table></div>
         </section>
         {doc.report && <Comparison r={doc.report} hidden={hidden} />}
@@ -144,14 +144,14 @@ function Comparison({ r, hidden }: { r: AdvanceReport; hidden: boolean }) {
   return (
     <section className="card overflow-hidden">
       <h2 className="border-b border-line px-5 py-4 font-extrabold">{t("المطابقة")}</h2>
-      <div className="overflow-x-auto"><table className="w-full">
+      <div className="overflow-x-auto"><table className="stack w-full">
         <thead className="bg-canvas/60"><tr><th className="th">{t("البند")}</th><th className="th">{t("المتفق عليه")}</th><th className="th">{t("في أودو")}</th><th className="th">{t("الفرق")}</th></tr></thead>
         <tbody className="divide-y divide-line">{rows.map((x) => {
           const diff = x.actual - x.expected;
           const off = Math.abs(diff) > (x.money ? 0.01 : 0.0001);
           return (
-            <tr key={x.label}><td className="td font-semibold">{x.label}</td><td className="td"><Num v={x.expected} dec={x.money} /></td><td className="td"><Num v={x.actual} dec={x.money} /></td>
-              <td className="td">{off ? <Badge tone="amber"><Num v={diff} dec={x.money} /></Badge> : <Badge tone="green">{t("مطابق")}</Badge>}</td></tr>
+            <tr key={x.label}><td className="td font-semibold">{x.label}</td><td className="td" data-l={t("المتفق عليه")}><Num v={x.expected} dec={x.money} /></td><td className="td" data-l={t("في أودو")}><Num v={x.actual} dec={x.money} /></td>
+              <td className="td" data-l={t("الفرق")}>{off ? <Badge tone="amber"><Num v={diff} dec={x.money} /></Badge> : <Badge tone="green">{t("مطابق")}</Badge>}</td></tr>
           );
         })}</tbody></table></div>
     </section>

@@ -14,8 +14,9 @@ import { StockNote, useLineQuotes } from "@/components/line-pricing";
 import { onlyWarehouse, WarehouseSelect } from "@/components/warehouse-select";
 import { baseUnit, matchProduct, plus, scanQuery, scanTarget } from "@/lib/scan/match";
 import { Field } from "@/components/ui";
-import { convertPrice, InsightButton, Switch, UnitSelect } from "@/components/order-bits";
+import { badPrice, convertPrice, InsightButton, PriceNote, Switch, UnitSelect } from "@/components/order-bits";
 import type { LookupPartner, LookupProduct, Uom, WarehouseRef } from "@/lib/types";
+import { useHold } from "@/lib/hold";
 import { useT } from "@/lib/i18n/client";
 
 type Row = { key: string; product: LookupProduct; qty: string; price: string; disc: string; note: string; uom?: Uom; priceEdited?: boolean; available?: number };
@@ -74,12 +75,14 @@ export function NewOrderForm({ can, warehouses }: { can: string[]; warehouses: W
   }
 
   const total = rows.reduce((s, r) => s + Number(r.qty) * Number(r.price) * (1 - Number(r.disc) / 100), 0);
-  const valid = !!partner && !!warehouse && rows.length > 0 && rows.every((r) => Number(r.qty) > 0 && (!seePrice || Number(r.price) >= 0));
+  const valid = !!partner && !!warehouse && rows.length > 0 && rows.every((r) => Number(r.qty) > 0 && (!seePrice || !badPrice(r.price)));
   const setRow = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   function changeUnit(i: number, unit: Uom) {
     const r = rows[i];
     setRow(i, { uom: unit, price: String(convertPrice(Number(r.price), r.uom, unit)) });
   }
+
+  useHold(rows.length > 0 || !!partner || !!ref.trim() || !!note.trim());
 
   async function submit() {
     if (!partner) return;
@@ -91,7 +94,7 @@ export function NewOrderForm({ can, warehouses }: { can: string[]; warehouses: W
         price_unit: seePrice ? Number(r.price) : undefined, discount: seePrice ? Number(r.disc) || 0 : undefined, note: r.note.trim() || undefined,
       })),
     }), { success: t("تم إنشاء الأمر كمسودة."), refresh: false });
-    if (res.ok) router.push(`/orders/${res.data.id}`);
+    if (res.ok) router.replace(`/orders/${res.data.id}`);
   }
 
   return (
@@ -144,20 +147,20 @@ export function NewOrderForm({ can, warehouses }: { can: string[]; warehouses: W
           </div>
           {rows.length === 0 ? <p className="px-6 py-12 text-center text-muted">{t("أضف أصنافاً بالبحث أو بمسح الباركود.")}</p> : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[46rem]">
+              <table className="stack w-full min-w-[46rem]">
                 <thead className="bg-canvas/60"><tr><th className="th w-10">#</th><th className="th">{t("الصنف")}</th><th className="th w-28">{t("الكمية")}</th><th className="th w-36">{t("الوحدة")}</th>
                   {seePrice && <><th className="th w-32">{t("السعر")}</th><th className="th w-24">{t("خصم %")}</th></>}<th className="th w-20" /></tr></thead>
                 <tbody className="divide-y divide-line">
                   {rows.map((r, i) => (
                     <tr key={r.key}>
-                      <td className="td num text-muted">{i + 1}</td>
+                      <td className="td num text-muted max-md:hidden">{i + 1}</td>
                       <td className="td min-w-48 font-bold">{r.product.name}{r.product.code && !r.product.name.includes(r.product.code) && <div className="num text-xs font-normal text-muted">{r.product.code}</div>}{type === "sale" && <StockNote row={r} rows={rows} />}
                         <input aria-label={t("ملاحظة")} placeholder={t("ملاحظة")} className="input mt-1.5 py-1 text-xs font-normal" value={r.note} onChange={(e) => setRow(i, { note: e.target.value })} /></td>
-                      <td className="td"><input aria-label={t("الكمية")} className="input num" type="number" min={0} step="any" value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} /></td>
-                      <td className="td"><UnitSelect label={t("الوحدة")} uoms={r.product.uoms} value={r.uom?.id} onChange={(u) => changeUnit(i, u)} /></td>
+                      <td className="td" data-l={t("الكمية")}><input aria-label={t("الكمية")} className="input num" type="number" min={0} step="any" value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} /></td>
+                      <td className="td" data-l={t("الوحدة")}><UnitSelect label={t("الوحدة")} uoms={r.product.uoms} value={r.uom?.id} onChange={(u) => changeUnit(i, u)} /></td>
                       {seePrice && <>
-                        <td className="td"><input aria-label={t("السعر")} className="input num" type="number" min={0} step="any" value={r.price} onChange={(e) => setRow(i, { price: e.target.value, priceEdited: true })} /></td>
-                        <td className="td"><input aria-label={t("خصم %")} className="input num" type="number" min={0} max={100} step="any" value={r.disc} onChange={(e) => setRow(i, { disc: e.target.value, priceEdited: true })} /></td>
+                        <td className="td" data-l={t("السعر")}><input aria-label={t("السعر")} className="input num" type="number" min={0} step="any" value={r.price} onChange={(e) => setRow(i, { price: e.target.value, priceEdited: true })} /><PriceNote price={r.price} /></td>
+                        <td className="td" data-l={t("خصم %")}><input aria-label={t("خصم %")} className="input num" type="number" min={0} max={100} step="any" value={r.disc} onChange={(e) => setRow(i, { disc: e.target.value, priceEdited: true })} /></td>
                       </>}
                       <td className="td"><div className="flex items-center gap-0.5">
                         {seeInfo && <InsightButton compact productId={r.product.id} partnerId={partner?.id} />}

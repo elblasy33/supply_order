@@ -1,6 +1,7 @@
-import Link from "next/link";
-import { Plus } from "lucide-react";
-import { requirePermission } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { dashboardSections, homeOf } from "@/lib/nav";
+import { redactDashboard } from "@/lib/prices";
+import { requireUser } from "@/lib/auth";
 import { TZ } from "@/lib/tz";
 import { getT } from "@/lib/i18n/server";
 import { odooData } from "@/lib/odoo";
@@ -18,19 +19,22 @@ const PERIODS = [7, 30, 90, 365];
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const t = await getT();
-  const user = await requirePermission("orders.view");
+  const user = await requireUser();
+  const sections = dashboardSections(user.permissions); // each part is asked for only when this user may see it
+  if (sections.length === 0) {
+    const home = homeOf(user.permissions);
+    if (home) redirect(home);
+    return <PageHeader title={t("أهلاً {0}", { 0: user.name })} subtitle={t("لم يُمنح دورك أي صلاحية بعد. اطلب من مدير النظام إضافتها.")} />;
+  }
   const asked = Number((await searchParams).days);
   const days = PERIODS.includes(asked) ? asked : 30;
-  // each chart family is asked for only when this user may see it
-  const sections = ["orders", ...(user.permissions.has("warehouse.view") ? ["warehouse"] : []), ...(user.permissions.has("alerts.view") ? ["expiry"] : []), ...(user.permissions.has("rebates.view") ? ["rebates"] : [])];
-  const loaded = await attempt(() => odooData<DashboardData>("dashboard", { days, sections }, { extUserId: user.odooExtId, tz: TZ }));
+  const loaded = await attempt(async () => redactDashboard(await odooData<DashboardData>("dashboard", { days, sections }, { extUserId: user.odooExtId, tz: TZ }), user.permissions));
   if (!loaded.ok) return <><PageHeader title={t("لوحة التحكم")} /><ErrorBox message={loaded.error} /></>;
   return (
     <>
       <PageHeader
         title={t("أهلاً {0}", { 0: user.name })}
-        subtitle={t("نظرة سريعة على التوريد اليوم")}
-        actions={user.permissions.has("orders.create") && <Link href="/orders/new" className="btn-primary"><Plus className="size-4" /> {t("أمر توريد جديد")}</Link>}
+        subtitle={t("ما يحتاج منك إجراءً الآن، وحركة الفترة")}
       />
       <DashboardView data={loaded.data} days={days} />
     </>

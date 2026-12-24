@@ -81,7 +81,7 @@ export function ChartCard({
       {legend && !asTable && <div className="mb-2">{legend}</div>}
       {asTable && table ? (
         <div className="relative max-h-80 overflow-auto rounded-xl border border-line">
-          <table className="w-full text-sm">
+          <table className="stack w-full text-sm">
             <thead className="sticky top-0 bg-canvas"><tr>{table.columns.map((c) => <th key={c} className="th">{c}</th>)}</tr></thead>
             <tbody className="divide-y divide-line">
               {table.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={clsx("td", typeof v === "number" && "num")}>{v}</td>)}</tr>)}

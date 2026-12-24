@@ -37,16 +37,16 @@ export function UsersManager({ users, roles, meId }: { users: U[]; roles: { id: 
         <button className="btn-primary" onClick={() => setDraft({ name: "", username: "", password: "", roleId: roles[roles.length - 1]?.id ?? roles[0].id, active: true })}><Plus className="size-4" />  {t("مستخدم جديد")}</button>
       </div>
       <div className="card overflow-x-auto">
-        <table className="w-full">
+        <table className="stack w-full">
           <thead className="bg-canvas/60"><tr><th className="th">{t("الاسم")}</th><th className="th">{t("اسم المستخدم")}</th><th className="th">{t("الدور")}</th><th className="th">{t("الحالة")}</th><th className="th">{t("أودو")}</th><th className="th w-16" /></tr></thead>
           <tbody className="divide-y divide-line">
             {users.map((u) => (
               <tr key={u.id} className="hover:bg-canvas/50">
                 <td className="td font-bold">{u.name} {u.id === meId && <Badge tone="brand">{t("أنت")}</Badge>}</td>
-                <td className="td" dir="ltr"><span className="font-mono text-sm">{u.username}</span></td>
-                <td className="td">{t(roleName(u.roleId))}</td>
-                <td className="td"><Badge tone={u.active ? "green" : "slate"}>{u.active ? t("نشط") : t("معطّل")}</Badge></td>
-                <td className="td"><Badge tone={u.synced ? "green" : "amber"}>{u.synced ? t("مرتبط") : t("عند أول إجراء")}</Badge></td>
+                <td className="td" data-l={t("اسم المستخدم")} dir="ltr"><span className="font-mono text-sm">{u.username}</span></td>
+                <td className="td" data-l={t("الدور")}>{t(roleName(u.roleId))}</td>
+                <td className="td" data-l={t("الحالة")}><Badge tone={u.active ? "green" : "slate"}>{u.active ? t("نشط") : t("معطّل")}</Badge></td>
+                <td className="td" data-l={t("أودو")}><Badge tone={u.synced ? "green" : "amber"}>{u.synced ? t("مرتبط") : t("عند أول إجراء")}</Badge></td>
                 <td className="td"><button className="btn-ghost px-2" aria-label={t("تعديل")} onClick={() => setDraft({ id: u.id, name: u.name, username: u.username, password: "", roleId: u.roleId, active: u.active })}><Pencil className="size-4" /></button></td>
               </tr>
             ))}

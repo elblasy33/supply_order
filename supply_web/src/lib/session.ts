@@ -11,8 +11,9 @@ function secret() {
   return new TextEncoder().encode(s);
 }
 
-export async function createSession(userId: number) {
-  const token = await new SignJWT({ uid: userId })
+/** `epoch` is the user's session number: raising it in the database ends every session made before. */
+export async function createSession(userId: number, epoch: number) {
+  const token = await new SignJWT({ uid: userId, ep: epoch })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${MAX_AGE}s`)
@@ -26,12 +27,12 @@ export async function createSession(userId: number) {
   });
 }
 
-export async function readSession(): Promise<number | null> {
+export async function readSession(): Promise<{ uid: number; epoch: number } | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
-    return typeof payload.uid === "number" ? payload.uid : null;
+    return typeof payload.uid === "number" ? { uid: payload.uid, epoch: typeof payload.ep === "number" ? payload.ep : 0 } : null;
   } catch {
     return null;
   }
