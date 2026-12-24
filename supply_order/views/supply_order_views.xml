@@ -10,6 +10,7 @@
                 <field name="partner_id"/>
                 <field name="order_type" optional="show"/>
                 <field name="date_order" optional="show"/>
+                <field name="warehouse_id" optional="show"/>
                 <field name="amount_total" sum="Total" optional="show"/>
                 <field name="fulfillment_state" widget="badge" optional="show"/>
                 <field name="invoice_state" widget="badge" optional="show"/>
@@ -104,6 +105,7 @@
                             <field name="with_taxes" widget="boolean_toggle"/>
                         </group>
                         <group>
+                            <field name="warehouse_id" readonly="state in ('closed', 'cancel')" options="{'no_create': True}"/>
                             <field name="date_order"/>
                             <field name="company_id" groups="base.group_multi_company" readonly="state != 'draft'"/>
                             <field name="currency_id" invisible="1"/>

@@ -7,9 +7,9 @@ import { useAction } from "@/components/use-action";
 import { Badge } from "@/components/badge";
 import { Empty, Field, formatDate, money } from "@/components/ui";
 import type { CashJournal, ExpenseProduct, ExpenseRow } from "@/lib/types";
+import { today } from "@/lib/tz";
 import { useT } from "@/lib/i18n/client";
 
-const today = () => new Date().toISOString().slice(0, 10);
 const STATE: Record<string, string> = { draft: "مسودة", submitted: "مقدَّم", approved: "معتمد", posted: "مرحَّل", in_payment: "قيد الدفع", paid: "مدفوع", refused: "مرفوض" };
 
 export function ExpenseForm({ journals, rows }: { journals: CashJournal[]; rows: ExpenseRow[] }) {

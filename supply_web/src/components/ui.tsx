@@ -7,14 +7,7 @@ export function Num({ v, dec = false, className }: { v: number; dec?: boolean; c
   return <span className={clsx("num", className)}>{(dec ? money : nf).format(v)}</span>;
 }
 
-export function formatDate(iso: string | null | undefined, withTime = false) {
-  if (!iso) return "—";
-  const d = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const date = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; // neutral: reads the same in Arabic and English
-  return withTime ? `${date} ${pad(d.getHours())}:${pad(d.getMinutes())}` : date;
-}
+export { formatDate } from "@/lib/tz";
 
 export function PageHeader({ title, subtitle, actions }: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
   return (

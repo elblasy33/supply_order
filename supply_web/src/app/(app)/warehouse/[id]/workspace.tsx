@@ -21,20 +21,24 @@ type RowDraft = { moveId: number; tracked: boolean; qty: string; entries: EntryD
 const num = (v: string) => (v.trim() === "" || Number.isNaN(Number(v)) ? 0 : Number(v));
 const fmt = (n: number) => String(Math.round(n * 10000) / 10000);
 
+const lotOf = (e: PickingMove["entries"][number]) => e.lot?.name ?? e.lot_name;
+
+/** What Odoo reserved is a proposal, not a count: until somebody counted, the count starts from nothing. */
 function initialRow(m: PickingMove): RowDraft {
-  const tracked = m.product.tracking !== "none";
   return {
     moveId: m.id,
-    tracked,
-    qty: fmt(m.quantity),
-    entries: m.entries.map((e) => ({ lot: e.lot?.name ?? e.lot_name, qty: fmt(e.quantity) })),
+    tracked: m.product.tracking !== "none",
+    qty: m.picked ? fmt(m.quantity) : "0",
+    entries: m.entries.filter((e) => m.picked || lotOf(e)).map((e) => ({ lot: lotOf(e), qty: m.picked ? fmt(e.quantity) : "" })),
   };
 }
 
 const rowTotal = (r: RowDraft) => (r.tracked ? r.entries.reduce((s, e) => s + num(e.qty), 0) : num(r.qty));
 
-function payload(rows: RowDraft[]): CountLine[] {
-  return rows.map((r) =>
+/** Only what was counted, or had been and is now zero: saving must not release the reservation of the rest. */
+function payload(rows: RowDraft[], moves: PickingMove[]): CountLine[] {
+  const picked = new Set(moves.filter((m) => m.picked).map((m) => m.id));
+  return rows.filter((r) => rowTotal(r) > 0 || picked.has(r.moveId)).map((r) =>
     r.tracked
       ? { move_id: r.moveId, entries: r.entries.filter((e) => num(e.qty) > 0).map((e) => ({ quantity: num(e.qty), lot_name: e.lot.trim() || undefined })) }
       : { move_id: r.moveId, quantity: num(r.qty) },
@@ -50,11 +54,11 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
   // When Odoo's numbers change (after a save or a validation) the counting form follows them — unless the user
   // has counted more since the last numbers we had: then their newer count is kept, never overwritten.
   // Done while rendering, not by remounting, so the scan field keeps its text and focus between scans.
-  const fingerprint = `${picking.id}-${picking.state}-${picking.moves.map((m) => `${m.id}:${m.quantity}:${m.entries.map((e) => `${e.lot?.id ?? e.lot_name}=${e.quantity}`).join(",")}`).join("|")}`;
-  const serverPayload = JSON.stringify(payload(open.map(initialRow)));
+  const fingerprint = `${picking.id}-${picking.state}-${picking.moves.map((m) => `${m.id}:${m.picked}:${m.quantity}:${m.entries.map((e) => `${e.lot?.id ?? e.lot_name}=${e.quantity}`).join(",")}`).join("|")}`;
+  const serverPayload = JSON.stringify(payload(open.map(initialRow), open));
   const [seen, setSeen] = useState({ fingerprint, serverPayload });
   if (seen.fingerprint !== fingerprint) {
-    const countedMore = JSON.stringify(payload(rows)) !== seen.serverPayload;
+    const countedMore = JSON.stringify(payload(rows, open)) !== seen.serverPayload;
     setSeen({ fingerprint, serverPayload });
     if (!countedMore) setRows(open.map(initialRow));
   }
@@ -62,7 +66,8 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
   const [backorder, setBackorder] = useState<"create" | "none">("create");
   const editable = picking.can_edit && can.includes("warehouse.process");
 
-  const dirty = JSON.stringify(payload(rows)) !== serverPayload;
+  const counts = payload(rows, open);
+  const dirty = JSON.stringify(counts) !== serverPayload;
   const rowOf = (id: number) => rows.find((r) => r.moveId === id);
   const patch = (id: number, f: (r: RowDraft) => RowDraft) => setRows((rs) => rs.map((r) => (r.moveId === id ? f(r) : r)));
 
@@ -71,12 +76,12 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
 
   async function persist(): Promise<boolean> {
     if (!dirty) return true;
-    const res = await run(`save-${JSON.stringify(payload(rows))}`, (k) => savePicking(picking.id, payload(rows), k), { refresh: false });
+    const res = await run(`save-${JSON.stringify(counts)}`, (k) => savePicking(picking.id, counts, k), { refresh: false });
     return res.ok;
   }
 
   async function save() {
-    const res = await run(`save-${JSON.stringify(payload(rows))}`, (k) => savePicking(picking.id, payload(rows), k), { success: t("تم حفظ الكميات.") });
+    const res = await run(`save-${JSON.stringify(counts)}`, (k) => savePicking(picking.id, counts, k), { success: t("تم حفظ الكميات.") });
     return res.ok;
   }
 
@@ -96,6 +101,9 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
     setRows((rs) => rs.map((r) => {
       const m = open.find((x) => x.id === r.moveId)!;
       if (!r.tracked) return { ...r, qty: fmt(m.demand) };
+      // the lots Odoo reserved, each with its own quantity; a delivery cannot take more of a lot than that
+      const reserved = m.entries.filter((e) => lotOf(e) && e.quantity > 0).map((e) => ({ lot: lotOf(e), qty: fmt(e.quantity) }));
+      if (reserved.length && picking.kind !== "receipt") return { ...r, entries: reserved };
       if (r.entries.length <= 1) return { ...r, entries: [{ lot: r.entries[0]?.lot ?? "", qty: fmt(m.demand) }] };
       const rest = m.demand - rowTotal(r);
       return rest > 0 ? { ...r, entries: [...r.entries, { lot: "", qty: fmt(rest) }] } : r;
@@ -104,7 +112,7 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
 
   // ---- scanning: applied on the device at once, saved with the counts
   const rowsRef = useRef(rows);
-  const currentRef = useRef<number | null>(null);
+  const currentRef = useRef<{ current: number | null; waiting?: { moveId: number; add: number } }>({ current: null });
   const [touched, setTouched] = useState<number | null>(null);
   useEffect(() => { rowsRef.current = rows; }, [rows]);
   useEffect(() => {
@@ -122,12 +130,13 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
   const countMoves = useMemo<CountMove[]>(() => open.map((m) => ({
     id: m.id, name: m.product.name, barcode: m.product.barcode, code: m.product.code ?? "",
     tracking: m.product.tracking, autoLot: m.auto_lot, demand: m.demand,
+    uomRatio: m.uom_ratio, packs: m.product.barcodes,
   })), [open]);
 
   const handleCode = useCallback((code: string): ScanResult => {
-    const { state, outcome } = applyScan({ rows: rowsRef.current, current: currentRef.current }, countMoves, code);
+    const { state, outcome } = applyScan({ rows: rowsRef.current, ...currentRef.current }, countMoves, code);
     rowsRef.current = state.rows;
-    currentRef.current = state.current;
+    currentRef.current = { current: state.current, waiting: state.waiting };
     setRows(state.rows);
     if ("moveId" in outcome) {
       setTouched(outcome.moveId);
@@ -141,6 +150,7 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
       }
       case "need_lot": return { kind: "warn", message: t("{0}: امسح رقم التشغيلة الآن", { 0: outcome.name }) };
       case "duplicate_serial": return { kind: "dup", message: t("الرقم التسلسلي {0} مُسح من قبل", { 0: outcome.lot }) };
+      case "fraction": return { kind: "error", message: t("{0}: لا تُسجَّل هذه الوحدة بالمسح، اكتب الكمية يدوياً", { 0: outcome.name }) };
       case "no_item_for_lot": return { kind: "error", message: t("امسح باركود الصنف أولاً ثم رقم التشغيلة") };
       default: return { kind: "error", message: t("لا يوجد صنف بهذا الباركود على الإذن: {0}", { 0: outcome.code }) };
     }
@@ -151,7 +161,7 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
       {picking.state !== "done" && picking.state !== "cancel" && (
         <div className="card flex flex-wrap items-center gap-2 p-3">
           {can.includes("warehouse.validate") && picking.can_validate && (
-            <button className="btn-primary" disabled={busy || !counted} onClick={startValidate}><CheckCheck className="size-4" />  {t("تأكيد")} {picking.kind === "delivery" ? t("التسليم") : t("الاستلام")}</button>
+            <button className="btn-primary" disabled={busy || !counted} onClick={startValidate}><CheckCheck className="size-4" />  {t("تأكيد")} {picking.kind === "delivery" ? t("التسليم") : picking.kind === "receipt" ? t("الاستلام") : t("التحويل")}</button>
           )}
           {editable && <button className="btn-secondary" disabled={busy || !dirty} onClick={save}><Save className="size-4" />  {t("حفظ الكميات")}</button>}
           {editable && <button className="btn-secondary" disabled={busy} onClick={fillAll}><ListChecks className="size-4" />  {t("تعبئة كل المطلوب")}</button>}
@@ -186,17 +196,20 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
                 const draft = rowOf(m.id);
                 const isOpen = !!draft;
                 const total = isOpen ? rowTotal(draft) : m.quantity;
+                const reserved = isOpen && !m.picked && picking.kind !== "receipt" ? m.quantity : 0;
                 return (
                   <tr key={m.id} id={`move-${m.id}`} className={clsx("align-top transition-colors hover:bg-canvas/40", touched === m.id && "bg-brand-100/60")}>
                     <td className="td num text-muted">{m.line_no || ""}</td>
                     <td className="td">
                       <p className="font-bold">{m.product.name}</p>
-                      <p className="text-xs text-muted">{m.product.uom}{m.product.tracking !== "none" && <> · {m.product.tracking === "serial" ? t("رقم تسلسلي") : t("بالتشغيلات")}</>}{m.note && <> · 📝 {m.note}</>}</p>
+                      <p className="text-xs text-muted">{m.uom}{m.product.tracking !== "none" && <> · {m.product.tracking === "serial" ? t("رقم تسلسلي") : t("بالتشغيلات")}</>}{m.note && <> · 📝 {m.note}</>}</p>
                     </td>
-                    <td className="td font-semibold"><Num v={m.demand} /></td>
+                    <td className="td font-semibold"><Num v={m.demand} /> <span className="text-xs font-normal text-muted">{m.uom}</span>
+                      {m.pack && <p className="text-xs font-normal text-muted">= <Num v={Math.round((m.demand * m.uom_ratio / m.pack.ratio) * 100) / 100} /> {m.pack.name}</p>}</td>
                     <td className="td">
                       {isOpen && editable ? <Counter draft={draft} move={m} onChange={(f) => patch(m.id, f)} receipt={picking.kind === "receipt"} />
                         : <ReadCount move={m} total={total} />}
+                      {reserved > 0 && <p className="mt-1 text-xs text-muted">{t("محجوز في أودو:")} <Num v={reserved} /></p>}
                     </td>
                     <td className="td"><Diff demand={m.demand} total={total} /></td>
                   </tr>
@@ -253,7 +266,7 @@ function ReadCount({ move, total }: { move: PickingMove; total: number }) {
   return (
     <div>
       <p className="font-bold"><Num v={total} /> <span className="text-xs font-normal text-muted">{move.uom}</span></p>
-      {move.entries.filter((e) => e.lot || e.lot_name).map((e) => (
+      {move.entries.filter((e) => (e.lot || e.lot_name) && (move.picked || move.state === "done")).map((e) => (
         <p key={e.id} className="text-xs text-muted">{t("تشغيلة")} <span className="num font-semibold text-ink">{e.lot?.name ?? e.lot_name}</span> × <Num v={e.quantity} />{e.lot?.expiration_date && <>  {t("· تنتهي")} {formatDate(e.lot.expiration_date)}</>}</p>
       ))}
     </div>
@@ -315,7 +328,7 @@ function ScanPanel({ onCode }: { onCode: (code: string) => ScanResult }) {
   return (
     <div className="space-y-3">
       <div className="card p-4">
-        <label htmlFor="pscan" className="label flex items-center gap-1.5"><Barcode className="size-4" /> {t("امسح باركود الصنف أو رقم التشغيلة (كل مسح = وحدة)")}</label>
+        <label htmlFor="pscan" className="label flex items-center gap-1.5"><Barcode className="size-4" /> {t("امسح باركود الصنف أو رقم التشغيلة (الكرتونة تُحسب بعدد ما فيها)")}</label>
         <div className="flex gap-2">
           <input id="pscan" ref={ref} dir="ltr" value={value} autoComplete="off" onFocus={unlockAudio} onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } }} className="input font-mono text-base" placeholder={t("امسح أو اكتب ثم Enter")} />

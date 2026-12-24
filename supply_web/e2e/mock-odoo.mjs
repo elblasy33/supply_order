@@ -16,7 +16,18 @@ const partners = [
   { id: 11, name: "مورد الأمل", ref: "V-001", phone: "0100000002" },
 ];
 const UOMS = { "وحدة": [{ id: 1, name: "وحدة", ratio: 1 }, { id: 2, name: "كرتونة 12", ratio: 12 }], "كجم": [{ id: 3, name: "كجم", ratio: 1 }, { id: 4, name: "جرام", ratio: 0.001 }] };
-for (const p of products) { p.uoms = UOMS[p.uom]; p.uom_id = p.uoms[0].id; }
+for (const p of products) { p.uoms = UOMS[p.uom]; p.uom_id = p.uoms[0].id; p.barcodes = []; }
+for (const p of products.slice(0, 3)) p.barcodes = [{ barcode: `1${p.barcode}`, uom_id: 2, uom: "كرتونة 12", ratio: 12 }]; // the carton's own barcode
+const STOCK = { 1: { 1: 120, 2: 80, 3: 40, 4: 900 }, 2: { 1: 5 } }; // warehouse → item → free
+const free = (w, p) => (w ? STOCK[w]?.[p] ?? 0 : 200);
+/** Partner 10 has a price list: salt costs less from 100 on, and cheese chips have 10% off. */
+const quoteOf = (kind, partnerId, p, uomId, qty) => {
+  const ratio = (p.uoms.find((u) => u.id === uomId) ?? p.uoms[0]).ratio;
+  if (kind === "purchase") return { price_unit: p.cost * ratio, discount: 0 };
+  const cheap = partnerId === 10 && p.id === 4 && qty * ratio >= 100;
+  return { price_unit: (cheap ? 4.5 : p.sale_price) * ratio, discount: partnerId === 10 && p.id === 2 ? 10 : 0 };
+};
+const whRef = (id) => { if (!id) throw new Err("validation_error", "اختر المخزن.", "warehouse_id"); const w = warehouses.find((x) => x.id === id); return { id: w.id, name: w.name }; };
 products[0].name_en = "Hot Chips";
 const P = (id) => { const { sale_price: _s, cost: _c, name_en: _n, ...p } = products.find((x) => x.id === id); return p; };
 let seq = 100, lineSeq = 1000;
@@ -65,8 +76,8 @@ function newOrder(body, state = "draft") {
   const o = { id, name: `SUP/2026/${String(id).padStart(5, "0")}`, supply_ref: body.supply_ref ?? "", order_type: body.order_type, state,
     fulfillment_state: "none", invoice_state: "nothing", partner: partners.find((p) => p.id === body.partner_id) ?? partners[0],
     currency: "EGP", date_order: new Date().toISOString().replace(/\.\d+Z/, "Z"), amount_untaxed: 0, amount_tax: 0, amount_total: 0,
-    note: body.note ?? "", line_count: 0, linked_supply_id: null, with_taxes: !!body.with_taxes, lines: [], documents: [], change_log: [], allowed_actions: [], grouping_warning: "" };
-  for (const l of body.lines ?? []) line(o, l.product_id, l.qty_requested, l.price_unit ?? products.find((p) => p.id === l.product_id).sale_price, { note: l.note ?? "", ...(l.uom_id ? unitOf(l.product_id, l.uom_id) : {}) });
+    note: body.note ?? "", line_count: 0, linked_supply_id: null, with_taxes: !!body.with_taxes, warehouse: body.warehouse_id ? whRef(body.warehouse_id) : null, lines: [], documents: [], change_log: [], allowed_actions: [], grouping_warning: "" };
+  for (const l of body.lines ?? []) line(o, l.product_id, l.qty_requested, l.price_unit ?? products.find((p) => p.id === l.product_id).sale_price, { note: l.note ?? "", discount: l.discount ?? 0, ...(l.uom_id ? unitOf(l.product_id, l.uom_id) : {}) });
   for (const l of o.lines) l.planned_qty_hidden_or_0 = 0;
   orders.set(id, o);
   recompute(o);
@@ -90,7 +101,7 @@ function makePicking(o, items, backorderOf = null) {
   const kind = o.order_type === "sale" ? "delivery" : "receipt";
   const p = { id, name: `WH/${kind === "delivery" ? "OUT" : "IN"}/${String(id).padStart(5, "0")}`, state: "assigned", kind, order: o,
     partner: o.partner, origin: o.name, scheduled_date: new Date().toISOString(), date_done: null, backorder_of: backorderOf,
-    moves: items.map(({ l, demand }) => ({ id: ++seq, line: l, line_no: l.line_no, product: l.product, uom: l.uom, demand, quantity: l.product.tracking === "none" && kind === "delivery" ? demand : 0, entries: [], state: "assigned" })) };
+    moves: items.map(({ l, demand }) => ({ id: ++seq, line: l, line_no: l.line_no, product: l.product, uom: l.uom, uom_id: l.uom_id, uom_ratio: l.product.uoms.find((u) => u.id === l.uom_id)?.ratio ?? 1, pack: null, picked: false, demand, quantity: l.product.tracking === "none" && kind === "delivery" ? demand : 0, entries: [], state: "assigned" })) };
   pickings.set(id, p);
   return p;
 }
@@ -101,8 +112,8 @@ const pickingData = (p, detail = true) => {
     from: p.from, to: p.to };
   if (!detail) return base;
   const open = p.state === "assigned";
-  return { ...base, moves: p.moves.map((m) => ({ id: m.id, line_no: m.line_no, note: "", state: m.state, product: m.product, uom: m.uom, demand: m.demand, quantity: m.quantity,
-      picked: m.quantity > 0, entries: m.entries.map(pEntry), auto_lot: false, supply_line_id: m.line.id })),
+  return { ...base, moves: p.moves.map((m) => ({ id: m.id, line_no: m.line_no, note: "", state: m.state, product: m.product, uom: m.uom, uom_id: m.uom_id, uom_ratio: m.uom_ratio, pack: m.pack, demand: m.demand, quantity: m.quantity,
+      picked: m.picked, entries: m.entries.map(pEntry), auto_lot: false, supply_line_id: m.line.id })),
     backorders: [...pickings.values()].filter((b) => b.backorder_of?.id === p.id).map((b) => ({ id: b.id, name: b.name, state: b.state })),
     can_edit: open, can_validate: open, can_cancel: open, can_return: p.state === "done" && p.moves.some((m) => m.quantity - (m.returned ?? 0) > 0) };
 };
@@ -112,6 +123,7 @@ const openPicking = (id) => { const p = getPicking(id); if (p.state !== "assigne
 const setEntries = (m, entries) => {
   m.entries = entries.filter((e) => e.quantity > 0).map((e) => ({ quantity: e.quantity, lot_name: e.lot_name ?? "", lot: null }));
   m.quantity = m.entries.reduce((s, e) => s + e.quantity, 0);
+  m.picked = m.quantity > 0;
 };
 const LANGS = ["en_US", "ar_SY"]; // note: no ar_001, like the Odoo that reported the bug
 const SUITE = ["document_enhancement", "supply_order", "product_tracking_plus", "smart_alerts", "invoice_customization", "discounts_rebates", "smart_reconciliation", "supply_api"];
@@ -165,7 +177,7 @@ function tradeData(o) {
   if (draft) a.push("edit", "add_line", "remove_line", "confirm", "cancel", "set_taxes");
   if (confirmed) { a.push("edit", "add_line"); if (lines.some((l) => l.qty_moved > l.qty_invoiced)) a.push("create_invoice"); if (!moved) a.push("cancel"); if (moved) a.push("return"); }
   if (o.state === "cancel") a.push("draft");
-  return { id: o.id, name: o.name, kind: o.kind, state: o.state, partner: o.partner, date_order: o.date, currency: "EGP", partner_ref: o.partner_ref, note: o.note,
+  return { id: o.id, name: o.name, kind: o.kind, state: o.state, partner: o.partner, date_order: o.date, currency: "EGP", partner_ref: o.partner_ref, note: o.note, warehouse: o.warehouse,
     amount_untaxed: untaxed, amount_tax: tax, amount_total: untaxed + tax, invoice_status: lines.some((l) => l.qty_moved > l.qty_invoiced) ? "to invoice" : confirmed ? "invoiced" : "no",
     move_status: lines.every((l) => l.qty_moved >= l.quantity) ? "full" : moved ? "partial" : "pending", with_taxes: o.with_taxes, locked: false, supply_order: null,
     line_count: lines.length, lines, pickings: o.pickings, invoices: o.invoices, allowed_actions: a };
@@ -179,8 +191,9 @@ const handlers = {
   trade_search: (b) => { const d = [...trades.values()].filter((o) => o.kind === b.kind).reverse().map((o) => { const x = tradeData(o); delete x.lines; return x; }); return { page: { total: d.length, offset: 0, limit: 25 }, data: d }; },
   trade_read: (b) => tradeData(tradeGet(b)),
   trade_create: (b) => { const id = ++seq; const o = { id, kind: b.kind, name: `${b.kind === "sale" ? "S" : "P"}${String(id).padStart(5, "0")}`, state: "draft",
-    partner: partners.find((p) => p.id === b.partner_id), date: new Date().toISOString(), partner_ref: b.partner_ref ?? "", note: b.note ?? "", with_taxes: !!b.with_taxes,
+    partner: partners.find((p) => p.id === b.partner_id), date: new Date().toISOString(), partner_ref: b.partner_ref ?? "", note: b.note ?? "", warehouse: whRef(b.warehouse_id), with_taxes: !!b.with_taxes,
     lines: b.lines.map(newTradeLine), pickings: [], invoices: [] }; trades.set(id, o); return tradeData(o); },
+  trade_update: (b) => { const o = tradeGet(b), v = b.values; if (v.warehouse_id) o.warehouse = whRef(v.warehouse_id); o.partner_ref = v.partner_ref ?? o.partner_ref; o.note = v.note ?? o.note; return tradeData(o); },
   trade_line_add: (b) => { const o = tradeGet(b); o.lines.push(newTradeLine(b.line)); return tradeData(o); },
   trade_line_update: (b) => { const [o, l] = tradeLine(b); const v = b.values; if (v.uom_id) Object.assign(l, unitOf(l.product.id, v.uom_id));
     Object.assign(l, { quantity: v.quantity ?? l.quantity, price_unit: v.price_unit ?? l.price_unit, discount: v.discount ?? l.discount }); return tradeData(o); },
@@ -222,7 +235,8 @@ const handlers = {
     const id = ++seq;
     const p = { id, name: `WH/INT/${String(id).padStart(5, "0")}`, state: "assigned", kind: "internal", order: fake, partner: null, origin: `${a.code} → ${c.code}`,
       scheduled_date: new Date().toISOString(), date_done: null, backorder_of: null, from: { id: a.location.id, name: a.location.name, warehouse: a.name }, to: { id: c.location.id, name: c.location.name, warehouse: c.name },
-      moves: b.lines.map((l) => { const prod = P(l.product_id); const fl = { id: 0, qty_done: 0, planned_qty_hidden_or_0: 0 }; return { id: ++seq, line: fl, line_no: 0, product: prod, uom: prod.uom, demand: l.quantity, quantity: 0, entries: [], state: "assigned" }; }) };
+      moves: b.lines.map((l) => { const prod = P(l.product_id); const fl = { id: 0, qty_done: 0, planned_qty_hidden_or_0: 0 }; return { id: ++seq, line: fl, line_no: 0, product: prod, uom: prod.uom, uom_id: prod.uom_id, uom_ratio: 1, picked: false,
+        ...(() => { const u = prod.uoms.find((x) => x.id === (l.uom_id ?? prod.uom_id)); return { demand: l.quantity * u.ratio, pack: u.ratio === 1 ? null : { name: u.name, ratio: u.ratio } }; })(), quantity: 0, entries: [], state: "assigned" }; }) };
     pickings.set(id, p); return pickingData(p);
   },
   invoice_search: (b) => { const d = [...invoices.values()].filter((i) => (b.kind === "vendor") === (i.doc.kind === "vendor_bill")).map((i) => invoiceData(i, false)); return { page: { total: d.length, offset: 0, limit: 25 }, data: d }; },
@@ -249,7 +263,7 @@ const handlers = {
       const m = p.moves.find((x) => x.id === it.move_id); if (!m) throw new Err("not_found", "هذا الصنف ليس على الإذن.", "move_id");
       const entries = it.entries ?? [{ quantity: it.quantity ?? 0 }];
       if (entries.some((e) => e.quantity < 0)) throw new Err("validation_error", "الكمية لا يمكن أن تكون سالبة.", "quantity");
-      if (m.product.tracking === "none") { m.quantity = entries.reduce((s, e) => s + e.quantity, 0); m.entries = []; } else {
+      if (m.product.tracking === "none") { m.quantity = entries.reduce((s, e) => s + e.quantity, 0); m.picked = m.quantity > 0; m.entries = []; } else {
         if (p.kind === "delivery" && entries.some((e) => e.lot_name && !["LOT-A1", "LOT-D1"].includes(e.lot_name))) throw new Err("validation_error", `الدفعة ${entries.find((e) => e.lot_name && !["LOT-A1", "LOT-D1"].includes(e.lot_name)).lot_name} غير موجودة للصنف ${m.product.name}.`, "lot_name");
         setEntries(m, entries);
       }
@@ -266,6 +280,7 @@ const handlers = {
   },
   picking_validate: (b) => {
     const p = openPicking(b.id);
+    for (const m of p.moves) if (!m.picked) { m.quantity = 0; m.entries = []; }
     if (!p.moves.some((m) => m.quantity > 0)) throw new Err("nothing_to_do", "عُدّ صنفاً واحداً على الأقل قبل التأكيد.", "quantity");
     const short = p.moves.filter((m) => m.quantity < m.demand);
     if (short.length && !["create", "none"].includes(b.backorder)) throw new Err("validation_error", "بعض الكميات ناقصة: اختر إبقاء المتبقي (متبقٍ) أو إسقاطه.", "backorder");
@@ -305,7 +320,9 @@ const handlers = {
     return { page: { total: list.length, offset, limit }, data: list.slice(offset, offset + limit).map(summary) };
   },
   order_read: (b) => { const o = orders.get(b.id); if (!o) throw new Err("not_found", "السجل لم يعد موجوداً.", "id"); return clean(o); },
-  order_create: (b) => { if (!b.partner_id) throw new Err("validation_error", "partner_id مطلوب"); return clean(newOrder(b)); },
+  order_create: (b) => { if (!b.partner_id) throw new Err("validation_error", "partner_id مطلوب"); whRef(b.warehouse_id); return clean(newOrder(b)); },
+  order_update: (b) => { const o = orders.get(b.id), v = b.values; if (v.warehouse_id) o.warehouse = whRef(v.warehouse_id); o.supply_ref = v.supply_ref ?? o.supply_ref; o.note = v.note ?? o.note; return clean(o); },
+  price_quote: (b) => b.items.map((i) => { const p = products.find((x) => x.id === i.product_id); return { ...quoteOf(b.kind, b.partner_id, p, i.uom_id, i.quantity ?? 1), product_id: p.id, uom_id: i.uom_id ?? p.uom_id, available: b.warehouse_id ? free(b.warehouse_id, p.id) : null }; }),
   order_action: (b, ctx) => {
     const o = orders.get(b.id); if (!o) throw new Err("not_found", "السجل لم يعد موجوداً.");
     const a = b.action;
@@ -378,7 +395,9 @@ const handlers = {
     const q = (b.query ?? "").trim();
     const fold = (x) => x.replace(/[اأإآ]/g, "ا").replace(/[ىي]/g, "ي").replace(/[ةه]/g, "ه").toLowerCase();
     const has = (x) => fold(x ?? "").includes(fold(q));
-    if (b.kind === "product") return products.filter((p) => !q || has(p.name) || has(p.name_en) || p.code.includes(q) || p.barcode === q).map(({ name_en: _n, ...p }) => p);
+    if (b.kind === "product") return products.filter((p) => !q || has(p.name) || has(p.name_en) || p.code.includes(q) || (q && p.barcode.includes(q)) || p.barcodes.some((x) => x.barcode === q)).map(({ name_en: _n, ...p }) => {
+      const kind = b.role === "vendor" ? "purchase" : "sale", x = quoteOf(kind, b.partner_id, products.find((y) => y.id === p.id), p.uom_id, 1);
+      return { ...p, available: free(b.warehouse_id, p.id), storable: true, ...(b.partner_id && b.role ? { [b.role === "vendor" ? "cost" : "sale_price"]: x.price_unit, discount: x.discount } : {}) }; });
     if (b.kind === "partner") return partners.filter((p) => !q || has(p.name) || p.ref.includes(q));
     if (b.kind === "lot") return q === "LOT-A1" ? [{ id: 1, name: "LOT-A1", product: P(3), expiration_date: null }] : [];
     return [];

@@ -8,7 +8,8 @@ RUN npm ci
 
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1 NEXT_OUTPUT=standalone
+ARG APP_TZ=Africa/Cairo
+ENV NEXT_TELEMETRY_DISABLED=1 NEXT_OUTPUT=standalone APP_TZ=$APP_TZ
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

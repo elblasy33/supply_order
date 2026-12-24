@@ -172,6 +172,9 @@ class SupplyApi(models.AbstractModel):
         if not product:
             return None
         return {'id': product.id, 'name': product.display_name, 'barcode': product.barcode or '',
+                'barcodes': [{'barcode': b.barcode, 'uom_id': b.uom_id.id, 'uom': b.uom_id.name,
+                              'ratio': b.uom_id._compute_quantity(1, product.uom_id, round=False)}
+                             for b in product.product_uom_ids if b.uom_id._has_common_reference(product.uom_id)],
                 'tracking': product.tracking or 'none', 'uom': product.uom_id.name, 'uom_id': product.uom_id.id,
                 'uoms': self._uoms(product, uom, vendor), 'code': product.default_code or ''}
 
@@ -182,7 +185,8 @@ class SupplyApi(models.AbstractModel):
         base = product.uom_id
         if not base:
             return []
-        units = base | product._get_available_uoms()
+        # a unit with its own barcode is a unit of the item, whether or not it is also listed as a packaging
+        units = base | product._get_available_uoms() | product.product_uom_ids.uom_id
         if vendor:
             units |= product.sudo().seller_ids.filtered(lambda s: s.product_id.id in (False, product.id)).uom_id
         if keep:
@@ -270,6 +274,7 @@ class SupplyApi(models.AbstractModel):
             'amount_untaxed': order.amount_untaxed, 'amount_tax': order.amount_tax, 'amount_total': order.amount_total,
             'note': order.note or '', 'line_count': len(order.line_ids), 'with_taxes': order.with_taxes,
             'linked_supply_id': order.linked_supply_id.id or None,
+            'warehouse': self._warehouse_data(order.warehouse_id),
         }
         if detail:
             data.update(
@@ -299,6 +304,35 @@ class SupplyApi(models.AbstractModel):
         'discount': 'discount', 'note': 'line_note', 'invoice_group': 'invoice_group_name',
         'lot_id': 'lot_id', 'lot_name': 'lot_name', 'uom_id': 'uom_id',
     }
+
+    @staticmethod
+    def _warehouse_data(warehouse):
+        return {'id': warehouse.id, 'name': warehouse.name} if warehouse else None
+
+    def _warehouse(self, warehouse_id):
+        """The chosen warehouse; the only one (or the default set in Odoo) when none is sent; else an error:
+        guessing would move the wrong stock."""
+        if warehouse_id:
+            warehouse = self._get('stock.warehouse', warehouse_id, 'warehouse_id')
+            if warehouse.company_id != self.env.company:
+                raise ApiError('validation_error', _("This warehouse belongs to another company."), 'warehouse_id')
+            return warehouse
+        default = self.env['supply.order'].default_get(['warehouse_id']).get('warehouse_id')
+        if not default:
+            raise ApiError('validation_error', _("Choose the warehouse."), 'warehouse_id')
+        return self.env['stock.warehouse'].browse(default)
+
+    def _header_vals(self, values, fields_map):
+        """Header values sent by the app, by Odoo field name (``warehouse_id`` checked)."""
+        unknown = set(values or {}) - set(fields_map) - {'warehouse_id'}
+        if unknown:
+            raise ApiError('validation_error', _("Unknown field: %s", ', '.join(sorted(unknown))), sorted(unknown)[0])
+        vals = {fields_map[k]: (v or '').strip() or False for k, v in (values or {}).items() if k in fields_map}
+        if 'warehouse_id' in (values or {}):
+            if not values['warehouse_id']:
+                raise ApiError('validation_error', _("Choose the warehouse."), 'warehouse_id')
+            vals['warehouse_id'] = self._warehouse(values['warehouse_id']).id
+        return vals
 
     def _line_vals(self, values):
         unknown = set(values or {}) - set(self.LINE_FIELDS)
@@ -342,17 +376,35 @@ class SupplyApi(models.AbstractModel):
     @api.model
     @endpoint(write=True)
     def order_create(self, partner_id, order_type, supply_ref=None, linked_supply_id=None, note=None, lines=None,
-                     with_taxes=False):
+                     with_taxes=False, warehouse_id=None):
         self._require('order_create')
         if order_type not in ('sale', 'purchase'):
             raise ApiError('validation_error', _("order_type must be 'sale' or 'purchase'."), 'order_type')
         self._get('res.partner', partner_id, 'partner_id')
         vals = {'partner_id': partner_id, 'order_type': order_type, 'supply_ref': supply_ref or False,
-                'note': note or False, 'with_taxes': bool(with_taxes)}
+                'note': note or False, 'with_taxes': bool(with_taxes),
+                'warehouse_id': self._warehouse(warehouse_id).id}
         if linked_supply_id:
             vals['linked_supply_id'] = self._get('supply.order', linked_supply_id, 'linked_supply_id').id
         vals['line_ids'] = [(0, 0, self._line_vals(l)) for l in (lines or [])]
         return self._order_data(self.env['supply.order'].create(vals))
+
+    @api.model
+    @endpoint(write=True)
+    def order_update(self, id, values):
+        """Change the header: ``warehouse_id``, ``supply_ref``, ``note``. The warehouse serves the transfers still to
+        be made; it cannot change while one is open."""
+        order = self._get('supply.order', id)
+        self._require('line_update', order)
+        if order.state not in ('draft', 'confirmed'):
+            raise ApiError('user_error', _("This order can no longer be changed."))
+        vals = self._header_vals(values, {'supply_ref': 'supply_ref', 'note': 'note'})
+        if vals.get('warehouse_id', order.warehouse_id.id) != order.warehouse_id.id \
+                and order.picking_ids.filtered(lambda p: p.state not in ('done', 'cancel')):
+            raise ApiError('user_error', _("Cancel the open transfer first: it was prepared from the other warehouse."),
+                           'warehouse_id')
+        order.write(vals)
+        return self._order_data(order)
 
     @api.model
     @endpoint(write=True)
@@ -443,7 +495,7 @@ class SupplyApi(models.AbstractModel):
         code = (code or '').strip()
         if not code:
             raise ApiError('validation_error', _("Nothing was scanned."), 'code')
-        product = order._scan_find_product(code)
+        product = order._scan_find_product(code) or order._scan_find_packaging(code).product_id
         lots = order._scan_find_lot(code) if not product else order.env['stock.lot']
         before = {l.id: (l.qty_requested, l.lot_id.id, l.lot_name) for l in order.line_ids}
         warning = order._scan_process(code)
@@ -568,17 +620,37 @@ class SupplyApi(models.AbstractModel):
     @api.model
     @api.readonly
     @endpoint()
-    def lookup(self, kind, query=None, limit=20, role=None):
-        """Autocomplete. An empty ``query`` lists the first items (shown as soon as the field gets focus).
+    def lookup(self, kind, query=None, limit=20, role=None, partner_id=None, warehouse_id=None):
+        """Autocomplete. For items: ``partner_id`` gives that partner's price, ``warehouse_id`` what is available there.
+        An empty ``query`` lists the first items (shown as soon as the field gets focus).
         ``role`` (customer/vendor) puts the matching partners first."""
         limit = max(1, min(int(limit or 20), 50))
         query = (query or '').strip()
         if kind == 'product':
-            products = self._search_any_language(
-                'product.product', ['name'], ['default_code', 'barcode'], query,
-                [('type', '=', 'consu')],
-                limit, 'default_code, name, id')
-            return [dict(self._product(p, vendor=role == 'vendor'), sale_price=p.lst_price, cost=p.standard_price) for p in products]
+            goods = [('type', '=', 'consu')]
+            Product = self.env['product.product']
+            # what was scanned or typed in full comes first, whatever else contains the same digits
+            products = Product.search(Domain(goods) & (
+                Domain('barcode', '=', query) | Domain('default_code', '=', query)
+                | Domain('product_uom_ids.barcode', '=', query)), limit=limit) if query else Product
+            products = (products | self._search_any_language(
+                'product.product', ['name'], ['default_code', 'barcode', 'product_uom_ids.barcode'], query,
+                goods, limit, 'default_code, name, id'))[:limit]
+            partner = self._get('res.partner', partner_id, 'partner_id') if partner_id else self.env['res.partner']
+            stock = products
+            if warehouse_id:
+                stock = products.with_context(warehouse_id=self._get('stock.warehouse', warehouse_id, 'warehouse_id').id)
+            available = {p.id: p.free_qty for p in stock}
+            result = []
+            for p in products:
+                data = dict(self._product(p, vendor=role == 'vendor'), sale_price=p.lst_price, cost=p.standard_price,
+                            available=available[p.id], storable=p.is_storable)
+                if partner and role in ('customer', 'vendor'):
+                    quote = self._quote(p, p.uom_id, 1.0, partner, 'purchase' if role == 'vendor' else 'sale')
+                    data['cost' if role == 'vendor' else 'sale_price'] = quote['price_unit']
+                    data['discount'] = quote['discount']
+                result.append(data)
+            return result
         if kind == 'partner':
             order = {'customer': 'customer_rank desc, name', 'vendor': 'supplier_rank desc, name'}.get(role, 'name')
             partners = self._search_any_language(
@@ -590,6 +662,29 @@ class SupplyApi(models.AbstractModel):
                      'expiration_date': self._iso(l.expiration_date)}
                     for l in self.env['stock.lot'].search([('name', 'ilike', query)], limit=limit)]
         raise ApiError('validation_error', _("kind must be product, partner or lot."), 'kind')
+
+    def _quote(self, product, uom, qty, partner, kind):
+        return self.env['supply.order.line']._default_price(product, uom, qty, partner, kind)
+
+    @api.model
+    @api.readonly
+    @endpoint()
+    def price_quote(self, kind, items, partner_id=None, warehouse_id=None):
+        """The price Odoo gives this partner for each ``{product_id, uom_id?, quantity?}``: pricelist (sale) or
+        vendor price, else cost (purchase); with ``warehouse_id``, what is available there too (item's own unit).
+        Same order as ``items``."""
+        if kind not in ('sale', 'purchase'):
+            raise ApiError('validation_error', _("kind must be 'sale' or 'purchase'."), 'kind')
+        partner = self._get('res.partner', partner_id, 'partner_id') if partner_id else self.env['res.partner']
+        warehouse = self._get('stock.warehouse', warehouse_id, 'warehouse_id') if warehouse_id else None
+        result = []
+        for item in (items or [])[:300]:
+            product = self._get('product.product', item.get('product_id'), 'product_id')
+            uom = self.env['uom.uom'].browse(int(item.get('uom_id') or 0)).exists() or product.uom_id
+            quote = self._quote(product, uom, float(item.get('quantity') or 1), partner, kind)
+            available = product.with_context(warehouse_id=warehouse.id).free_qty if warehouse else None
+            result.append(dict(quote, product_id=product.id, uom_id=uom.id, available=available))
+        return result
 
     # ------------------------------------------------------------------
     # app users
@@ -759,8 +854,16 @@ class SupplyApiWarehouse(models.AbstractModel):
                 'lot': {'id': lot.id, 'name': lot.name, 'expiration_date': self._iso(lot.expiration_date)} if lot else None}
 
     def _move(self, move):
+        # the unit the order was written in ("2 cartons"), next to the pieces that are counted
+        line = move.supply_line_id
+        ordered = line.uom_id if line else (move.sale_line_id.product_uom_id or move.purchase_line_id.uom_id)
+        base = move.product_id.uom_id
         return {
-            'id': move.id, 'line_no': move.line_no, 'note': move.line_note or '', 'state': move.state,
+            'id': move.id, 'uom_id': move.uom_id.id,
+            'uom_ratio': move.uom_id._compute_quantity(1, base, round=False),
+            'pack': {'name': ordered.name, 'ratio': ordered._compute_quantity(1, base, round=False)}
+            if ordered and ordered != move.uom_id and ordered._has_common_reference(base) else None,
+            'line_no': move.line_no, 'note': move.line_note or '', 'state': move.state,
             'product': self._product(move.product_id), 'uom': move.uom_id.name,
             'demand': move.product_uom_qty, 'quantity': move.quantity, 'picked': move.picked,
             'entries': [self._entry(l) for l in move.move_line_ids.sorted('id')],
@@ -928,22 +1031,29 @@ class SupplyApiWarehouse(models.AbstractModel):
             raise ApiError('validation_error', _("Nothing was scanned."), 'code')
         moves = picking.move_ids.filtered(lambda m: m.state not in ('done', 'cancel'))
         product = moves.product_id.filtered(lambda p: code in (p.barcode, p.default_code))[:1]
+        scanned_uom = product.uom_id
+        if not product:
+            packaging = moves.product_id.product_uom_ids.filtered(lambda b: b.barcode == code)[:1]
+            product, scanned_uom = packaging.product_id, packaging.uom_id
         outcome, message = 'unknown', _("Nothing found for “%s” on this transfer.", code)
 
         def entries_of(move):
-            return [{'quantity': l.quantity, 'lot_id': l.lot_id.id, 'lot_name': l.lot_name} for l in move.move_line_ids]
+            # what Odoo reserved is a proposal, not a count: counting starts from nothing
+            return [{'quantity': l.quantity, 'lot_id': l.lot_id.id, 'lot_name': l.lot_name}
+                    for l in move.move_line_ids if move.picked or picking.picking_type_code == 'incoming' and (l.lot_id or l.lot_name)]
 
         if product:
             move = moves.filtered(lambda m: m.product_id == product)[:1]
+            added = scanned_uom._compute_quantity(1.0, move.uom_id, round=False)
             if bool(product.tracking) and not product.lot_auto_generate:
                 outcome, message = 'need_lot', _("%s is tracked: scan its lot number.", product.display_name)
             elif not product.tracking:
-                move.quantity = move.quantity + 1
+                move.quantity = (move.quantity if move.picked else 0) + added
                 move.picked = True
                 outcome, message = 'quantity_increased', ''
             else:
                 self._apply_entries(move, [dict(e) for e in entries_of(move) if e['lot_id'] or e['lot_name']]
-                                    + [{'quantity': sum(l.quantity for l in move.move_line_ids if not l.lot_id and not l.lot_name) + 1}])
+                                    + [{'quantity': sum(l.quantity for l in move.move_line_ids if not l.lot_id and not l.lot_name and move.picked) + added}])
                 outcome, message = 'quantity_increased', ''
         else:
             lots = self.env['stock.lot'].search([('name', '=', code), ('product_id', 'in', moves.product_id.ids)])
@@ -983,7 +1093,8 @@ class SupplyApiWarehouse(models.AbstractModel):
         picking = self._editable_picking(id)
         self._require('picking_validate')
         moves = picking.move_ids.filtered(lambda m: m.state not in ('done', 'cancel'))
-        counted = moves.filtered(lambda m: float_compare(m.quantity, 0, precision_digits=4) > 0)
+        # reserved is not counted: only what somebody counted (or filled in) moves
+        counted = moves.filtered(lambda m: m.picked and float_compare(m.quantity, 0, precision_digits=4) > 0)
         if not counted:
             raise ApiError('nothing_to_do', _("Count at least one item before validating."), 'quantity')
         short = counted.filtered(lambda m: float_compare(m.quantity, m.product_uom_qty, precision_digits=4) < 0) \
@@ -991,7 +1102,6 @@ class SupplyApiWarehouse(models.AbstractModel):
         if short and backorder not in ('create', 'none'):
             raise ApiError('validation_error', _("Some quantities are short: choose whether the rest stays open "
                                                  "(backorder) or is dropped."), 'backorder')
-        counted.picked = True
         ctx = {'skip_backorder': True, 'skip_sms': True}
         if backorder == 'none':
             ctx['picking_ids_not_to_backorder'] = picking.ids

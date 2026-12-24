@@ -150,7 +150,7 @@ class SaleOrder(models.Model):
         self.ensure_one()
         return {
             'partner_id': self.partner_id.id, 'company_id': self.company_id.id,
-            'currency_id': self.currency_id.id, 'order_type': 'sale',
+            'currency_id': self.currency_id.id, 'order_type': 'sale', 'warehouse_id': self.warehouse_id.id,
             'supply_ref': self.supply_ref or False,
             'line_ids': [Command.create({
                 'product_id': l.product_id.id, 'qty_requested': l.product_uom_qty,
@@ -198,6 +198,7 @@ class PurchaseOrder(models.Model):
         return {
             'partner_id': self.partner_id.id, 'company_id': self.company_id.id,
             'currency_id': self.currency_id.id, 'order_type': 'purchase',
+            'warehouse_id': self.picking_type_id.warehouse_id.id,
             'supply_ref': self.supply_ref or False,
             'line_ids': [Command.create({
                 'product_id': l.product_id.id, 'qty_requested': l.product_qty,

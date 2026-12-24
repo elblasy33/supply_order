@@ -6,8 +6,8 @@ import { odooData, odooPage } from "@/lib/odoo";
 import { PermissionError } from "@/lib/auth";
 import type { Permission } from "@/lib/permissions";
 import type { Page } from "@/lib/odoo";
-import { canSeePrices, redactInsight, redactOrder, redactProducts } from "@/lib/prices";
-import type { LookupPartner, LookupProduct, OrderSummary, ProductInsight, ScanResult, SupplyOrder } from "@/lib/types";
+import { canSeePrices, redactInsight, redactOrder, redactProducts, redactQuotes } from "@/lib/prices";
+import type { LookupPartner, LookupProduct, OrderSummary, PriceQuote, ProductInsight, ScanResult, SupplyOrder } from "@/lib/types";
 
 const key = z.string().min(8).max(80);
 const id = z.number().int().positive();
@@ -73,11 +73,26 @@ export async function searchOrders(input: {
 
 export async function lookup(
   kind: "product" | "partner" | "lot", query: string, role?: "customer" | "vendor",
+  scope: { partnerId?: number; warehouseId?: number } = {},
 ): Promise<ActionResult<(LookupProduct | LookupPartner)[]>> {
   return guard(null, async (u) => {
-    const rows = await odooData<(LookupProduct | LookupPartner)[]>("lookup", { kind, query, limit: 20, role }, { extUserId: u.extId });
+    const rows = await odooData<(LookupProduct | LookupPartner)[]>("lookup", {
+      kind, query, limit: 20, role, partner_id: scope.partnerId, warehouse_id: scope.warehouseId,
+    }, { extUserId: u.extId });
     return kind === "product" ? redactProducts(rows as LookupProduct[], u.permissions) : rows;
   });
+}
+
+const quoteSchema = z.object({
+  kind: z.enum(["sale", "purchase"]), partner_id: id.optional(), warehouse_id: id.optional(),
+  items: z.array(z.object({ product_id: id, uom_id: id.optional(), quantity: z.number().positive() })).min(1).max(300),
+});
+/** What Odoo charges this partner for these items (pricelist / vendor price), and what the warehouse has free. */
+export async function priceQuote(input: z.input<typeof quoteSchema>): Promise<ActionResult<PriceQuote[]>> {
+  const parsed = quoteSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, code: "validation_error", error: "طلب غير صالح" };
+  return guard(null, async (u) => redactQuotes(
+    await odooData<PriceQuote[]>("price_quote", parsed.data, { extUserId: u.extId }), parsed.data.kind, u.permissions));
 }
 
 /** Cost, list price, stock, vendor prices and last purchase/sale prices of an item — what the user may see. */
@@ -107,6 +122,7 @@ const createSchema = z.object({
   key,
   partner_id: id,
   order_type: z.enum(["sale", "purchase"]),
+  warehouse_id: z.number({ error: "اختر المخزن." }).int().positive("اختر المخزن."),
   supply_ref: z.string().max(120).optional(),
   note: z.string().max(2000).optional(),
   with_taxes: z.boolean().optional(),
@@ -122,6 +138,20 @@ export async function createOrder(input: z.input<typeof createSchema>): Promise<
     if (body.with_taxes && !u.permissions.has("orders.taxes")) throw new PermissionError("ليست لديك صلاحية تغيير الضرائب.");
     return orderCall(u, "order_create", { ...body, lines: body.lines.map((l) => stripPrices(l, may)) }, idem);
   }, "order.create");
+}
+
+const headerSchema = z.object({
+  warehouse_id: id.optional(), ref: z.string().max(120).optional(), note: z.string().max(2000).optional(),
+});
+/** Warehouse, reference and notes of an order. */
+export async function updateOrder(orderId: number, values: z.input<typeof headerSchema>, k: string): Promise<ActionResult<SupplyOrder>> {
+  const parsed = headerSchema.safeParse(values);
+  if (!parsed.success || !key.safeParse(k).success) return { ok: false, code: "validation_error", error: "بيانات غير صالحة." };
+  const { ref, ...rest } = parsed.data;
+  return guard(null, async (u) => {
+    mustEdit(await readOrder(orderId, u.extId), u);
+    return orderCall(u, "order_update", { id: orderId, values: { ...rest, ...(ref !== undefined ? { supply_ref: ref } : {}) } }, k);
+  }, "order.update");
 }
 
 export async function orderFromDocument(model: "sale.order" | "purchase.order", docId: number, k: string): Promise<ActionResult<SupplyOrder>> {

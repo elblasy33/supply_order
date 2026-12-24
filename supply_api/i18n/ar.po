@@ -221,3 +221,27 @@ msgstr "يجب أن يكون model إما 'sale.order' أو 'purchase.order'."
 #: code:addons/supply_api/models/supply_api.py:0
 msgid "order_type must be 'sale' or 'purchase'."
 msgstr "يجب أن يكون order_type إما 'sale' أو 'purchase'."
+
+#. module: supply_api
+#. odoo-python
+#: code:addons/supply_api/models/supply_api.py:0
+msgid "Choose the warehouse."
+msgstr "اختر المخزن."
+
+#. module: supply_api
+#. odoo-python
+#: code:addons/supply_api/models/supply_api.py:0
+msgid "This warehouse belongs to another company."
+msgstr "هذا المخزن يتبع شركة أخرى."
+
+#. module: supply_api
+#. odoo-python
+#: code:addons/supply_api/models/supply_api.py:0
+msgid "Unknown field: %s"
+msgstr "حقل غير معروف: %s"
+
+#. module: supply_api
+#. odoo-python
+#: code:addons/supply_api/models/supply_api.py:0
+msgid "Cancel the open transfer first: it was prepared from the other warehouse."
+msgstr "ألغِ الإذن المفتوح أولاً: فهو مُجهَّز من المخزن الآخر."

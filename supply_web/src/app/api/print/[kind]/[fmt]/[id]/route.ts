@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { OdooError, odooData, odooLang, odooPrint } from "@/lib/odoo";
-import { canSeePrices } from "@/lib/prices";
-import type { SupplyOrder } from "@/lib/types";
+import { canSeePrices, invoiceSide } from "@/lib/prices";
+import type { Invoice, SupplyOrder } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 
 const KINDS = new Set(["quotation", "commercial_bill", "invoice", "advance_delivery", "advance_receipt"]);
@@ -24,7 +24,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ kind: string; 
   try {
     if (advance) {
       if (!canSeePrices(user.permissions, advance)) return new NextResponse(t("ليست لديك صلاحية رؤية الأسعار"), { status: 403 });
-    } else if (kind !== "invoice") {
+    } else if (kind === "invoice") {
+      const invoice = await odooData<Invoice>("invoice_read", { id: rid }, { extUserId: user.odooExtId });
+      if (!canSeePrices(user.permissions, invoiceSide(invoice.kind))) return new NextResponse(t("ليست لديك صلاحية رؤية الأسعار"), { status: 403 });
+    } else {
       // quotations and commercial bills show prices: only for users who may see this order's prices
       const order = await odooData<SupplyOrder>("order_read", { id: rid }, { extUserId: user.odooExtId });
       if (!canSeePrices(user.permissions, order.order_type)) return new NextResponse(t("ليست لديك صلاحية رؤية الأسعار"), { status: 403 });
@@ -39,6 +42,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ kind: string; 
     headers.set("cache-control", "private, no-store");
     return new NextResponse(upstream.body, { status: 200, headers });
   } catch (e) {
+    if (e instanceof OdooError && e.code === "not_found") return new NextResponse(t("المستند غير موجود"), { status: 404 });
     const message = e instanceof OdooError ? e.message : t("تعذّر تحميل المستند.");
     return new NextResponse(message, { status: 502 });
   }

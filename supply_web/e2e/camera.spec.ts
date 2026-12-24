@@ -33,6 +33,7 @@ test("camera counting on a transfer: one count per label, again after it left th
   await page.goto("/orders/new");
   await page.getByPlaceholder("ابحث عن عميل…").fill("النور");
   await page.getByRole("option", { name: /شركة النور/ }).click();
+  await page.getByLabel("المخزن", { exact: true }).selectOption({ label: "المخزن الرئيسي" });
   for (const name of ["شيبس حار", "شيبس جبنة"]) {
     await page.getByPlaceholder(/ابحث عن صنف/).fill(name);
     await page.getByRole("option", { name: new RegExp(name) }).first().click();
@@ -44,8 +45,8 @@ test("camera counting on a transfer: one count per label, again after it left th
   await expect(page).toHaveURL(/\/warehouse\/\d+$/);
   const hot = page.getByRole("spinbutton", { name: "كمية شيبس حار", exact: true });
   const cheese = page.getByRole("spinbutton", { name: "كمية شيبس جبنة", exact: true });
-  await hot.fill("0");
-  await cheese.fill("0");
+  await expect(hot).toHaveValue("0");
+  await expect(cheese).toHaveValue("0");
 
   await page.getByRole("button", { name: "كاميرا الجوال" }).click();
   await expect(page.getByLabel("بث الكاميرا")).toBeVisible();

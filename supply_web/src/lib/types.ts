@@ -3,7 +3,12 @@ export type Uom = { id: number; name: string; ratio: number };
 export type Product = {
   id: number; name: string; barcode: string; code?: string; tracking: "lot" | "serial" | "none"; uom: string;
   uom_id?: number; uoms?: Uom[];
+  /** barcodes of its packagings (carton, box…) and the unit each one stands for */
+  barcodes?: { barcode: string; uom_id: number; uom: string; ratio: number }[];
+  /** false: a service or an item whose stock is not followed */
+  storable?: boolean;
 };
+export type WarehouseRef = { id: number; name: string };
 
 export type SupplyLine = {
   id: number;
@@ -68,6 +73,7 @@ export type OrderSummary = {
   note: string;
   line_count: number;
   linked_supply_id: number | null;
+  warehouse: WarehouseRef | null;
   with_taxes: boolean;
   /** set by the web server when the user may not see this order's prices (they are zeroed) */
   prices_hidden?: boolean;
@@ -148,7 +154,8 @@ export type RebateAccrual = {
   free_goods_order: { id: number; name: string } | null;
 };
 
-export type LookupProduct = Product & { code: string; sale_price: number; cost: number };
+export type LookupProduct = Product & { code: string; sale_price: number; cost: number; discount?: number; available?: number | null };
+export type PriceQuote = { product_id: number; uom_id: number; price_unit: number | null; discount: number | null; available: number | null };
 export type LookupPartner = { id: number; name: string; ref: string; phone: string };
 
 export type PickingKind = "delivery" | "receipt" | "internal";
@@ -168,6 +175,11 @@ export type PickingMove = {
   state: string;
   product: Product;
   uom: string;
+  uom_id: number;
+  /** how many of the item's own unit one counted unit is */
+  uom_ratio: number;
+  /** the unit the order was written in, when it is not the one counted */
+  pack: { name: string; ratio: number } | null;
   demand: number;
   quantity: number;
   picked: boolean;
@@ -280,7 +292,7 @@ export type InvoiceSummary = {
   id: number; name: string; kind: InvoiceKind; state: "draft" | "posted" | "cancel"; payment_state: string;
   partner: Partner; date: string | null; due: string | null; ref: string; origin: string; currency: string;
   amount_untaxed: number; amount_tax: number; amount_total: number; amount_residual: number;
-  supply_order: { id: number; name: string } | null;
+  supply_order: { id: number; name: string } | null; prices_hidden?: boolean;
 };
 export type Invoice = InvoiceSummary & {
   lines: { id: number; product: Product | null; label: string; quantity: number; uom: string; price_unit: number; discount: number; taxes: string[]; subtotal: number; total: number }[];
@@ -297,6 +309,7 @@ export type TradeLine = {
 export type TradeSummary = {
   id: number; name: string; kind: TradeKind; state: string; partner: Partner; date_order: string; currency: string; partner_ref: string;
   note: string; amount_untaxed: number; amount_tax: number; amount_total: number; invoice_status: string; move_status: string;
+  warehouse: WarehouseRef | null;
   with_taxes: boolean; locked: boolean; supply_order: { id: number; name: string } | null; line_count: number; prices_hidden?: boolean;
 };
 export type TradeOrder = TradeSummary & {

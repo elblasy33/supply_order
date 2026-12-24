@@ -1,6 +1,6 @@
 {
     'name': 'Product Tracking Plus',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'category': 'Inventory/Supply Chain',
     'summary': 'Automatic lot numbers, barcode and lot scanning on supply, sales and purchase orders',
     'depends': ['supply_order', 'product_expiry'],

@@ -19,6 +19,7 @@ test("search opens on focus, finds names in either language, units scale the pri
   await expect(page.getByRole("option", { name: /شركة النور/ })).toBeVisible();
   await page.getByRole("option", { name: /شركة النور/ }).click();
 
+  await page.getByLabel("المخزن", { exact: true }).selectOption({ label: "المخزن الرئيسي" });
   const product = page.getByPlaceholder("ابحث عن صنف بالاسم أو الكود أو الباركود…");
   await product.fill("Hot Chips"); // English name of an item shown in Arabic
   await page.getByRole("option", { name: /شيبس حار/ }).click();
@@ -58,9 +59,11 @@ test("return from the order, then a credit note", async ({ page }) => {
   // deliver 10 through the warehouse, then invoice it
   await page.getByRole("button", { name: /تجهيز التسليم/ }).click();
   await page.waitForURL(/\/warehouse\/\d+$/);
+  await page.getByRole("button", { name: "تعبئة كل المطلوب" }).click();
   await page.getByRole("button", { name: /تأكيد/ }).first().click();
   const dlg = page.getByRole("dialog");
   if (await dlg.isVisible().catch(() => false)) await dlg.getByRole("button").filter({ hasText: /تأكيد|متابعة|تابع/ }).first().click();
+  await expect(page.getByText("تم التنفيذ.")).toBeVisible();
   await page.goto("/orders/101");
   await page.getByRole("button", { name: "إنشاء فاتورة من الفعلي" }).click();
   await expect(page.getByText("تم إنشاء الفاتورة من الكميات الفعلية.")).toBeVisible();
@@ -89,8 +92,9 @@ test("transfer between warehouses", async ({ page }) => {
   await login(page, "admin", "secret-pass-1");
   await page.goto("/warehouse");
   await page.locator("a.btn-primary", { hasText: "تحويل بين المخازن" }).click();
-  await expect(page.getByLabel("من مخزن")).toHaveValue("1");
-  await expect(page.getByLabel("إلى مخزن")).toHaveValue("2");
+  await expect(page.getByLabel("من مخزن")).toHaveValue("0"); // nothing chosen in advance
+  await page.getByLabel("من مخزن").selectOption("1");
+  await page.getByLabel("إلى مخزن").selectOption("2");
   await page.getByPlaceholder("ابحث عن صنف بالاسم أو الكود أو الباركود…").click();
   await page.getByRole("option", { name: /شيبس جبنة/ }).click();
   await page.getByLabel("الكمية").fill("7");
@@ -130,6 +134,7 @@ test("sales orders run by Odoo's rules; the search list closes after a pick", as
   await page.goto("/sales/new");
   await page.getByPlaceholder("ابحث عن عميل…").click();
   await page.getByRole("option", { name: /شركة النور/ }).click();
+  await page.getByLabel("المخزن", { exact: true }).selectOption({ label: "المخزن الرئيسي" });
   const product = page.getByPlaceholder("ابحث عن صنف بالاسم أو الكود أو الباركود…");
   await product.click();
   await page.getByRole("option", { name: /شيبس حار/ }).click();
@@ -142,7 +147,7 @@ test("sales orders run by Odoo's rules; the search list closes after a pick", as
   const code = page.getByLabel("مسح باركود صنف أو رقم تشغيلة");
   await code.fill("LOT-A1");
   await code.press("Enter");
-  await expect(page.getByText("LOT-A1")).toBeVisible();
+  await expect(page.getByText("LOT-A1", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "إنشاء عرض السعر" }).click();
   await page.waitForURL(/\/sales\/\d+$/);
   // scanning on the quotation: a barcode raises the quantity

@@ -35,7 +35,7 @@ function strip<T extends Partial<LineIn>>(v: T, may: boolean): T {
 }
 
 const createSchema = z.object({
-  kind: kindSchema, partner_id: id, with_taxes: z.boolean().optional(), partner_ref: z.string().max(120).optional(),
+  kind: kindSchema, partner_id: id, warehouse_id: z.number({ error: "اختر المخزن." }).int().positive("اختر المخزن."), with_taxes: z.boolean().optional(), partner_ref: z.string().max(120).optional(),
   note: z.string().max(2000).optional(), lines: z.array(line).min(1, "أضف صنفاً واحداً على الأقل."),
 });
 
@@ -47,6 +47,15 @@ export async function createTrade(input: z.input<typeof createSchema>, k: string
     const may = canSeePrices(u.permissions, kind);
     return call(u, kind, "trade_create", { ...body, lines: body.lines.map((l) => strip(l, may)) }, k);
   }, `trade.${kind}.create`);
+}
+
+const headerSchema = z.object({ warehouse_id: id.optional(), ref: z.string().max(120).optional(), note: z.string().max(2000).optional() });
+/** Warehouse, reference and notes of a quotation or order. */
+export async function updateTrade(kind: TradeKind, orderId: number, values: z.input<typeof headerSchema>, k: string): Promise<ActionResult<TradeOrder>> {
+  const parsed = headerSchema.safeParse(values);
+  if (!parsed.success || !kindSchema.safeParse(kind).success) return bad("بيانات غير صالحة.");
+  const { ref, ...rest } = parsed.data;
+  return guard(P(kind, "edit"), (u) => call(u, kind, "trade_update", { id: orderId, values: { ...rest, ...(ref !== undefined ? { partner_ref: ref } : {}) } }, k), `trade.${kind}.update`);
 }
 
 export async function tradeLineAdd(kind: TradeKind, orderId: number, values: LineIn, k: string): Promise<ActionResult<TradeOrder>> {

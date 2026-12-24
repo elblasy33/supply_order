@@ -1,6 +1,6 @@
 import "server-only";
 import type { Permission } from "./permissions";
-import type { AdvanceDoc, AdvanceSummary, LookupProduct, OrderSummary, ProductInsight, SupplyOrder, TradeOrder, TradeSummary } from "./types";
+import type { AdvanceDoc, AdvanceSummary, Invoice, InvoiceSummary, LookupProduct, OrderSummary, PriceQuote, ProductInsight, SupplyOrder, TradeOrder, TradeSummary } from "./types";
 
 /**
  * Prices a user may not see never leave the web server: they are zeroed here, and the screen is told
@@ -25,7 +25,21 @@ export function redactOrder<T extends OrderSummary | SupplyOrder>(order: T, perm
 export function redactProducts<T extends LookupProduct>(items: T[], perms: Perms): T[] {
   const sale = perms.has("prices.sale"), cost = perms.has("prices.cost");
   if (sale && cost) return items;
-  return items.map((p) => ({ ...p, sale_price: sale ? p.sale_price : 0, cost: cost ? p.cost : 0 }));
+  return items.map((p) => ({ ...p, sale_price: sale ? p.sale_price : 0, cost: cost ? p.cost : 0, discount: undefined }));
+}
+
+export const invoiceSide = (kind: InvoiceSummary["kind"]) => (kind.startsWith("vendor") ? "purchase" : "sale") as "sale" | "purchase";
+
+export function redactInvoice<T extends InvoiceSummary | Invoice>(invoice: T, perms: Perms): T {
+  if (canSeePrices(perms, invoiceSide(invoice.kind))) return invoice;
+  const out = { ...invoice, prices_hidden: true, amount_untaxed: 0, amount_tax: 0, amount_total: 0, amount_residual: 0 };
+  if ("lines" in out) out.lines = out.lines.map((l) => ({ ...l, price_unit: 0, discount: 0, subtotal: 0, total: 0 }));
+  return out as T;
+}
+
+/** The stock stays (it is not a price); prices only for who may see that kind. */
+export function redactQuotes(quotes: PriceQuote[], kind: "sale" | "purchase", perms: Perms): PriceQuote[] {
+  return canSeePrices(perms, kind) ? quotes : quotes.map((q) => ({ ...q, price_unit: null, discount: null }));
 }
 
 export function redactInsight(data: Omit<ProductInsight, "hidden">, perms: Perms): ProductInsight {

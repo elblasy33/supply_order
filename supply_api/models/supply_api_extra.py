@@ -2,6 +2,8 @@ from odoo import _, api, fields, models
 from odoo.fields import Domain
 from odoo.tools import float_compare
 
+from odoo.addons.supply_order.models.unit_tools import to_whole_units
+
 from .supply_api import ApiError, endpoint
 
 INVOICE_TYPES = {'customer': ('out_invoice', 'out_refund'), 'vendor': ('in_invoice', 'in_refund')}
@@ -111,7 +113,7 @@ class SupplyApiExtra(models.AbstractModel):
             uom = self.env['uom.uom'].browse(int(item.get('uom_id') or 0)).exists() or product.uom_id
             if not uom._has_common_reference(product.uom_id):
                 raise ApiError('validation_error', _("%s cannot be counted in that unit.", product.display_name), 'uom_id')
-            moves.append((0, 0, {'product_id': product.id, 'product_uom_qty': qty, 'uom_id': uom.id,
+            moves.append((0, 0, {'product_id': product.id, 'product_uom_qty': to_whole_units(uom, qty, product.uom_id), 'uom_id': product.uom_id.id,
                                  'location_id': source.lot_stock_id.id, 'location_dest_id': target.lot_stock_id.id}))
         if not moves:
             raise ApiError('validation_error', _("Add at least one item."), 'lines')

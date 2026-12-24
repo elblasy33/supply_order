@@ -35,17 +35,17 @@ class TestSupplyApiExtra(ApiCase):
     # search ---------------------------------------------------------------------------
     def test_03_search_finds_names_in_every_language_and_arabic_variants(self):
         self.env['res.lang']._activate_lang('ar_001')
-        self.chips_hot.with_context(lang='ar_001').name = 'شيبس حار'
+        self.chips_hot.with_context(lang='ar_001').name = 'شيبس حار زقزوقي'  # a name no real database has
         api = self.api(self.sales)
-        found = self.ok(api.with_context(lang='en_US').lookup(kind='product', query='شيبس'))
+        found = self.ok(api.with_context(lang='en_US').lookup(kind='product', query='زقزوقى'))
         self.assertIn(self.chips_hot.id, [p['id'] for p in found])
-        found = self.ok(api.with_context(lang='ar_001').lookup(kind='product', query='Chips Hot'))
+        found = self.ok(api.with_context(lang='ar_001').lookup(kind='product', query=self.chips_hot.with_context(lang='en_US').name))
         self.assertIn(self.chips_hot.id, [p['id'] for p in found])
         ahmed = self.env['res.partner'].create({'name': 'أحمد للتجارة'})
         found = self.ok(api.lookup(kind='partner', query='احمد'))
         self.assertIn(ahmed.id, [p['id'] for p in found])
         self.assertTrue(self.ok(api.lookup(kind='product', query='')), "an empty query lists items")
-        self.assertEqual(self.ok(api.lookup(kind='product', query='100%')), [], "typed wildcards are literal")
+        self.assertEqual(self.ok(api.lookup(kind='product', query='%زقز%')), [], "typed wildcards are literal")
 
     # units ----------------------------------------------------------------------------
     def test_04_items_carry_their_units_and_lines_can_change_unit(self):

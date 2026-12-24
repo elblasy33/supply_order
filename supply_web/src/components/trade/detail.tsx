@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
 import { odooData } from "@/lib/odoo";
 import { attempt } from "@/lib/safe";
+import { warehouseChoices } from "@/lib/warehouses";
 import { redactTrade } from "@/lib/prices";
 import { Badge, ErrorBox, PageHeader, formatDate } from "@/components/ui";
 import type { Permission } from "@/lib/permissions";
@@ -24,6 +25,7 @@ export async function TradeDetail({ kind, params }: { kind: TradeKind; params: P
     return <><PageHeader title={t(L.one)} /><ErrorBox message={loaded.error} /></>;
   }
   const order = redactTrade(loaded.data, user.permissions);
+  const warehouses = await warehouseChoices(user.odooExtId);
   return (
     <>
       <Link href={L.base} className="tap mb-3 inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-ink"><ChevronRight className="size-4 ltr:rotate-180" /> {t(L.title)}</Link>
@@ -33,7 +35,7 @@ export async function TradeDetail({ kind, params }: { kind: TradeKind; params: P
           {order.partner_ref && <span>{t(L.ref)}: <b className="text-ink">{order.partner_ref}</b></span>}<span>{formatDate(order.date_order, true)}</span>
           {order.supply_order && <Link className="font-semibold text-brand-700 hover:underline" href={`/orders/${order.supply_order.id}`}>{order.supply_order.name}</Link>}</span>}
       />
-      <TradeWorkspace order={order} can={[...user.permissions]} />
+      <TradeWorkspace order={order} can={[...user.permissions]} warehouses={warehouses.ok ? warehouses.data : []} />
     </>
   );
 }

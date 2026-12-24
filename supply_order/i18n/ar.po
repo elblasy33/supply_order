@@ -1437,3 +1437,14 @@ msgstr "أمين مخزن"
 #: code:addons/supply_order/models/supply_order.py:0
 msgid "draft"
 msgstr "مسودة"
+
+#. module: supply_order
+#. odoo-python
+#: code:addons/supply_order/models/supply_order.py:0
+msgid "Choose the warehouse of %s first."
+msgstr "اختر مخزن الأمر %s أولاً."
+
+#. module: supply_order
+#: model:ir.model.fields,field_description:supply_order.field_supply_order__warehouse_id
+msgid "Warehouse"
+msgstr "المخزن"

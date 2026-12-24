@@ -8,6 +8,7 @@ import { Badge, ErrorBox, PageHeader, StateBadge, TYPE, formatDate } from "@/com
 import type { SupplyOrder } from "@/lib/types";
 import { OrderWorkspace } from "./workspace";
 import { getT } from "@/lib/i18n/server";
+import { warehouseChoices } from "@/lib/warehouses";
 import { redactOrder } from "@/lib/prices";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -27,6 +28,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   }
   const order = redactOrder(loaded.data, user.permissions);
   const odooUrl = (process.env.ODOO_PUBLIC_URL || process.env.ODOO_URL || "").replace(/\/+$/, "");
+  const warehouses = await warehouseChoices(user.odooExtId);
   return (
     <>
       <Link href="/orders" className="tap mb-3 inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-ink"><ChevronRight className="size-4 ltr:rotate-180" />  {t("أوامر التوريد")}</Link>
@@ -41,7 +43,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </span>
         }
       />
-      <OrderWorkspace order={order} can={[...user.permissions]} odooUrl={odooUrl} />
+      <OrderWorkspace order={order} can={[...user.permissions]} odooUrl={odooUrl} warehouses={warehouses.ok ? warehouses.data : []} />
     </>
   );
 }

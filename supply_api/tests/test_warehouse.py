@@ -128,6 +128,8 @@ class TestSupplyApiWarehouse(ApiCase):
         order, pid = self.deliver_setup()
         api = self.api(self.keeper)
         move_id = self.ok(api.picking_read(id=pid))['moves'][0]['id']
+        self.bad(api.picking_validate(id=pid), 'nothing_to_do')  # reserved by Odoo, counted by nobody
+        self.ok(api.picking_save(id=pid, lines=[{'move_id': move_id, 'quantity': 10}]))
         self.ok(api.picking_validate(id=pid))
         self.assertEqual(self.state_of(order['id'])['lines'][0]['qty_done'], 10)
         self.bad(api.picking_return(id=pid, lines=[{'move_id': move_id, 'quantity': 11}]), 'validation_error')

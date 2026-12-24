@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
+import { TZ } from "@/lib/tz";
 import { getT } from "@/lib/i18n/server";
 import { odooData } from "@/lib/odoo";
 import { attempt } from "@/lib/safe";
@@ -14,7 +15,6 @@ export async function generateMetadata() {
 }
 
 const PERIODS = [7, 30, 90, 365];
-const TZ = process.env.APP_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const t = await getT();

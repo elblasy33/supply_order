@@ -6,6 +6,7 @@ import { odooPage } from "@/lib/odoo";
 import { attempt } from "@/lib/safe";
 import { Badge, Empty, ErrorBox, PageHeader, formatDate, money } from "@/components/ui";
 import type { InvoiceSummary } from "@/lib/types";
+import { redactInvoice } from "@/lib/prices";
 import { getT } from "@/lib/i18n/server";
 import { INVOICE_KIND, INVOICE_STATE, PAYMENT_STATE } from "./labels";
 
@@ -36,7 +37,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   }, { extUserId: user.odooExtId }));
   const head = <PageHeader title={t("الفواتير")} subtitle={t("فواتير العملاء والموردين للاطلاع فقط؛ التعديل يتم في أودو.")} />;
   if (!loaded.ok) return <>{head}<ErrorBox message={loaded.error} /></>;
-  const res = loaded.data;
+  const res = { ...loaded.data, data: loaded.data.data.map((i) => redactInvoice(i, user.permissions)) };
   const pages = Math.max(1, Math.ceil(res.total / PAGE));
   const chip = (field: keyof SP, v: string, text: string, current: string) => (
     <Link key={v} href={href(sp, { [field]: v })} aria-current={current === v ? "true" : undefined}
@@ -66,8 +67,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   <div className="text-xs text-muted">{t(INVOICE_KIND[i.kind])}{i.supply_order && <> · {i.supply_order.name}</>}</div></td>
                 <td className="td">{i.partner.name}</td>
                 <td className="td whitespace-nowrap text-muted">{formatDate(i.date)}</td>
-                <td className="td whitespace-nowrap font-semibold"><span className="num">{money.format(i.amount_total)}</span> <span className="text-xs text-muted">{i.currency}</span></td>
-                <td className="td whitespace-nowrap"><span className="num">{money.format(i.amount_residual)}</span></td>
+                <td className="td whitespace-nowrap font-semibold">{i.prices_hidden ? "—" : <><span className="num">{money.format(i.amount_total)}</span> <span className="text-xs text-muted">{i.currency}</span></>}</td>
+                <td className="td whitespace-nowrap">{i.prices_hidden ? "—" : <span className="num">{money.format(i.amount_residual)}</span>}</td>
                 <td className="td"><div className="flex flex-wrap gap-1">
                   <Badge tone={i.state === "posted" ? "brand" : i.state === "cancel" ? "red" : "slate"}>{t(INVOICE_STATE[i.state])}</Badge>
                   {i.state === "posted" && <Badge tone={i.payment_state === "paid" ? "green" : i.payment_state === "partial" ? "amber" : "slate"}>{t(PAYMENT_STATE[i.payment_state] ?? i.payment_state)}</Badge>}

@@ -1,32 +1,35 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { Barcode, Camera, Loader2, Trash2 } from "lucide-react";
+import { Camera, Loader2, Trash2 } from "lucide-react";
 import { createTrade } from "@/app/actions/trade";
 import { lookup } from "@/app/actions/orders";
 import { CameraScanner, type ScanResult } from "@/components/camera-scanner";
-import { useToast } from "@/components/toast";
+import { ScanInput } from "@/components/scan-input";
+import { StockNote, useLineQuotes } from "@/components/line-pricing";
+import { onlyWarehouse, WarehouseSelect } from "@/components/warehouse-select";
+import { baseUnit, matchProduct, plus, scanQuery, scanTarget } from "@/lib/scan/match";
+import { parseGs1 } from "@/lib/scan/gs1";
 import { unlockAudio } from "@/lib/scan/feedback";
 import { PartnerPicker, ProductPicker } from "@/components/pickers";
 import { convertPrice, InsightButton, Switch, UnitSelect } from "@/components/order-bits";
 import { useAction } from "@/components/use-action";
 import { Field, money } from "@/components/ui";
-import type { LookupLot, LookupPartner, LookupProduct, TradeKind, Uom } from "@/lib/types";
+import type { LookupLot, LookupPartner, LookupProduct, TradeKind, Uom, WarehouseRef } from "@/lib/types";
 import { useT } from "@/lib/i18n/client";
 import { TRADE } from "./labels";
 
-type Row = { product: LookupProduct; qty: string; price: string; disc: string; uom?: Uom; lot?: { id?: number; name: string } };
-const rowKey = (r: Row) => `${r.product.id}:${r.lot?.name ?? ""}`;
-const baseUnit = (p: LookupProduct) => p.uoms?.find((u) => u.id === p.uom_id) ?? p.uoms?.[0];
+type Row = { key: string; product: LookupProduct; qty: string; price: string; disc: string; uom?: Uom; lot?: { id?: number; name: string }; priceEdited?: boolean; available?: number };
 
-export function TradeNewForm({ kind, can }: { kind: TradeKind; can: string[] }) {
+export function TradeNewForm({ kind, can, warehouses }: { kind: TradeKind; can: string[]; warehouses: WarehouseRef[] }) {
   const t = useT();
   const L = TRADE[kind];
   const router = useRouter();
   const { run, busy } = useAction();
   const [partner, setPartner] = useState<LookupPartner | null>(null);
+  const [warehouse, setWarehouse] = useState(onlyWarehouse(warehouses));
   const [ref, setRef] = useState("");
   const [note, setNote] = useState("");
   const [withTaxes, setWithTaxes] = useState(false);
@@ -35,71 +38,83 @@ export function TradeNewForm({ kind, can }: { kind: TradeKind; can: string[] }) 
   const seePrice = can.includes(kind === "sale" ? "prices.sale" : "prices.cost");
   const seeInfo = can.includes("prices.cost") || can.includes("prices.sale");
 
-  const { push } = useToast();
-  const [code, setCode] = useState("");
-  const [scanning, setScanning] = useState(false);
   const [camera, setCamera] = useState(false);
 
-  function add(p: LookupProduct, lot?: { id?: number; name: string }) {
-    setRows((rs) => {
-      // a lot fills the row of its item still without a lot; otherwise one row per item and lot
-      if (lot) {
-        const free = rs.findIndex((r) => r.product.id === p.id && !r.lot && p.tracking !== "none");
-        if (free >= 0) return rs.map((r, j) => (j === free ? { ...r, lot } : r));
-      }
-      const i = rs.findIndex((r) => r.product.id === p.id && (r.lot?.name ?? "") === (lot?.name ?? ""));
-      if (i >= 0) {
-        if (lot && p.tracking === "serial") return rs;
-        return rs.map((r, j) => (j === i ? { ...r, qty: String(Number(r.qty) + 1) } : r));
-      }
-      return [...rs, { product: p, qty: "1", price: String(p[L.priceKey]), disc: "0", uom: baseUnit(p), lot }];
-    });
+  type Hit = { product: LookupProduct; uom?: Uom; lot?: { id?: number; name: string } };
+  /** The rows after one more unit of an item, or the next lot of it. */
+  function withHit(rs: Row[], { product: p, uom = baseUnit(p), lot }: Hit): Row[] {
+    // a lot fills the row of its item still without a lot; otherwise one row per item, unit and lot
+    if (lot) {
+      const free = rs.findIndex((r) => r.product.id === p.id && !r.lot && p.tracking !== "none");
+      if (free >= 0) return rs.map((r, j) => (j === free ? { ...r, lot } : r));
+    }
+    const hit = scanTarget(rs, p.id, uom, (r) => (r.lot?.name ?? "") === (lot?.name ?? ""));
+    if (hit.index >= 0) {
+      if (lot && p.tracking === "serial") return rs;
+      return rs.map((r, j) => (j === hit.index ? { ...r, qty: plus(r.qty, hit.add) } : r));
+    }
+    return [...rs, { key: crypto.randomUUID(), product: p, qty: "1", price: String(convertPrice(p[L.priceKey], baseUnit(p), uom)), disc: "0", uom, lot }];
   }
+  const add = (hit: Hit) => setRows((rs) => withHit(rs, hit));
 
-  // a code is an item barcode/code, or a lot number; on a purchase an unknown code after a tracked item is its new lot
-  const known = useRef(new Map<string, { product: LookupProduct; lot?: { id?: number; name: string } }>());
-  type Hit = { product: LookupProduct; lot?: { id?: number; name: string } };
-  async function resolve(c: string): Promise<Hit | null> {
+  useLineQuotes({
+    kind, partnerId: partner?.id, warehouseId: Number(warehouse) || undefined, rows,
+    apply: (quoteOf) => setRows((rs) => rs.map((r) => ({ ...r, ...quoteOf(r) }))),
+  });
+
+  // a code is an item, a packaging or a lot number; on a purchase an unknown code after a tracked item is its new lot
+  const known = useRef(new Map<string, Hit>());
+  async function resolve(c: string): Promise<Hit | null | { error: string }> {
     const hit = known.current.get(c);
     if (hit) return hit;
-    const res = await lookup("product", c, L.role);
-    const found = res.ok ? (res.data as LookupProduct[]).filter((p) => p.barcode === c || p.code === c) : [];
-    if (found.length === 1) { const v: Hit = { product: found[0] }; known.current.set(c, v); return v; }
+    const gs1 = parseGs1(c);
+    const res = await lookup("product", scanQuery(c), L.role);
+    if (!res.ok) return { error: res.error };
+    const found = matchProduct(res.data as LookupProduct[], c);
+    if (found) {
+      const name = gs1?.serial ?? gs1?.lot;
+      if (!name || found.product.tracking === "none") { known.current.set(c, found); return found; }
+      const own = await lookup("lot", name);
+      const lot = own.ok ? (own.data as unknown as LookupLot[]).find((l) => l.name === name && l.product.id === found.product.id) : undefined;
+      if (lot) return { ...found, lot: { id: lot.id, name } };
+      return kind === "purchase" ? { ...found, lot: { name } } : found;
+    }
     const lots = await lookup("lot", c);
-    const exact = lots.ok ? (lots.data as unknown as LookupLot[]).filter((l) => l.name === c) : [];
+    if (!lots.ok) return { error: lots.error };
+    const exact = (lots.data as unknown as LookupLot[]).filter((l) => l.name === c);
     if (exact.length === 1) {
-      const pr = await lookup("product", exact[0].product.code || exact[0].product.name, L.role);
+      const pr = await lookup("product", exact[0].product.barcode || exact[0].product.code || exact[0].product.name, L.role);
       const product = pr.ok ? (pr.data as LookupProduct[]).find((p) => p.id === exact[0].product.id) : undefined;
       if (product) return { product, lot: { id: exact[0].id, name: exact[0].name } };
     }
     return null;
   }
+  const rowsRef = useRef(rows);
+  useEffect(() => { rowsRef.current = rows; }, [rows]);
   async function scanned(c: string): Promise<ScanResult> {
     const hit = await resolve(c);
-    if (hit) { add(hit.product, hit.lot); return { kind: "ok", message: `${hit.product.name}${hit.lot ? ` — ${hit.lot.name}` : " +1"}` }; }
-    if (kind === "purchase") {
-      const pending = [...rows].reverse().find((r) => r.product.tracking !== "none" && !r.lot);
-      if (pending) { setRows((rs) => rs.map((r) => (r === pending ? { ...r, lot: { name: c } } : r))); return { kind: "ok", message: t(`سُجّل رقم التشغيلة الجديد — ${c}`) }; }
+    if (hit && "error" in hit) return { kind: "error", message: t(hit.error) };
+    if (hit) {
+      if (hit.lot && hit.product.tracking === "serial" && rowsRef.current.some((r) => r.product.id === hit.product.id && r.lot?.name === hit.lot!.name)) {
+        return { kind: "dup", message: t("الرقم التسلسلي {0} مُسح من قبل", { 0: hit.lot.name }) };
+      }
+      add(hit);
+      return { kind: "ok", message: `${hit.product.name}${hit.lot ? ` — ${hit.lot.name}` : ` +1 ${(hit.uom ?? baseUnit(hit.product))?.name ?? ""}`}`.trim() };
     }
-    return { kind: "error", message: t(`لا يوجد صنف أو تشغيلة بهذا الكود: ${c}`) };
-  }
-  async function scanCode() {
-    const c = code.trim();
-    if (!c) return;
-    setScanning(true);
-    const r = await scanned(c);
-    setScanning(false);
-    setCode("");
-    if (r.kind === "error") push("error", r.message);
+    if (kind === "purchase") {
+      const pending = [...rowsRef.current].reverse().find((r) => r.product.tracking !== "none" && !r.lot);
+      if (pending) { setRows((rs) => rs.map((r) => (r.key === pending.key ? { ...r, lot: { name: c } } : r))); return { kind: "ok", message: t("سُجّل رقم التشغيلة الجديد — {0}", { 0: c }) }; }
+    }
+    return { kind: "error", message: t("لا يوجد صنف أو تشغيلة بهذا الكود: {0}", { 0: c }) };
   }
   const setRow = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const total = rows.reduce((s, r) => s + Number(r.qty) * Number(r.price) * (1 - Number(r.disc) / 100), 0);
-  const valid = !!partner && rows.length > 0 && rows.every((r) => Number(r.qty) > 0);
+  const valid = !!partner && !!warehouse && rows.length > 0 && rows.every((r) => Number(r.qty) > 0);
 
   async function submit() {
     if (!partner) return;
     const res = await run(`trade-new-${intent}`, (k) => createTrade({
-      kind, partner_id: partner.id, with_taxes: withTaxes, partner_ref: ref.trim() || undefined, note: note.trim() || undefined,
+      kind, partner_id: partner.id, warehouse_id: Number(warehouse), with_taxes: withTaxes, partner_ref: ref.trim() || undefined, note: note.trim() || undefined,
       lines: rows.map((r) => ({
         product_id: r.product.id, quantity: Number(r.qty), uom_id: r.uom?.id,
         ...(r.lot?.id ? { lot_id: r.lot.id } : r.lot ? { lot_name: r.lot.name } : {}),
@@ -122,6 +137,7 @@ export function TradeNewForm({ kind, can }: { kind: TradeKind; can: string[] }) 
                 </div>
               ) : <PartnerPicker role={L.role} onPick={setPartner} placeholder={t(L.partnerPh)} />}
             </div>
+            <WarehouseSelect warehouses={warehouses} value={warehouse} onChange={setWarehouse} />
             <Field label={t(L.ref)}><input className="input" value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
             {can.includes("orders.taxes") && (
               <div className="md:col-span-2">
@@ -136,14 +152,9 @@ export function TradeNewForm({ kind, can }: { kind: TradeKind; can: string[] }) 
         <section className="card overflow-hidden">
           <div className="border-b border-line p-5">
             <h2 className="mb-3 font-extrabold">{t("الأصناف")}</h2>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <ProductPicker role={L.role} onPick={(p) => add(p)} clearOnPick />
-              <div className="relative">
-                <Barcode className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-                <input dir="ltr" className="input ps-9 font-mono" placeholder={t("أو امسح باركود/تشغيلة ثم Enter")} value={code} disabled={scanning}
-                  aria-label={t("مسح باركود صنف أو رقم تشغيلة")} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); scanCode(); } }} />
-                {scanning && <Loader2 className="absolute end-3 top-1/2 size-4 -translate-y-1/2 animate-spin" />}
-              </div>
+            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+              <ProductPicker role={L.role} onPick={(p) => add({ product: p })} clearOnPick partnerId={partner?.id} warehouseId={Number(warehouse) || undefined} priceKey={seePrice ? L.priceKey : undefined} />
+              <ScanInput label={t("مسح باركود صنف أو رقم تشغيلة")} placeholder={t("أو امسح باركود/تشغيلة ثم Enter")} onScan={scanned} />
             </div>
             <button type="button" className={clsx("btn-secondary mt-3", camera && "border-brand-500 text-brand-700")} aria-pressed={camera}
               onClick={() => { unlockAudio(); setCamera((v) => !v); }}><Camera className="size-4" /> {t("مسح بكاميرا الجوال")}</button>
@@ -154,16 +165,17 @@ export function TradeNewForm({ kind, can }: { kind: TradeKind; can: string[] }) 
               <thead className="bg-canvas/60"><tr><th className="th">{t("الصنف")}</th><th className="th w-28">{t("الكمية")}</th><th className="th w-40">{t("الوحدة")}</th>
                 {seePrice && <><th className="th w-32">{t("السعر")}</th><th className="th w-24">{t("خصم %")}</th></>}<th className="th w-20" /></tr></thead>
               <tbody className="divide-y divide-line">{rows.map((r, i) => (
-                <tr key={rowKey(r)}>
-                  <td className="td font-bold">{r.product.name}<div className="num text-xs font-normal text-muted">{r.product.code}</div>
+                <tr key={r.key}>
+                  <td className="td min-w-48 font-bold">{r.product.name}{r.product.code && !r.product.name.includes(r.product.code) && <div className="num text-xs font-normal text-muted">{r.product.code}</div>}
                     {r.lot && <div className="text-xs font-normal text-muted">{r.lot.id ? t("تشغيلة") : t("تشغيلة جديدة")} <span className="num font-semibold text-ink">{r.lot.name}</span></div>}
-                    {!r.lot && r.product.tracking !== "none" && <div className="text-xs font-normal text-amber-700">{t("صنف بتتبع: امسح رقم التشغيلة لتحديدها (اختياري)")}</div>}</td>
+                    {!r.lot && r.product.tracking !== "none" && <div className="text-xs font-normal text-amber-700">{t("صنف بتتبع: امسح رقم التشغيلة لتحديدها (اختياري)")}</div>}
+                    {kind === "sale" && <StockNote row={r} rows={rows} />}</td>
                   <td className="td"><input aria-label={t("الكمية")} className="input num" type="number" min={0} step="any" value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} /></td>
                   <td className="td"><UnitSelect label={t("الوحدة")} uoms={r.product.uoms} value={r.uom?.id}
                     onChange={(u) => setRow(i, { uom: u, price: String(convertPrice(Number(r.price), r.uom, u)) })} /></td>
                   {seePrice && <>
-                    <td className="td"><input aria-label={t("السعر")} className="input num" type="number" min={0} step="any" value={r.price} onChange={(e) => setRow(i, { price: e.target.value })} /></td>
-                    <td className="td"><input aria-label={t("خصم %")} className="input num" type="number" min={0} max={100} step="any" value={r.disc} onChange={(e) => setRow(i, { disc: e.target.value })} /></td>
+                    <td className="td"><input aria-label={t("السعر")} className="input num" type="number" min={0} step="any" value={r.price} onChange={(e) => setRow(i, { price: e.target.value, priceEdited: true })} /></td>
+                    <td className="td"><input aria-label={t("خصم %")} className="input num" type="number" min={0} max={100} step="any" value={r.disc} onChange={(e) => setRow(i, { disc: e.target.value, priceEdited: true })} /></td>
                   </>}
                   <td className="td"><div className="flex items-center gap-0.5">
                     {seeInfo && <InsightButton compact productId={r.product.id} partnerId={partner?.id} />}

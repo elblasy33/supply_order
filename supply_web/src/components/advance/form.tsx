@@ -3,11 +3,14 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { Barcode, Camera, Loader2, Trash2 } from "lucide-react";
+import { Camera, Loader2, Trash2 } from "lucide-react";
 import { saveAdvance } from "@/app/actions/advance";
 import { lookup } from "@/app/actions/orders";
 import { CameraScanner, type ScanResult } from "@/components/camera-scanner";
-import { useToast } from "@/components/toast";
+import { ScanInput } from "@/components/scan-input";
+import { StockNote, useLineQuotes } from "@/components/line-pricing";
+import { onlyWarehouse, WarehouseSelect } from "@/components/warehouse-select";
+import { baseUnit, matchProduct, plus, scanQuery, scanTarget } from "@/lib/scan/match";
 import { unlockAudio } from "@/lib/scan/feedback";
 import { PartnerPicker, ProductPicker } from "@/components/pickers";
 import { convertPrice, InsightButton, Switch, UnitSelect } from "@/components/order-bits";
@@ -17,7 +20,7 @@ import type { AdvanceDoc, AdvanceKind, AdvanceOptions, LookupProduct, Product, U
 import { useT } from "@/lib/i18n/client";
 import { ADVANCE } from "./labels";
 
-type Row = { key: string; id?: number; product: Product; qty: string; price: string; disc: string; uom?: Uom };
+type Row = { key: string; id?: number; product: Product; qty: string; price: string; disc: string; uom?: Uom; priceEdited?: boolean; available?: number };
 const unitOf = (p: Product, id?: number) => p.uoms?.find((u) => u.id === (id ?? p.uom_id)) ?? p.uoms?.[0];
 
 /** New pre-delivery / pre-receipt, or the edition of a draft (`doc`). */
@@ -28,11 +31,10 @@ export function AdvanceForm({ kind, can, options, today, doc, onClose }: {
   const L = ADVANCE[kind];
   const router = useRouter();
   const { run, busy } = useAction();
-  const { push } = useToast();
   const [intent] = useState(() => crypto.randomUUID());
   const [partner, setPartner] = useState<{ id: number; name: string } | null>(doc?.partner ?? null);
   // several warehouses: ask, a wrong default would move the wrong stock
-  const [warehouse, setWarehouse] = useState(String(doc?.warehouse.id ?? (options.warehouses.length === 1 ? options.warehouses[0].id : "")));
+  const [warehouse, setWarehouse] = useState(doc ? String(doc.warehouse.id) : onlyWarehouse(options.warehouses));
   const [date, setDate] = useState(doc?.date ?? today);
   const [note, setNote] = useState(doc?.note ?? "");
   const [withTaxes, setWithTaxes] = useState(doc?.with_taxes ?? false);
@@ -42,41 +44,36 @@ export function AdvanceForm({ kind, can, options, today, doc, onClose }: {
   const [promos, setPromos] = useState(doc?.apply_promotions ?? true);
   const [codes, setCodes] = useState(doc?.coupon_codes ?? "");
   const [rows, setRows] = useState<Row[]>(() => (doc?.lines ?? []).map((l) => ({
-    key: String(l.id), id: l.id, product: l.product, qty: String(l.quantity), price: String(l.price_unit), disc: String(l.discount), uom: unitOf(l.product, l.uom_id),
+    key: String(l.id), id: l.id, product: l.product, qty: String(l.quantity), price: String(l.price_unit), disc: String(l.discount), uom: unitOf(l.product, l.uom_id), priceEdited: true,
   })));
-  const [code, setCode] = useState("");
-  const [scanning, setScanning] = useState(false);
   const [camera, setCamera] = useState(false);
-  const known = useRef(new Map<string, LookupProduct>());
+  const known = useRef(new Map<string, { product: LookupProduct; uom?: Uom }>());
   const seePrice = can.includes(kind === "delivery" ? "prices.sale" : "prices.cost");
   const seeInfo = can.includes("prices.cost") || can.includes("prices.sale");
 
-  function add(p: LookupProduct) {
-    setRows((rs) => rs.some((r) => r.product.id === p.id)
-      ? rs.map((r) => (r.product.id === p.id ? { ...r, qty: String(Number(r.qty) + 1) } : r))
-      : [...rs, { key: `n${p.id}`, product: p, qty: "1", price: String(p[L.priceKey]), disc: "0", uom: unitOf(p) }]);
+  function add(p: LookupProduct, uom = baseUnit(p)) {
+    setRows((rs) => {
+      const hit = scanTarget(rs, p.id, uom);
+      if (hit.index >= 0) return rs.map((r, j) => (j === hit.index ? { ...r, qty: plus(r.qty, hit.add) } : r));
+      return [...rs, { key: crypto.randomUUID(), product: p, qty: "1", price: String(convertPrice(p[L.priceKey], baseUnit(p), uom)), disc: "0", uom }];
+    });
   }
+  useLineQuotes({
+    kind: kind === "delivery" ? "sale" : "purchase", partnerId: partner?.id, warehouseId: Number(warehouse) || undefined, rows,
+    apply: (quoteOf) => setRows((rs) => rs.map((r) => ({ ...r, ...quoteOf(r) }))),
+  });
   async function scanned(c: string): Promise<ScanResult> {
-    let p = known.current.get(c);
-    if (!p) {
-      const res = await lookup("product", c, L.role);
+    let hit = known.current.get(c);
+    if (!hit) {
+      const res = await lookup("product", scanQuery(c), L.role);
       if (!res.ok) return { kind: "error", message: t(res.error) };
-      const found = (res.data as LookupProduct[]).filter((x) => x.barcode === c || x.code === c);
-      if (found.length !== 1) return { kind: "error", message: t(`لا يوجد صنف بهذا الكود: ${c}`) };
-      p = found[0];
-      known.current.set(c, p);
+      const found = matchProduct(res.data as LookupProduct[], c);
+      if (!found) return { kind: "error", message: t("لا يوجد صنف بهذا الكود: {0}", { 0: c }) };
+      hit = found;
+      known.current.set(c, hit);
     }
-    add(p);
-    return { kind: "ok", message: `${p.name} +1` };
-  }
-  async function scanCode() {
-    const c = code.trim();
-    if (!c || scanning) return;
-    setScanning(true);
-    const r = await scanned(c);
-    setScanning(false);
-    setCode("");
-    if (r.kind === "error") push("error", r.message);
+    add(hit.product, hit.uom);
+    return { kind: "ok", message: `${hit.product.name} +1 ${hit.uom?.name ?? ""}`.trim() };
   }
 
   const setRow = (key: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -116,12 +113,7 @@ export function AdvanceForm({ kind, can, options, today, doc, onClose }: {
                 </div>
               ) : <PartnerPicker role={L.role} onPick={setPartner} placeholder={t(L.partnerPh)} />}
             </div>
-            <Field label={t("المخزن")}>
-              <select aria-label={t("المخزن")} className="input" value={warehouse} onChange={(e) => setWarehouse(e.target.value)}>
-                <option value="">{t("اختر المخزن…")}</option>
-                {options.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </select>
-            </Field>
+            <WarehouseSelect warehouses={options.warehouses} value={warehouse} onChange={setWarehouse} />
             <Field label={t("التاريخ")}><input className="input num" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
             {can.includes("orders.taxes") && (
               <div className="self-end"><Switch checked={withTaxes} onChange={setWithTaxes} label={withTaxes ? t("بضرائب") : t("بدون ضرائب")} /></div>
@@ -133,14 +125,9 @@ export function AdvanceForm({ kind, can, options, today, doc, onClose }: {
         <section className="card">
           <div className="border-b border-line p-5">
             <h2 className="mb-3 font-extrabold">{t("الأصناف")}</h2>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <ProductPicker role={L.role} onPick={add} clearOnPick />
-              <div className="relative">
-                <Barcode className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-                <input dir="ltr" className="input ps-9 font-mono" placeholder={t("أو امسح الباركود ثم Enter")} value={code} disabled={scanning}
-                  aria-label={t("مسح باركود صنف")} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); scanCode(); } }} />
-                {scanning && <Loader2 className="absolute end-3 top-1/2 size-4 -translate-y-1/2 animate-spin" />}
-              </div>
+            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+              <ProductPicker role={L.role} onPick={(p) => add(p)} clearOnPick partnerId={partner?.id} warehouseId={Number(warehouse) || undefined} priceKey={seePrice ? L.priceKey : undefined} />
+              <ScanInput label={t("مسح باركود صنف")} placeholder={t("أو امسح الباركود ثم Enter")} onScan={scanned} />
             </div>
             <button type="button" className={clsx("btn-secondary mt-3", camera && "border-brand-500 text-brand-700")} aria-pressed={camera}
               onClick={() => { unlockAudio(); setCamera((v) => !v); }}><Camera className="size-4" /> {t("مسح بكاميرا الجوال")}</button>
@@ -152,13 +139,13 @@ export function AdvanceForm({ kind, can, options, today, doc, onClose }: {
                 {seePrice && <><th className="th w-32">{t("السعر")}</th><th className="th w-24">{t("خصم %")}</th></>}<th className="th w-20" /></tr></thead>
               <tbody className="divide-y divide-line">{rows.map((r) => (
                 <tr key={r.key}>
-                  <td className="td font-bold">{r.product.name}<div className="num text-xs font-normal text-muted">{r.product.code}</div></td>
+                  <td className="td min-w-48 font-bold">{r.product.name}{r.product.code && !r.product.name.includes(r.product.code) && <div className="num text-xs font-normal text-muted">{r.product.code}</div>}{kind === "delivery" && <StockNote row={r} rows={rows} />}</td>
                   <td className="td"><input aria-label={t("الكمية")} className="input num" type="number" min={0} step="any" value={r.qty} onChange={(e) => setRow(r.key, { qty: e.target.value })} /></td>
                   <td className="td"><UnitSelect label={t("الوحدة")} uoms={r.product.uoms} value={r.uom?.id}
                     onChange={(u) => setRow(r.key, { uom: u, price: String(convertPrice(Number(r.price), r.uom, u)) })} /></td>
                   {seePrice && <>
-                    <td className="td"><input aria-label={t("السعر")} className="input num" type="number" min={0} step="any" value={r.price} onChange={(e) => setRow(r.key, { price: e.target.value })} /></td>
-                    <td className="td"><input aria-label={t("خصم %")} className="input num" type="number" min={0} max={100} step="any" value={r.disc} onChange={(e) => setRow(r.key, { disc: e.target.value })} /></td>
+                    <td className="td"><input aria-label={t("السعر")} className="input num" type="number" min={0} step="any" value={r.price} onChange={(e) => setRow(r.key, { price: e.target.value, priceEdited: true })} /></td>
+                    <td className="td"><input aria-label={t("خصم %")} className="input num" type="number" min={0} max={100} step="any" value={r.disc} onChange={(e) => setRow(r.key, { disc: e.target.value, priceEdited: true })} /></td>
                   </>}
                   <td className="td"><div className="flex items-center gap-0.5">
                     {seeInfo && <InsightButton compact productId={r.product.id} partnerId={partner?.id} />}

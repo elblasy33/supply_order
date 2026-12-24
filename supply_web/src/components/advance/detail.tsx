@@ -8,12 +8,12 @@ import { redactAdvance } from "@/lib/prices";
 import { Badge, ErrorBox, PageHeader, formatDate } from "@/components/ui";
 import type { Permission } from "@/lib/permissions";
 import type { AdvanceDoc, AdvanceKind, AdvanceOptions } from "@/lib/types";
+import { today } from "@/lib/tz";
 import { getT } from "@/lib/i18n/server";
 import { AdvanceForm } from "./form";
 import { ADVANCE, ADVANCE_STATE } from "./labels";
 import { AdvanceWorkspace } from "./workspace";
 
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: process.env.APP_TZ || "Africa/Cairo" }).format(new Date());
 
 export async function AdvanceNew({ kind }: { kind: AdvanceKind }) {
   const t = await getT();

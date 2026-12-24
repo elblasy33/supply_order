@@ -2,6 +2,8 @@ from odoo import api, Command, fields, models, _
 from odoo.exceptions import UserError
 from odoo.tools import float_compare, float_is_zero
 
+from .unit_tools import to_whole_units
+
 
 class SupplyOrder(models.Model):
     _name = 'supply.order'
@@ -26,6 +28,10 @@ class SupplyOrder(models.Model):
         compute='_compute_fulfillment', store=True)
     partner_id = fields.Many2one('res.partner', string='Partner', required=True, tracking=True, check_company=True)
     company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company, index=True)
+    warehouse_id = fields.Many2one(
+        'stock.warehouse', string='Warehouse', check_company=True, tracking=True,
+        default=lambda self: self._default_warehouse(),
+        help="Where the goods leave from (sale) or arrive (purchase). With several warehouses it must be chosen.")
     currency_id = fields.Many2one('res.currency', default=lambda self: self.env.company.currency_id, required=True)
     date_order = fields.Datetime(default=fields.Datetime.now, required=True)
     note = fields.Text()
@@ -122,12 +128,26 @@ class SupplyOrder(models.Model):
             'ext_user_id': ext.id,
         })
 
+    @api.model
+    def _default_warehouse(self):
+        """The company's only warehouse; with several of them nobody guesses: the user chooses."""
+        warehouses = self.env['stock.warehouse'].search([('company_id', '=', self.env.company.id)], limit=2)
+        return warehouses if len(warehouses) == 1 else self.env['stock.warehouse']
+
     def _get_warehouse(self):
         self.ensure_one()
-        wh = self.env['stock.warehouse'].search([('company_id', '=', self.company_id.id)], limit=1)
-        if not wh:
+        if self.warehouse_id:
+            return self.warehouse_id
+        # orders older than the warehouse field: the one their transfers already use
+        used = self.picking_ids.filtered(lambda p: p.state != 'cancel').picking_type_id.warehouse_id
+        if len(used) == 1:
+            return used
+        warehouses = self.env['stock.warehouse'].search([('company_id', '=', self.company_id.id)], limit=2)
+        if not warehouses:
             raise UserError(_("No warehouse found for company %s.", self.company_id.name))
-        return wh
+        if len(warehouses) > 1:
+            raise UserError(_("Choose the warehouse of %s first.", self.name))
+        return warehouses
 
     def _get_delivery_rule(self, warehouse):
         """Pull rule of the delivery route: moves must carry it for Odoo to count them as the
@@ -145,6 +165,7 @@ class SupplyOrder(models.Model):
                 raise UserError(_("Only draft orders can be confirmed."))
             if not order.line_ids:
                 raise UserError(_("Add at least one line before confirming."))
+            order.warehouse_id = order._get_warehouse()
             order.state = 'confirmed'
             for line in order.line_ids:
                 line.with_context(supply_internal=True, skip_auto_plan=True).qty_initial = line.qty_requested
@@ -286,10 +307,13 @@ class SupplyOrder(models.Model):
             qty = line.qty_unplanned
             if float_compare(qty, 0, precision_digits=4) <= 0:
                 continue
+            # moves are in the item's own unit, as Odoo does for sales and purchase orders: a carton can then
+            # be delivered in part and counted piece by piece without rounding
+            base = line.product_id.uom_id
             vals = {
                 'product_id': line.product_id.id,
-                'product_uom_qty': qty,
-                'uom_id': line.uom_id.id,
+                'product_uom_qty': to_whole_units(line.uom_id, qty, base),
+                'uom_id': base.id,
                 'location_id': src.id,
                 'location_dest_id': dest.id,
                 'supply_line_id': line.id,
@@ -379,12 +403,14 @@ class SupplyOrder(models.Model):
                 if float_compare(left_line, 0, precision_digits=4) <= 0:
                     continue
                 returned = sum(move.returned_move_ids.filtered(lambda r: r.state == 'done').mapped('quantity'))
-                avail = move.uom_id._compute_quantity(move.quantity - returned, line.uom_id)
+                avail = move.uom_id._compute_quantity(move.quantity - returned, line.uom_id, round=False)
                 qty = min(avail, left_line)
                 if float_compare(qty, 0, precision_digits=4) <= 0:
                     continue
-                take[move] = line.uom_id._compute_quantity(qty, move.uom_id)
                 wanted[line] = left_line - qty
+                in_move = to_whole_units(line.uom_id, qty, move.uom_id)
+                if float_compare(in_move, 0, precision_digits=4) > 0:
+                    take[move] = in_move
             if not take:
                 continue
             ret = picking._create_return()
@@ -452,18 +478,17 @@ class SupplyOrder(models.Model):
     def _link_moves_to_document_lines(self, field):
         """Point the supply moves to the sale/purchase line created from the same supply line."""
         for order in self:
-            wh = order._get_warehouse()
-            rule = order._get_delivery_rule(wh)
             for line in order.line_ids:
                 doc_line = line[field]
                 moves = line.move_ids.filtered(
                     lambda m: m.state != 'cancel' and m.product_id == doc_line.product_id)
                 if not moves or not doc_line:
                     continue
-                vals = {field: doc_line.id}
+                moves.write({field: doc_line.id})
                 if field == 'sale_line_id':
-                    vals.update(rule_id=rule.id, warehouse_id=wh.id)
-                moves.write(vals)
+                    for wh in moves.picking_type_id.warehouse_id:
+                        moves.filtered(lambda m: m.picking_type_id.warehouse_id == wh).write(
+                            {'rule_id': order._get_delivery_rule(wh).id, 'warehouse_id': wh.id})
 
     def action_create_sale_order(self):
         self.ensure_one()
@@ -471,6 +496,7 @@ class SupplyOrder(models.Model):
             raise UserError(_("Only customer supply orders can create a sales order."))
         so = self.env['sale.order'].create({
             'partner_id': self.partner_id.id,
+            'warehouse_id': self._get_warehouse().id,
             'company_id': self.company_id.id,
             'supply_order_id': self.id,
             'origin': self.name,
@@ -498,6 +524,7 @@ class SupplyOrder(models.Model):
             raise UserError(_("Only purchase supply orders can create a purchase order."))
         po = self.env['purchase.order'].create({
             'partner_id': self.partner_id.id,
+            'picking_type_id': self._get_warehouse().in_type_id.id,
             'company_id': self.company_id.id,
             'supply_order_id': self.id,
             'origin': self.name,

@@ -8,9 +8,9 @@ import { PartnerPicker } from "@/components/pickers";
 import { useAction } from "@/components/use-action";
 import { Field, Num, formatDate, money } from "@/components/ui";
 import type { LookupPartner, OpenItem } from "@/lib/types";
+import { today } from "@/lib/tz";
 import { useT } from "@/lib/i18n/client";
 
-const today = () => new Date().toISOString().slice(0, 10);
 const monthStart = () => `${today().slice(0, 8)}01`;
 
 export function ReconcileWizard() {

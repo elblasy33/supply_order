@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 import { lookup } from "@/app/actions/orders";
 import type { LookupPartner, LookupProduct } from "@/lib/types";
+import { money } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
 
 type Kind = "product" | "partner";
@@ -13,10 +14,10 @@ type Kind = "product" | "partner";
  * The list opens as soon as the field gets focus (first items), then narrows as the user types.
  */
 function Picker<T extends { id: number; name: string }>({
-  kind, placeholder, onPick, render, autoFocus, clearOnPick, initial, role,
+  kind, placeholder, onPick, render, autoFocus, clearOnPick, initial, role, partnerId, warehouseId,
 }: {
   kind: Kind; placeholder: string; onPick: (item: T) => void; render: (item: T) => React.ReactNode;
-  autoFocus?: boolean; clearOnPick?: boolean; initial?: string; role?: "customer" | "vendor";
+  autoFocus?: boolean; clearOnPick?: boolean; initial?: string; role?: "customer" | "vendor"; partnerId?: number; warehouseId?: number;
 }) {
   const t = useT();
   const [q, setQ] = useState(initial ?? "");
@@ -41,7 +42,7 @@ function Picker<T extends { id: number; name: string }>({
     const mine = ++seq.current;
     const t = setTimeout(async () => {
       setLoading(true);
-      const res = await lookup(kind, q.trim(), role);
+      const res = await lookup(kind, q.trim(), role, { partnerId, warehouseId });
       if (mine !== seq.current) return;
       setLoading(false);
       if (res.ok) {
@@ -52,7 +53,7 @@ function Picker<T extends { id: number; name: string }>({
       } else setError(res.error);
     }, q.trim() ? 250 : 0);
     return () => clearTimeout(t);
-  }, [q, kind, showingPick, focused, role, rested]);
+  }, [q, kind, showingPick, focused, role, rested, partnerId, warehouseId]);
 
   function choose(item: T) {
     setPicked(clearOnPick ? "" : item.name);
@@ -111,7 +112,10 @@ function Picker<T extends { id: number; name: string }>({
   );
 }
 
-export function ProductPicker(props: { onPick: (p: LookupProduct) => void; autoFocus?: boolean; clearOnPick?: boolean; placeholder?: string; initial?: string; role?: "customer" | "vendor" }) {
+export function ProductPicker(props: { onPick: (p: LookupProduct) => void; autoFocus?: boolean; clearOnPick?: boolean; placeholder?: string; initial?: string; role?: "customer" | "vendor";
+  /** price for this partner, stock of this warehouse; `priceKey` shows the price in the list */
+  partnerId?: number; warehouseId?: number; priceKey?: "sale_price" | "cost";
+}) {
   const t = useT();
   return (
     <Picker<LookupProduct>
@@ -122,10 +126,19 @@ export function ProductPicker(props: { onPick: (p: LookupProduct) => void; autoF
       clearOnPick={props.clearOnPick}
       initial={props.initial}
       role={props.role}
+      partnerId={props.partnerId}
+      warehouseId={props.warehouseId}
       render={(p) => (
         <div className="flex items-center justify-between gap-3">
-          <span className="font-semibold">{p.name}</span>
-          <span className="num text-xs text-muted">{p.code || p.barcode}{p.uom ? ` · ${p.uom}` : ""}</span>
+          <span className="min-w-0">
+            <span className="font-semibold">{p.name}</span>
+            {props.warehouseId && p.storable !== false && typeof p.available === "number" && (
+              <span className={`block text-xs ${p.available > 0 ? "text-ok" : "text-bad"}`}>{t("المتاح")} <span className="num">{p.available}</span> {p.uom}</span>)}
+          </span>
+          <span className="shrink-0 text-end text-xs text-muted">
+            <span className="num">{p.code || p.barcode}{p.uom ? ` · ${p.uom}` : ""}</span>
+            {props.priceKey && <b className="num block text-ink">{money.format(p[props.priceKey])}</b>}
+          </span>
         </div>
       )}
     />

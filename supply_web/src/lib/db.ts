@@ -43,6 +43,8 @@ function open(): DatabaseSync {
       action TEXT NOT NULL,
       detail TEXT
     );
+    CREATE TABLE IF NOT EXISTS login_failures (key TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS login_failures_key ON login_failures (key, at);
   `);
   const count = db.prepare("SELECT COUNT(*) AS n FROM roles").get() as { n: number };
   if (count.n === 0) {

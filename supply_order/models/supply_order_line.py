@@ -2,7 +2,7 @@ from collections import defaultdict
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
-from odoo.tools import float_compare, float_is_zero
+from odoo.tools import float_compare, float_is_zero, float_round
 
 
 class SupplyOrderLine(models.Model):
@@ -65,7 +65,39 @@ class SupplyOrderLine(models.Model):
         for line in self:
             if not line.product_id or line.price_unit:
                 continue
-            line.price_unit = line.product_id.lst_price if line.order_type != 'purchase' else line.product_id.standard_price
+            order = line.order_id
+            quote = self._default_price(
+                line.product_id, line.uom_id, line.qty_requested, order.partner_id, order.order_type,
+                currency=order.currency_id, date=order.date_order)
+            line.price_unit = quote['price_unit'] * (1 - quote['discount'] / 100.0)
+
+    @api.model
+    def _default_price(self, product, uom, qty, partner, order_type, currency=None, date=None):
+        """The price Odoo itself would put on a sales / purchase order line, per ``uom``: the partner's pricelist
+        for a sale; the vendor's price, or else the cost, for a purchase. ``{'price_unit', 'discount'}``."""
+        company = self.env.company
+        currency = currency or company.currency_id
+        uom = uom or product.uom_id
+        qty = qty or 1.0
+        date = date or fields.Datetime.now()
+        if order_type != 'purchase':
+            pricelist = partner.property_product_pricelist if partner else self.env['product.pricelist']
+            price, rule_id = pricelist._get_product_price_rule(product, qty, currency=currency, uom=uom, date=date)
+            rule = self.env['product.pricelist.item'].browse(rule_id or [])
+            discount = 0.0
+            if rule and rule._show_discount():
+                before = rule._compute_price_before_discount(
+                    product=product, quantity=qty, uom=uom, date=date, currency=currency)
+                if before and before > price:
+                    price, discount = before, float_round((before - price) / before * 100, precision_digits=2)
+            return {'price_unit': price, 'discount': discount}
+        day = fields.Datetime.context_timestamp(self, fields.Datetime.to_datetime(date)).date()
+        seller = product._select_seller(partner_id=partner, quantity=qty, date=day, uom_id=uom) if partner else None
+        if seller:
+            price = seller['currency_id']._convert(seller['price'], currency, company, day, round=False)
+            return {'price_unit': seller['uom_id']._compute_price(price, uom), 'discount': seller['discount'] or 0.0}
+        price = product.cost_currency_id._convert(product.standard_price, currency, company, day, round=False)
+        return {'price_unit': product.uom_id._compute_price(price, uom), 'discount': 0.0}
 
     @api.depends('product_id', 'order_id.order_type', 'company_id', 'order_id.with_taxes')
     def _compute_tax_ids(self):
@@ -108,7 +140,8 @@ class SupplyOrderLine(models.Model):
         """Quantity of a move in line UoM: + towards the partner (sale) / from the vendor (purchase),
         negative for returns. ``qty`` defaults to the done quantity of the move."""
         self.ensure_one()
-        qty = move.uom_id._compute_quantity(move.quantity if qty is None else qty, self.uom_id)
+        # not rounded here: three thirds of a carton must add up to one carton
+        qty = move.uom_id._compute_quantity(move.quantity if qty is None else qty, self.uom_id, round=False)
         if self.order_type == 'sale':
             if move.location_dest_id.usage == 'customer':
                 return qty
@@ -135,6 +168,15 @@ class SupplyOrderLine(models.Model):
                 total += -qty if inv.move_id.move_type in ('out_refund', 'in_refund') else qty
             line.qty_invoiced = total
 
+    def _done_per_product(self):
+        """Quantity really moved per product, in the unit of the line and rounded as an invoice line stores it."""
+        self.ensure_one()
+        digits = self.env['decimal.precision'].precision_get('Product Unit')
+        done = defaultdict(float)
+        for move in self.move_ids.filtered(lambda m: m.state == 'done'):
+            done[move.product_id] += self._signed_move_qty(move)
+        return {product: float_round(qty, precision_digits=digits) for product, qty in done.items()}
+
     def _get_invoiceable(self):
         """[(line, product, qty)] still to invoice, split per *actual* product moved.
 
@@ -143,9 +185,7 @@ class SupplyOrderLine(models.Model):
         """
         res = []
         for line in self:
-            done = defaultdict(float)
-            for move in line.move_ids.filtered(lambda m: m.state == 'done'):
-                done[move.product_id] += line._signed_move_qty(move)
+            done = line._done_per_product()
             invoiced = defaultdict(float)
             for inv in line.invoice_line_ids.filtered(lambda l: l.move_id.state != 'cancel'):
                 qty = inv.quantity * (-1 if inv.move_id.move_type in ('out_refund', 'in_refund') else 1)
@@ -160,9 +200,7 @@ class SupplyOrderLine(models.Model):
         """[(line, product, qty)] invoiced above what is done (returned after invoicing), per product."""
         res = []
         for line in self:
-            done = defaultdict(float)
-            for move in line.move_ids.filtered(lambda m: m.state == 'done'):
-                done[move.product_id] += line._signed_move_qty(move)
+            done = line._done_per_product()
             invoiced = defaultdict(float)
             for inv in line.invoice_line_ids.filtered(lambda l: l.move_id.state != 'cancel'):
                 qty = inv.quantity * (-1 if inv.move_id.move_type in ('out_refund', 'in_refund') else 1)
@@ -221,6 +259,11 @@ class SupplyOrderLine(models.Model):
                 if float_compare(vals['qty_requested'], line.qty_done, precision_digits=4) < 0:
                     raise UserError(_("%(item)s: %(done)s were already moved, the quantity cannot go below that.",
                                       item=line.product_id.display_name, done=line.qty_done))
+        if vals.get('uom_id') and 'price_unit' not in vals:
+            # the price is per unit of the line: another unit, another price
+            new_uom = self.env['uom.uom'].browse(vals['uom_id'])
+            for line in self.filtered(lambda l: l.uom_id and l.uom_id != new_uom):
+                line.price_unit = line.uom_id._compute_price(line.price_unit, new_uom)
         res = super().write(vals)
         for line, ctype, fname, old, new in changes:
             line.order_id._log(line, ctype, fname, old, new)
@@ -436,9 +479,9 @@ class SupplyOrderLine(models.Model):
     def _sync_requested_with_moves(self):
         """Lines added from a transfer follow what that transfer plans or delivers."""
         for line in self.filtered(lambda l: l.line_origin == 'added'):
-            planned = sum(m.uom_id._compute_quantity(m.quantity if m.state == 'done' else m.product_uom_qty, line.uom_id)
+            planned = sum(m.uom_id._compute_quantity(m.quantity if m.state == 'done' else m.product_uom_qty, line.uom_id, round=False)
                           for m in line.move_ids if m.state != 'cancel')
-            if float_compare(planned, line.qty_requested, precision_digits=4) != 0:
+            if float_compare(planned, line.qty_requested, precision_digits=2) != 0:
                 line.with_context(supply_internal=True, skip_auto_plan=True).qty_requested = planned
 
     def _bump_to_done(self):

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const MOCK = "http://localhost:8070";
+const MOCK = process.env.E2E_MOCK ?? "http://localhost:8070";
 const setMock = (page: Page, mode: "up" | "down" | "slow") => page.request.get(`${MOCK}/__mode?m=${mode}`);
 const recheck = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("odoo-status-refresh")));
 

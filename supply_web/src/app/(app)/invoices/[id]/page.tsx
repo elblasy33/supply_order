@@ -6,6 +6,7 @@ import { odooData } from "@/lib/odoo";
 import { attempt } from "@/lib/safe";
 import { Badge, ErrorBox, PageHeader, formatDate, money, Num } from "@/components/ui";
 import type { Invoice } from "@/lib/types";
+import { redactInvoice } from "@/lib/prices";
 import { getT } from "@/lib/i18n/server";
 import { INVOICE_KIND, INVOICE_STATE, PAYMENT_STATE } from "../labels";
 
@@ -24,7 +25,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
     if (loaded.code === "not_found") notFound();
     return <><PageHeader title={t("فاتورة")} /><ErrorBox message={loaded.error} /></>;
   }
-  const inv = loaded.data;
+  const inv = redactInvoice(loaded.data, user.permissions);
   const row = (label: string, value: React.ReactNode, strong = false) => (
     <div className={strong ? "flex justify-between border-t border-line pt-2 text-base" : "flex justify-between"}>
       <dt className={strong ? "font-bold" : "text-muted"}>{label}</dt><dd className={strong ? "font-extrabold" : "font-semibold"}>{value}</dd></div>
@@ -38,7 +39,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           {inv.state === "posted" && <Badge tone={inv.payment_state === "paid" ? "green" : "amber"}>{t(PAYMENT_STATE[inv.payment_state] ?? inv.payment_state)}</Badge>}</span>}
         subtitle={<span className="flex flex-wrap gap-x-3"><b className="text-ink">{inv.partner.name}</b><span>{t(INVOICE_KIND[inv.kind])}</span>
           {inv.date && <span>{formatDate(inv.date)}</span>}{inv.due && <span>{t("الاستحقاق")} {formatDate(inv.due)}</span>}</span>}
-        actions={<>
+        actions={!inv.prices_hidden && <>
           <a className="btn-secondary" target="_blank" rel="noreferrer" href={`/api/print/invoice/html/${inv.id}`}><Printer className="size-4" /> {t("معاينة")}</a>
           <a className="btn-secondary" href={`/api/print/invoice/pdf/${inv.id}`}><FileDown className="size-4" /> PDF</a>
         </>}
@@ -46,23 +47,25 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[1fr_22rem]">
         <section className="card overflow-hidden">
           <div className="overflow-x-auto"><table className="w-full min-w-[40rem]">
-            <thead className="bg-canvas/60"><tr><th className="th">{t("الصنف")}</th><th className="th">{t("الكمية")}</th><th className="th">{t("السعر")}</th>
-              <th className="th">{t("الضرائب")}</th><th className="th">{t("الإجمالي")}</th></tr></thead>
+            <thead className="bg-canvas/60"><tr><th className="th">{t("الصنف")}</th><th className="th">{t("الكمية")}</th>{!inv.prices_hidden && <th className="th">{t("السعر")}</th>}
+              <th className="th">{t("الضرائب")}</th>{!inv.prices_hidden && <th className="th">{t("الإجمالي")}</th>}</tr></thead>
             <tbody className="divide-y divide-line">{inv.lines.map((l) => (
               <tr key={l.id}>
                 <td className="td"><p className="font-bold">{l.product?.name ?? l.label}</p>{l.product && l.label && l.label !== l.product.name && <p className="text-xs text-muted">{l.label}</p>}</td>
                 <td className="td whitespace-nowrap"><Num v={l.quantity} /> <span className="text-xs text-muted">{l.uom}</span></td>
-                <td className="td whitespace-nowrap"><span className="num">{money.format(l.price_unit)}</span>{l.discount > 0 && <span className="text-xs text-muted"> −{l.discount}%</span>}</td>
+                {!inv.prices_hidden && <td className="td whitespace-nowrap"><span className="num">{money.format(l.price_unit)}</span>{l.discount > 0 && <span className="text-xs text-muted"> −{l.discount}%</span>}</td>}
                 <td className="td text-xs text-muted">{l.taxes.join("، ") || "—"}</td>
-                <td className="td whitespace-nowrap font-semibold"><span className="num">{money.format(l.subtotal)}</span></td>
+                {!inv.prices_hidden && <td className="td whitespace-nowrap font-semibold"><span className="num">{money.format(l.subtotal)}</span></td>}
               </tr>))}</tbody></table></div>
         </section>
         <aside className="card h-fit p-5">
           <dl className="space-y-2 text-sm">
+            {inv.prices_hidden ? <p className="text-muted">{t("الأسعار مخفية حسب صلاحياتك.")}</p> : <>
             {row(t("قبل الضريبة"), <span className="num">{money.format(inv.amount_untaxed)}</span>)}
             {row(t("الضريبة"), <span className="num">{money.format(inv.amount_tax)}</span>)}
             {row(t("الإجمالي"), <><span className="num">{money.format(inv.amount_total)}</span> <span className="text-xs text-muted">{inv.currency}</span></>, true)}
             {row(t("المتبقي"), <span className="num">{money.format(inv.amount_residual)}</span>)}
+            </>}
           </dl>
           {inv.supply_order && user.permissions.has("orders.view") && <p className="mt-4 text-sm">{t("أمر التوريد:")} <Link className="font-bold text-brand-700 hover:underline" href={`/orders/${inv.supply_order.id}`}>{inv.supply_order.name}</Link></p>}
           {inv.ref && <p className="mt-2 text-sm text-muted">{t("المرجع:")} {inv.ref}</p>}

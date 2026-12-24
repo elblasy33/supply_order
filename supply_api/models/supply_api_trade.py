@@ -2,6 +2,8 @@ from odoo import _, api, models, Command
 from odoo.fields import Domain
 from odoo.tools import float_compare
 
+from odoo.addons.supply_order.models.unit_tools import to_whole_units
+
 from .supply_api import ApiError, endpoint, ROLE_MATRIX
 
 ROLE_MATRIX.update({
@@ -110,6 +112,7 @@ class SupplyApiTrade(models.AbstractModel):
         data = {
             'id': order.id, 'name': order.name, 'kind': k.kind, 'state': order.state,
             'partner': {'id': order.partner_id.id, 'name': order.partner_id.display_name},
+            'warehouse': self._warehouse_data(self._trade_warehouse(order, k)),
             'date_order': self._iso(order.date_order), 'currency': order.currency_id.name,
             'partner_ref': order[k.partner_ref] or '', 'note': order.note and str(order.note) or '',
             'amount_untaxed': order.amount_untaxed, 'amount_tax': order.amount_tax, 'amount_total': order.amount_total,
@@ -137,6 +140,12 @@ class SupplyApiTrade(models.AbstractModel):
                                 for m in order.invoice_ids.sorted('id')]
             data['allowed_actions'] = self._trade_allowed(order, k)
         return data
+
+    def _trade_warehouse(self, order, k):
+        return order.warehouse_id if k.kind == 'sale' else order.picking_type_id.warehouse_id
+
+    def _trade_warehouse_vals(self, warehouse, k):
+        return {'warehouse_id': warehouse.id} if k.kind == 'sale' else {'picking_type_id': warehouse.in_type_id.id}
 
     # ---- reading ----------------------------------------------------------------------------
     @api.model
@@ -166,18 +175,34 @@ class SupplyApiTrade(models.AbstractModel):
     # ---- writing -----------------------------------------------------------------------------
     @api.model
     @endpoint(write=True)
-    def trade_create(self, kind, partner_id, lines, with_taxes=False, partner_ref=None, note=None):
+    def trade_create(self, kind, partner_id, lines, with_taxes=False, partner_ref=None, note=None, warehouse_id=None):
         k = self._kind(kind)
         self._require('trade_edit')
         partner = self._get('res.partner', partner_id, 'partner_id')
         if not lines:
             raise ApiError('validation_error', _("Add at least one item."), 'lines')
         order = self.env[k.model].create({
+            **self._trade_warehouse_vals(self._warehouse(warehouse_id), k),
             'partner_id': partner.id, k.partner_ref: partner_ref or False, 'note': note or False,
             'app_with_taxes': bool(with_taxes),
             'order_line': [Command.create(self._trade_line_vals(k, l)) for l in lines],
         })
         self._apply_taxes(order, k)
+        return self._trade_data(order, k)
+
+    @api.model
+    @endpoint(write=True)
+    def trade_update(self, kind, id, values):
+        """Change the header of a quotation: ``warehouse_id``, ``partner_ref``, ``note``."""
+        k, order = self._trade(kind, id)
+        self._require('trade_edit')
+        if order.state not in ('draft', 'sent'):
+            raise ApiError('user_error', _("This order can no longer be changed."))
+        vals = self._header_vals(values, {'partner_ref': k.partner_ref, 'note': 'note'})
+        warehouse = vals.pop('warehouse_id', None)
+        if warehouse:
+            vals.update(self._trade_warehouse_vals(self.env['stock.warehouse'].browse(warehouse), k))
+        order.write(vals)
         return self._trade_data(order, k)
 
     def _editable(self, order, k):
@@ -241,7 +266,7 @@ class SupplyApiTrade(models.AbstractModel):
         if not code:
             raise ApiError('validation_error', _("Nothing was scanned."), 'code')
         before = {l.id: (l[k.qty], l.lot_id.id, l.lot_name) for l in order.order_line}
-        product = order._scan_find_product(code)
+        product = order._scan_find_product(code) or order._scan_find_packaging(code).product_id
         lots = order._scan_find_lot(code) if not product else self.env['stock.lot']
         warning = order._scan_process(code)
         if not order.app_with_taxes:
@@ -372,12 +397,14 @@ class SupplyApiTrade(models.AbstractModel):
                 if float_compare(wanted[line], 0, precision_digits=4) <= 0:
                     continue
                 done_back = sum(move.returned_move_ids.filtered(lambda r: r.state == 'done').mapped('quantity'))
-                avail = move.uom_id._compute_quantity(move.quantity - done_back, line[k.uom])
+                avail = move.uom_id._compute_quantity(move.quantity - done_back, line[k.uom], round=False)
                 qty = min(avail, wanted[line])
                 if float_compare(qty, 0, precision_digits=4) <= 0:
                     continue
-                take[move] = line[k.uom]._compute_quantity(qty, move.uom_id)
                 wanted[line] -= qty
+                in_move = to_whole_units(line[k.uom], qty, move.uom_id)
+                if float_compare(in_move, 0, precision_digits=4) > 0:
+                    take[move] = in_move
             if not take:
                 continue
             ret = picking._create_return()

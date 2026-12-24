@@ -25,6 +25,7 @@ class TestSupplyApiHttp(HttpCase):
             'name': 'Http Chips', 'type': 'consu', 'list_price': 12, 'taxes_id': False})
         cls.order = cls.env['supply.order'].create({
             'partner_id': cls.customer.id, 'order_type': 'sale', 'supply_ref': 'HTTP-1',
+            'warehouse_id': cls.env['stock.warehouse'].search([('company_id', '=', cls.env.company.id)], limit=1).id,
             'line_ids': [(0, 0, {'product_id': cls.product.id, 'qty_requested': 4, 'price_unit': 12})]})
 
     def headers(self):

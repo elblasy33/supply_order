@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+const MOCK = process.env.E2E_MOCK ?? "http://localhost:8070";
 test.describe.configure({ mode: "serial" });
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `e2e/shots/${name}.png`, fullPage: true });
@@ -42,6 +43,7 @@ test("create an order, confirm it, deliver, invoice", async ({ page }) => {
   await page.goto("/orders/new");
   await page.getByPlaceholder("ابحث عن عميل…").fill("النور");
   await page.getByRole("option", { name: /شركة النور/ }).click();
+  await page.getByLabel("المخزن", { exact: true }).selectOption({ label: "المخزن الرئيسي" });
   await page.getByPlaceholder(/مثال: 11100/).fill("20200");
   await page.getByPlaceholder(/ابحث عن صنف/).fill("شيبس");
   await page.getByRole("option", { name: /شيبس حار/ }).click();
@@ -63,7 +65,7 @@ test("create an order, confirm it, deliver, invoice", async ({ page }) => {
   // the transfer opens right away: this is where the real quantities are counted
   await expect(page).toHaveURL(/\/warehouse\/\d+$/);
   await expect(page.getByRole("heading", { name: /WH\/OUT\// })).toBeVisible();
-  await expect(page.getByRole("spinbutton", { name: "كمية شيبس حار", exact: true })).toHaveValue("2"); // reserved quantity is the starting point
+  await expect(page.getByRole("spinbutton", { name: "كمية شيبس حار", exact: true })).toHaveValue("0"); // what is reserved is not counted yet
   await page.getByRole("button", { name: "تعبئة كل المطلوب" }).click();
   await page.getByLabel(/رقم التشغيلة عصير/).fill("LOT-D1"); // lot-tracked item needs its lot
   await shot(page, "13-picking-counting");
@@ -132,6 +134,7 @@ async function newOrder(page: Page, items: [string, number][]) {
   await page.goto("/orders/new");
   await page.getByPlaceholder("ابحث عن عميل…").fill("النور");
   await page.getByRole("option", { name: /شركة النور/ }).click();
+  await page.getByLabel("المخزن", { exact: true }).selectOption({ label: "المخزن الرئيسي" });
   for (const [name, qty] of items) {
     await page.getByPlaceholder(/ابحث عن صنف/).fill(name);
     await page.getByRole("option", { name: new RegExp(name) }).first().click();
@@ -150,7 +153,7 @@ test("warehouse: short delivery with a backorder, scanning, then a return", asyn
   await newOrder(page, [["شيبس حار", 10], ["ملح", 4]]);
   const hot = page.getByRole("spinbutton", { name: "كمية شيبس حار", exact: true });
   const salt = page.getByRole("spinbutton", { name: "كمية ملح 1 كجم", exact: true });
-  await expect(hot).toHaveValue("10"); // deliveries start from what is reserved
+  await expect(hot).toHaveValue("0"); // counting starts from nothing, whatever is reserved
   await hot.fill("6");
   await salt.fill("4");
   await page.getByRole("button", { name: "حفظ الكميات" }).click();
@@ -339,11 +342,11 @@ test("connection settings: every failure is explained, only a working connection
   await expect(page.getByText(/تعذّر الاتصال/)).toBeVisible();
   await expect(page.getByText("لم يُفحص بسبب خطأ سابق.").first()).toBeVisible();
 
-  await url.fill("http://localhost:3100"); // an HTTP server that is not Odoo
+  await url.fill(new URL(page.url()).origin); // an HTTP server that is not Odoo
   await test.click();
   await expect(page.getByText(/لا يبدو خادم أودو/)).toBeVisible();
 
-  await url.fill("localhost:8070"); // scheme is optional
+  await url.fill(MOCK.replace("http://", "")); // scheme is optional
   await key.fill("wrong-key");
   await test.click();
   await expect(page.getByText(/رفض أودو المفتاح/)).toBeVisible();
@@ -451,7 +454,7 @@ test("Odoo is asked in a language it has: Arabic → ar_SY here (no ar_001 insta
   await page.goto("/orders");
   await page.getByRole("button", { name: "العربية" }).first().click();
   await page.goto("/orders");
-  const calls = (await (await page.request.get("http://localhost:8070/__calls", { headers: { Authorization: "Bearer test-key" } })).json()) as { body: { context?: { lang?: string } } }[];
+  const calls = (await (await page.request.get(`${MOCK}/__calls`, { headers: { Authorization: "Bearer test-key" } })).json()) as { body: { context?: { lang?: string } } }[];
   const langs = new Set(calls.map((c) => c.body.context?.lang).filter(Boolean));
   expect(langs).toEqual(new Set(["ar_SY", "en_US"]));
 });
@@ -461,13 +464,14 @@ test("double clicking an action does the work once (idempotency)", async ({ page
   await page.goto("/orders/new");
   await page.getByPlaceholder("ابحث عن عميل…").fill("النور");
   await page.getByRole("option", { name: /شركة النور/ }).click();
+  await page.getByLabel("المخزن", { exact: true }).selectOption({ label: "المخزن الرئيسي" });
   await page.getByPlaceholder(/ابحث عن صنف/).fill("ملح");
   await page.getByRole("option", { name: /ملح/ }).click();
-  const before = await (await page.request.get("http://localhost:8070/__calls", { headers: { Authorization: "Bearer test-key" } })).json();
+  const before = await (await page.request.get(`${MOCK}/__calls`, { headers: { Authorization: "Bearer test-key" } })).json();
   const createsBefore = before.filter((c: { method: string }) => c.method === "order_create").length;
   const btn = page.getByRole("button", { name: /إنشاء الأمر/ });
   await btn.dblclick();
   await expect(page).toHaveURL(/\/orders\/\d+$/);
-  const after = await (await page.request.get("http://localhost:8070/__calls", { headers: { Authorization: "Bearer test-key" } })).json();
+  const after = await (await page.request.get(`${MOCK}/__calls`, { headers: { Authorization: "Bearer test-key" } })).json();
   expect(after.filter((c: { method: string }) => c.method === "order_create").length - createsBefore).toBeLessThanOrEqual(1);
 });

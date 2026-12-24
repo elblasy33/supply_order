@@ -10,10 +10,10 @@ import { useAction } from "@/components/use-action";
 import { Badge } from "@/components/badge";
 import { Empty, Field, Num, formatDate, money } from "@/components/ui";
 import type { CashJournal, CashMove, LookupPartner } from "@/lib/types";
+import { today } from "@/lib/tz";
 import { useT } from "@/lib/i18n/client";
 
 type Mode = "receipt" | "payment" | "transfer";
-const today = () => new Date().toISOString().slice(0, 10);
 const KIND = { receipt: "قبض", payment: "صرف", transfer: "تحويل", expense: "مصروف" } as const;
 const TONE = { receipt: "green", payment: "amber", transfer: "slate", expense: "red" } as const;
 

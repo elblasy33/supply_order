@@ -1,18 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { Ban, Barcode, Camera, Check, CheckCheck, CircleSlash, Pencil, Plus, ReceiptText, RotateCcw, Trash2, Undo2 } from "lucide-react";
-import { tradeAction, tradeLineAdd, tradeLineRemove, tradeLineUpdate, tradeReturn, tradeScan, tradeSetTaxes } from "@/app/actions/trade";
+import { Ban, Barcode, Camera, CheckCheck, Pencil, Plus, ReceiptText, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { tradeAction, tradeLineAdd, tradeLineRemove, tradeLineUpdate, tradeReturn, tradeScan, tradeSetTaxes, updateTrade } from "@/app/actions/trade";
 import { CameraScanner, type ScanResult as CameraResult } from "@/components/camera-scanner";
-import { feedback, unlockAudio, type FeedbackKind } from "@/lib/scan/feedback";
+import { ScanInput } from "@/components/scan-input";
+import { HeaderEditor } from "@/components/header-editor";
+import { unlockAudio } from "@/lib/scan/feedback";
 import { Dialog } from "@/components/dialog";
 import { ProductPicker } from "@/components/pickers";
 import { convertPrice, InsightButton, Switch, UnitSelect } from "@/components/order-bits";
 import { useAction } from "@/components/use-action";
 import { Badge, Field, Num, Progress, formatDate, money } from "@/components/ui";
-import type { LookupProduct, TradeLine, TradeOrder, TradeScan, Uom } from "@/lib/types";
+import type { LookupProduct, TradeLine, TradeOrder, TradeScan, Uom, WarehouseRef } from "@/lib/types";
 import { useT } from "@/lib/i18n/client";
 import { INVOICE_STATUS, MOVE_STATUS, TRADE } from "./labels";
 
@@ -24,7 +26,7 @@ const ACTIONS: { key: Act; label: string; perm: string; tone: string; icon: Reac
   { key: "cancel", label: "إلغاء", perm: "cancel", tone: "btn-danger", icon: <Ban className="size-4" />, confirm: "سيُلغى الأمر وما لم يُنفَّذ من حركاته وفواتيره المسودة. متابعة؟", ok: "تم إلغاء الأمر." },
 ];
 
-export function TradeWorkspace({ order, can }: { order: TradeOrder; can: string[] }) {
+export function TradeWorkspace({ order, can, warehouses }: { order: TradeOrder; can: string[]; warehouses: WarehouseRef[] }) {
   const t = useT();
   const L = TRADE[order.kind];
   const has = (p: string) => can.includes(`${L.perm}.${p}`);
@@ -49,6 +51,8 @@ export function TradeWorkspace({ order, can }: { order: TradeOrder; can: string[
   return (
     <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[1fr_22rem]">
       <div className="min-w-0 space-y-5">
+        <HeaderEditor id={`trade-${order.kind}-${order.id}`} warehouse={order.warehouse} warehouses={warehouses} reference={order.partner_ref} refLabel={t(L.ref)}
+          note={order.note.replace(/<[^>]+>/g, "").trim()} canEdit={canEdit && !confirmed} onSave={(v, k) => updateTrade(order.kind, order.id, v, k)} />
         <div className="card flex flex-wrap items-center gap-2 p-3">
           {visible.map((a) => (
             <button key={a.key} className={a.tone} disabled={busy} onClick={() => (a.confirm ? setAsk(a.key) : go(a.key))}>{a.icon} {t(a.label)}</button>
@@ -186,7 +190,10 @@ function AddLine({ order, hidden, seeInfo }: { order: TradeOrder; hidden: boolea
   const [unit, setUnit] = useState<Uom | undefined>();
   const [qty, setQty] = useState("1");
   const [price, setPrice] = useState("");
+  // a price nobody typed is left to Odoo, which knows the partner's pricelist for that quantity
+  const [priceEdited, setPriceEdited] = useState(false);
   function pick(p: LookupProduct) {
+    setPriceEdited(false);
     setProduct(p);
     setUnit(p.uoms?.find((u) => u.id === p.uom_id) ?? p.uoms?.[0]);
     setPrice(String(p[L.priceKey]));
@@ -194,7 +201,7 @@ function AddLine({ order, hidden, seeInfo }: { order: TradeOrder; hidden: boolea
   async function submit() {
     if (!product) return;
     const res = await run(`tl-add-${product.id}-${qty}-${price}-${unit?.id}`, (k) => tradeLineAdd(order.kind, order.id, {
-      product_id: product.id, quantity: Number(qty), uom_id: unit?.id, price_unit: hidden || price === "" ? undefined : Number(price),
+      product_id: product.id, quantity: Number(qty), uom_id: unit?.id, price_unit: hidden || price === "" || !priceEdited ? undefined : Number(price),
     }, k), { success: t("أُضيف الصنف.") });
     if (res.ok) { setProduct(null); setQty("1"); setPrice(""); }
   }
@@ -202,11 +209,11 @@ function AddLine({ order, hidden, seeInfo }: { order: TradeOrder; hidden: boolea
     <section className="card p-4">
       <h2 className="mb-3 flex items-center gap-2 font-extrabold"><Plus className="size-4" /> {t("إضافة صنف")}</h2>
       <div className={clsx("grid grid-cols-1 gap-3", hidden ? "md:grid-cols-[1fr_6rem_9rem]" : "md:grid-cols-[1fr_6rem_9rem_8rem]")}>
-        <Field label={t("الصنف")}><ProductPicker role={TRADE[order.kind].role} key={product ? "p" : "e"} onPick={pick} clearOnPick={false} /></Field>
+        <Field label={t("الصنف")}><ProductPicker role={TRADE[order.kind].role} key={product ? "p" : "e"} onPick={pick} clearOnPick={false} partnerId={order.partner.id} warehouseId={order.warehouse?.id} priceKey={hidden ? undefined : L.priceKey} /></Field>
         <Field label={t("الكمية")}><input className="input num" type="number" min={0} step="any" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>
         <div><span className="label">{t("الوحدة")}</span>{product ? <UnitSelect className="w-full" label={t("الوحدة")} uoms={product.uoms} value={unit?.id}
           onChange={(u) => { setPrice(String(convertPrice(Number(price), unit, u))); setUnit(u); }} /> : <span className="text-xs text-muted">—</span>}</div>
-        {!hidden && <Field label={t("السعر")}><input className="input num" type="number" min={0} step="any" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>}
+        {!hidden && <Field label={t("السعر")}><input className="input num" type="number" min={0} step="any" value={price} onChange={(e) => { setPrice(e.target.value); setPriceEdited(true); }} /></Field>}
       </div>
       <div className="mt-3 flex items-center justify-end gap-2">
         {seeInfo && product && <InsightButton productId={product.id} partnerId={order.partner.id} />}
@@ -275,11 +282,8 @@ function ReturnDialog({ order, onClose }: { order: TradeOrder; onClose: () => vo
 // ---------------------------------------------------------------- scanning (quotations)
 function TradeScanBar({ order }: { order: TradeOrder }) {
   const t = useT();
-  const { run, busy } = useAction();
-  const [value, setValue] = useState("");
+  const { run } = useAction();
   const [camera, setCamera] = useState(false);
-  const [msg, setMsg] = useState<{ kind: FeedbackKind; text: string } | null>(null);
-  const ref = useRef<HTMLInputElement>(null);
   const TEXT: Record<TradeScan["outcome"], string> = {
     product_added: t("أُضيف الصنف"), quantity_increased: t("زادت الكمية"), lot_attached: t("رُبطت التشغيلة بالصنف"),
     lot_added: t("أُضيفت التشغيلة كسطر"), new_lot_name: t("سُجّل رقم التشغيلة الجديد"), unknown: "", ambiguous: "", rejected: "",
@@ -291,32 +295,15 @@ function TradeScanBar({ order }: { order: TradeOrder }) {
     return { kind: good ? "ok" : "error", message: good ? `${TEXT[res.data.outcome]} — ${code}` : t(res.data.message) };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order.id, order.kind, run, t]);
-  async function submit() {
-    const code = value.trim();
-    if (!code || busy) return;
-    setValue("");
-    const r = await process(code);
-    feedback(r.kind);
-    setMsg({ kind: r.kind, text: r.message });
-    ref.current?.focus();
-  }
-  useEffect(() => { if (!camera) ref.current?.focus(); }, [camera]);
   return (
     <div className="space-y-3">
       <div className="card p-4">
         <label htmlFor="tscan" className="label flex items-center gap-1.5"><Barcode className="size-4" /> {t("مسح باركود صنف أو رقم تشغيلة")}</label>
-        <div className="flex gap-2">
-          <input id="tscan" ref={ref} dir="ltr" value={value} disabled={busy} autoComplete="off" onFocus={unlockAudio}
-            onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } }}
-            className="input font-mono text-base" placeholder={t("امسح أو اكتب ثم Enter")} />
-          <button className="btn-primary" onClick={submit} disabled={busy || !value.trim()}>{t("إضافة")}</button>
+        <div className="flex items-start gap-2">
+          <div className="flex-1"><ScanInput id="tscan" autoFocus={!camera} label={t("مسح باركود صنف أو رقم تشغيلة")} placeholder={t("امسح أو اكتب ثم Enter")} onScan={process} /></div>
           <button className={clsx("btn-secondary", camera && "border-brand-500 text-brand-700")} onClick={() => { unlockAudio(); setCamera((v) => !v); }} aria-pressed={camera} aria-label={t("كاميرا الجوال")}>
             <Camera className="size-4" /><span className="hidden sm:inline">{t("الكاميرا")}</span>
           </button>
-        </div>
-        <div className="mt-2 min-h-6 text-sm" aria-live="polite">
-          {msg && !camera && <p className={clsx("flex items-center gap-1.5 font-semibold", msg.kind === "ok" ? "text-ok" : "text-bad")}>
-            {msg.kind === "ok" ? <Check className="size-4" /> : <CircleSlash className="size-4" />} {msg.text}</p>}
         </div>
       </div>
       {camera && <CameraScanner onCode={process} onClose={() => setCamera(false)} />}

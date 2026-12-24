@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import {
-  ArrowLeftRight, Ban, Barcode, Camera, Check, CheckCheck, ChevronDown, CircleSlash, FileDown, FilePlus2, FileSpreadsheet,
+  ArrowLeftRight, Ban, Barcode, Camera, CheckCheck, ChevronDown, FileDown, FilePlus2, FileSpreadsheet,
   Lock, Pencil, Plus, Printer, ReceiptText, RotateCcw, ShoppingCart, Trash2, Truck, Undo2,
 } from "lucide-react";
-import { addLine, orderAction, removeLine, returnLines, scan, setTaxes, substituteLine, updateLine } from "@/app/actions/orders";
+import { addLine, orderAction, removeLine, returnLines, scan, setTaxes, substituteLine, updateLine, updateOrder } from "@/app/actions/orders";
 import { convertPrice, InsightButton, Switch, UnitSelect } from "@/components/order-bits";
 import { CameraScanner, type ScanResult as CameraResult } from "@/components/camera-scanner";
 import { Dialog } from "@/components/dialog";
@@ -15,8 +15,10 @@ import { ProductPicker } from "@/components/pickers";
 import { useToast } from "@/components/toast";
 import { useAction } from "@/components/use-action";
 import { Field, Badge, Fulfillment, InvoiceBadge, Num, Progress, formatDate, money } from "@/components/ui";
-import { feedback, unlockAudio, type FeedbackKind } from "@/lib/scan/feedback";
-import type { LookupProduct, ScanResult, SupplyLine, SupplyOrder, Uom } from "@/lib/types";
+import { ScanInput } from "@/components/scan-input";
+import { HeaderEditor } from "@/components/header-editor";
+import { unlockAudio } from "@/lib/scan/feedback";
+import type { LookupProduct, ScanResult, SupplyLine, SupplyOrder, Uom, WarehouseRef } from "@/lib/types";
 import { useT } from "@/lib/i18n/client";
 
 const ACTION_UI: Record<string, { label: string; icon: React.ReactNode; tone: "primary" | "secondary" | "danger"; confirm?: string; success: string }> = {
@@ -38,7 +40,8 @@ const DOC_KIND: Record<string, string> = {
 };
 const LOG_LABEL: Record<string, string> = { add: "إضافة صنف", remove: "حذف صنف", substitute: "استبدال", qty: "تعديل كمية", price: "تعديل سعر/خصم" };
 
-export function OrderWorkspace({ order, can, odooUrl }: { order: SupplyOrder; can: string[]; odooUrl: string }) {
+export function OrderWorkspace({ order, can, odooUrl, warehouses }: { order: SupplyOrder; can: string[]; odooUrl: string; warehouses: WarehouseRef[] }) {
+  const t = useT();
   const allowed = useMemo(() => new Set(order.allowed_actions), [order.allowed_actions]);
   const has = (p: string) => can.includes(p);
   const editPerm = order.state === "draft" ? "orders.edit_draft" : "orders.edit_confirmed";
@@ -49,6 +52,8 @@ export function OrderWorkspace({ order, can, odooUrl }: { order: SupplyOrder; ca
   return (
     <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[1fr_22rem]">
       <div className="min-w-0 space-y-5">
+        <HeaderEditor id={`order-${order.id}`} warehouse={order.warehouse} warehouses={warehouses} reference={order.supply_ref} refLabel={t("رقم أمر التوريد")} note={order.note}
+          canEdit={canEdit} onSave={(v, k) => updateOrder(order.id, v, k)} />
         <ActionBar order={order} allowed={allowed} can={can} />
         {canEdit && has("orders.scan") && <ScanBar order={order} />}
         <LinesCard order={order} canEdit={canEdit} seeInfo={seeInfo} canSubstitute={has("orders.substitute") && allowed.has("substitute") && order.state === "confirmed"} showMoved={showMoved} />
@@ -150,11 +155,8 @@ function PrintMenu({ order, can }: { order: SupplyOrder; can: boolean }) {
 // ---------------------------------------------------------------- scan
 function ScanBar({ order }: { order: SupplyOrder }) {
   const t = useT();
-  const { run, busy } = useAction();
-  const [value, setValue] = useState("");
+  const { run } = useAction();
   const [camera, setCamera] = useState(false);
-  const [msg, setMsg] = useState<{ kind: FeedbackKind; text: string } | null>(null);
-  const ref = useRef<HTMLInputElement>(null);
 
   const TEXT: Record<ScanResult["outcome"], string> = {
     product_added: t("أُضيف الصنف"), quantity_increased: t("زادت الكمية"), lot_attached: t("رُبطت التشغيلة بالصنف"),
@@ -170,38 +172,15 @@ function ScanBar({ order }: { order: SupplyOrder }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order.id, run, t]);
 
-  async function submit() {
-    const code = value.trim();
-    if (!code || busy) return;
-    setValue("");
-    const r = await process(code);
-    feedback(r.kind);
-    setMsg({ kind: r.kind, text: r.message });
-    ref.current?.focus();
-  }
-
-  useEffect(() => { if (!camera) ref.current?.focus(); }, [camera]);
-
   return (
     <div className="space-y-3">
       <div className="card p-4">
         <label htmlFor="scan" className="label flex items-center gap-1.5"><Barcode className="size-4" />  {t("مسح باركود صنف أو رقم تشغيلة")}</label>
-        <div className="flex gap-2">
-          <input id="scan" ref={ref} dir="ltr" value={value} disabled={busy} autoComplete="off" inputMode="text" onFocus={unlockAudio}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } }}
-            className="input font-mono text-base" placeholder={t("امسح أو اكتب ثم Enter")} />
-          <button className="btn-primary" onClick={submit} disabled={busy || !value.trim()}>{t("إضافة")}</button>
+        <div className="flex items-start gap-2">
+          <div className="flex-1"><ScanInput id="scan" autoFocus={!camera} label={t("مسح باركود صنف أو رقم تشغيلة")} placeholder={t("امسح أو اكتب ثم Enter")} onScan={process} /></div>
           <button className={clsx("btn-secondary", camera && "border-brand-500 text-brand-700")} onClick={() => { unlockAudio(); setCamera((v) => !v); }} aria-pressed={camera} aria-label={t("كاميرا الجوال")}>
             <Camera className="size-4" /><span className="hidden sm:inline">{t("الكاميرا")}</span>
           </button>
-        </div>
-        <div className="mt-2 min-h-6 text-sm" aria-live="polite">
-          {msg && !camera && (
-            <p className={clsx("flex items-center gap-1.5 font-semibold", msg.kind === "ok" ? "text-ok" : "text-bad")}>
-              {msg.kind === "ok" ? <Check className="size-4" /> : <CircleSlash className="size-4" />} {msg.text}
-            </p>
-          )}
         </div>
       </div>
       {camera && <CameraScanner onCode={process} onClose={() => setCamera(false)} />}
@@ -454,8 +433,11 @@ function AddLine({ order, seeInfo }: { order: SupplyOrder; seeInfo: boolean }) {
   const isSale = order.order_type === "sale";
   const hidden = !!order.prices_hidden;
   const [unit, setUnit] = useState<Uom | undefined>();
+  // a price nobody typed is left to Odoo, which knows the partner's pricelist for that quantity
+  const [priceEdited, setPriceEdited] = useState(false);
 
   function pick(p: LookupProduct) {
+    setPriceEdited(false);
     setProduct(p);
     const base = p.uoms?.find((u) => u.id === p.uom_id) ?? p.uoms?.[0];
     setUnit(base);
@@ -469,7 +451,7 @@ function AddLine({ order, seeInfo }: { order: SupplyOrder; seeInfo: boolean }) {
   async function submit() {
     if (!product) return;
     const res = await run(`add-${product.id}-${qty}-${price}-${note}`, (k) =>
-      addLine(order.id, { product_id: product.id, qty_requested: Number(qty), uom_id: unit?.id, price_unit: hidden || price === "" ? undefined : Number(price), note: note || undefined }, reason, k),
+      addLine(order.id, { product_id: product.id, qty_requested: Number(qty), uom_id: unit?.id, price_unit: hidden || price === "" || !priceEdited ? undefined : Number(price), note: note || undefined }, reason, k),
       { success: confirmed ? t("أُضيف الصنف، وسيُخطَّط له إذن جديد إن كان للأمر إذن.") : t("أُضيف الصنف.") });
     if (res.ok) { setProduct(null); setQty("1"); setPrice(""); setNote(""); setReason(""); }
     else if (res.code === "validation_error") push("error", res.error);
@@ -479,10 +461,10 @@ function AddLine({ order, seeInfo }: { order: SupplyOrder; seeInfo: boolean }) {
     <section className="card p-4">
       <h2 className="mb-3 flex items-center gap-2 font-extrabold"><Plus className="size-4" />  {t("إضافة صنف")}</h2>
       <div className={clsx("grid grid-cols-1 gap-3", hidden ? "md:grid-cols-[1fr_6rem_9rem]" : "md:grid-cols-[1fr_6rem_9rem_8rem]")}>
-        <Field label={t("الصنف")}><ProductPicker role={isSale ? "customer" : "vendor"} onPick={pick} clearOnPick={false} /></Field>
+        <Field label={t("الصنف")}><ProductPicker role={isSale ? "customer" : "vendor"} onPick={pick} clearOnPick={false} partnerId={order.partner.id} warehouseId={order.warehouse?.id} priceKey={hidden ? undefined : isSale ? "sale_price" : "cost"} /></Field>
         <Field label={t("الكمية")}><input className="input num" type="number" min={0} step="any" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>
         <div><span className="label">{t("الوحدة")}</span>{product ? <UnitSelect label={t("الوحدة")} uoms={product.uoms} value={unit?.id} onChange={changeUnit} className="w-full" /> : <span className="text-xs text-muted">—</span>}</div>
-        {!hidden && <Field label={t("السعر")}><input className="input num" type="number" min={0} step="any" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>}
+        {!hidden && <Field label={t("السعر")}><input className="input num" type="number" min={0} step="any" value={price} onChange={(e) => { setPrice(e.target.value); setPriceEdited(true); }} /></Field>}
         <Field label={t("ملاحظة على الصنف (اختياري)")} className="md:col-span-full"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         {confirmed && <Field label={t("سبب الإضافة (يُسجَّل في سجل التعديلات)")} className="md:col-span-full"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("مثال: العميل طلب صنفاً إضافياً")} /></Field>}
       </div>
@@ -537,7 +519,7 @@ function Documents({ order, odooUrl, canPrint, can }: { order: SupplyOrder; odoo
               <div className="flex shrink-0 gap-1">
                 {d.model === "stock.picking" && can.includes("warehouse.view") && <a className="btn-ghost px-2 py-1 text-xs font-bold text-brand-700 max-lg:min-h-9" href={`/warehouse/${d.id}`}>{t("فتح")}</a>}
                 {d.model === "account.move" && can.includes("invoices.view") && <a className="btn-ghost px-2 py-1 text-xs font-bold text-brand-700 max-lg:min-h-9" href={`/invoices/${d.id}`}>{t("فتح")}</a>}
-                {canPrint && d.model === "account.move" && <a className="btn-ghost px-2 py-1 text-xs max-lg:min-h-9" target="_blank" rel="noreferrer" href={`/api/print/invoice/html/${d.id}`}>{t("طباعة")}</a>}
+                {canPrint && !order.prices_hidden && d.model === "account.move" && <a className="btn-ghost px-2 py-1 text-xs max-lg:min-h-9" target="_blank" rel="noreferrer" href={`/api/print/invoice/html/${d.id}`}>{t("طباعة")}</a>}
                 <a className="btn-ghost px-2 py-1 text-xs max-lg:min-h-9" target="_blank" rel="noreferrer" href={open(d)}>{t("أودو")}</a>
               </div>
             </li>

@@ -12,6 +12,8 @@ class SupplyCase(TransactionCase):
         cls.env.user.group_ids |= cls.env.ref('supply_order.group_supply_manager')
         cls.company = cls.env.company
         cls.wh = cls.env['stock.warehouse'].search([('company_id', '=', cls.company.id)], limit=1)
+        # with several warehouses orders ask for one: the tests always mean this one
+        cls.env['ir.default'].set('supply.order', 'warehouse_id', cls.wh.id)
         cls.customer = cls.env['res.partner'].create({'name': 'Test Customer'})
         cls.vendor = cls.env['res.partner'].create({'name': 'Test Vendor'})
         Product = cls.env['product.product']
