@@ -75,7 +75,7 @@ for (const size of SIZES) {
       ["dashboard", "/"], ["orders", "/orders"], ["order-new", "/orders/new"], ["order", order], ["warehouse", "/warehouse?state=all"],
       ["transfer", transfer], ["alerts", "/alerts"], ["reconcile", "/accounting/reconcile"], ["rebates", "/rebates"],
       ["users", "/settings/users"], ["roles", "/settings/roles"], ["odoo", "/settings/odoo"], ["sales", "/sales"], ["pre-deliveries", "/pre-deliveries"], ["invoices", "/invoices"], ["cash", "/cash"], ["expenses", "/expenses"],
-      ["balances", "/accounting/balances"], ["account", "/account"], ["partners", "/partners"], ["partner", "/partners/customer/10"], ["stock", "/stock"], ["invoice", "/invoices/9001"], ["missing", "/orders/999999"],
+      ["balances", "/accounting/balances"], ["account", "/account"], ["partners", "/partners"], ["partner", "/partners/customer/10"], ["stock", "/stock"], ["vans", "/vans"], ["van", "/van"], ["invoice", "/invoices/9001"], ["missing", "/orders/999999"],
     ];
     const report: string[] = [];
     for (const [name, url] of screens) {

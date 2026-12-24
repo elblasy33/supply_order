@@ -11,6 +11,7 @@
   img { width: 72px; height: 72px; border-radius: 16px; }
   h1 { font-size: 1.25rem; margin: 1rem 0 .5rem; } p { margin: .25rem 0; line-height: 1.8; opacity: .8; }
   button { margin-top: 1.25rem; background: #0d8f99; color: #fff; border: 0; border-radius: .75rem; padding: .7rem 1.4rem; font: inherit; font-weight: 700; cursor: pointer; }
+  #kept a { display: block; margin-top: .6rem; padding: .7rem 1rem; border: 1px solid #0d8f99; border-radius: .75rem; color: inherit; font-weight: 700; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -20,7 +21,24 @@
     <p>التطبيق يحتاج الاتصال ليعرض أحدث بيانات التوريد ويحفظ عملك.</p>
     <p>تأكد من الشبكة ثم أعد المحاولة. لم يُفقد شيء تم حفظه.</p>
     <p dir="ltr" lang="en" style="margin-top:1rem">No internet connection. Check your network and try again.</p>
+    <div id="kept" hidden><p style="margin-top:1.25rem"><b>شاشات تعمل الآن من غير إنترنت · Available offline</b></p></div>
     <button onclick="location.reload()">إعادة المحاولة · Retry</button>
   </div>
+<script>
+    // the screens kept on this device (src/lib/offline/pages.ts)
+    window.caches && caches.has("pages-v1").then(function (has) {
+      if (!has) return;
+      return caches.open("pages-v1").then(function (c) { return c.keys(); }).then(function (keys) {
+        var box = document.getElementById("kept");
+        keys.reverse().slice(0, 8).forEach(function (r) {
+          var path = new URL(r.url).pathname, a = document.createElement("a");
+          a.href = path;
+          a.textContent = path === "/van" ? "وضع المندوب · Salesman mode" : "إذن مخزن · Transfer #" + path.split("/").pop();
+          box.appendChild(a);
+          box.hidden = false;
+        });
+      });
+    });
+  </script>
 </body>
 </html>

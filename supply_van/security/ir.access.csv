@@ -1,0 +1,14 @@
+id,name,model_id,group_id/id,operation,domain
+access_supply_van_user,supply.van user,supply.van,supply_order.group_supply_user,r,
+access_supply_van_manager,supply.van manager,supply.van,supply_order.group_supply_manager,crud,
+access_supply_van_stop_user,supply.van.stop user,supply.van.stop,supply_order.group_supply_user,r,
+access_supply_van_stop_manager,supply.van.stop manager,supply.van.stop,supply_order.group_supply_manager,crud,
+access_supply_van_visit_user,supply.van.visit user,supply.van.visit,supply_order.group_supply_user,r,
+access_supply_van_visit_manager,supply.van.visit manager,supply.van.visit,supply_order.group_supply_manager,crud,
+access_supply_van_close_user,supply.van.close user,supply.van.close,supply_order.group_supply_user,r,
+access_supply_van_close_manager,supply.van.close manager,supply.van.close,supply_order.group_supply_manager,crud,
+access_supply_van_close_line_user,supply.van.close.line user,supply.van.close.line,supply_order.group_supply_user,r,
+access_supply_van_close_line_manager,supply.van.close.line manager,supply.van.close.line,supply_order.group_supply_manager,crud,
+supply_van_comp_rule,Van multi-company,supply.van,,crud,"[('company_id', 'in', company_ids)]"
+supply_van_visit_comp_rule,Van visit multi-company,supply.van.visit,,crud,"[('company_id', 'in', company_ids)]"
+supply_van_close_comp_rule,Van closing multi-company,supply.van.close,,crud,"[('company_id', 'in', company_ids)]"

@@ -6,7 +6,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import {
   Bell, BookUser, Boxes, Contact, ChevronDown, ShoppingBag, ShoppingCart, FileText, Workflow, ChevronsLeft, ChevronsRight, ClipboardList, Gift, LayoutDashboard, LogOut, Menu, Plug, Scale,
-  ShieldCheck, Users, Warehouse, X, Wallet, Receipt, PackageCheck, PackagePlus } from "lucide-react";
+  ShieldCheck, Users, Warehouse, X, Wallet, Receipt, PackageCheck, PackagePlus, Truck, KeyRound } from "lucide-react";
 import { CanProvider } from "@/components/can";
 import { LeaveGuard } from "@/components/leave-guard";
 import { NewMenu } from "@/components/new-menu";
@@ -14,19 +14,20 @@ import { visibleNav, type NavItem } from "@/lib/nav";
 import { LocaleToggle } from "@/components/locale-toggle";
 import { OdooStatusBanner, OdooStatusPill, OdooStatusProvider } from "@/components/odoo-status";
 import { InstallPrompt } from "@/components/pwa";
+import { SyncAgent, SyncBanner, SignOutGuard } from "@/components/sync";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useLocale, useT } from "@/lib/i18n/client";
 
 const ICON: Record<string, React.ReactNode> = Object.fromEntries(Object.entries({
   "/": LayoutDashboard, "/orders": ClipboardList, "/sales": ShoppingBag, "/purchases": ShoppingCart, "/pre-deliveries": PackageCheck, "/pre-receipts": PackagePlus,
-  "/partners": Contact, "/stock": Boxes, "/warehouse": Warehouse, "/alerts": Bell, "/invoices": FileText, "/accounting/reconcile": Scale, "/accounting/balances": BookUser, "/rebates": Gift,
+  "/van": Truck, "/vans": KeyRound, "/partners": Contact, "/stock": Boxes, "/warehouse": Warehouse, "/alerts": Bell, "/invoices": FileText, "/accounting/reconcile": Scale, "/accounting/balances": BookUser, "/rebates": Gift,
   "/cash": Wallet, "/expenses": Receipt, "/settings/users": Users, "/settings/roles": ShieldCheck, "/settings/workflow": Workflow, "/settings/odoo": Plug,
 }).map(([href, Icon]) => [href, <Icon key={href} className="size-5" />]));
 
 export function Shell({
   user, permissions, logoutAction, defaultCollapsed, children,
 }: {
-  user: { name: string; roleName: string };
+  user: { id: number; name: string; roleName: string };
   permissions: string[];
   logoutAction: () => Promise<void>;
   defaultCollapsed: boolean;
@@ -94,6 +95,7 @@ export function Shell({
     <CanProvider permissions={permissions}>
     <OdooStatusProvider>
     <LeaveGuard />
+    <SyncAgent user={user.id} />
     <div className={clsx("min-h-screen lg:grid lg:transition-[grid-template-columns] lg:duration-200", collapsed ? "lg:grid-cols-[4.5rem_1fr]" : "lg:grid-cols-[17rem_1fr]")}>
       {/* desktop sidebar: full, or a rail of icons to give the work area more room */}
       <aside className="sticky top-0 hidden h-screen flex-col overflow-hidden border-e border-line bg-surface lg:flex" data-collapsed={collapsed}>
@@ -131,7 +133,9 @@ export function Shell({
 
       <main className="safe-bottom min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mx-auto w-full max-w-[1800px]">
-          <OdooStatusBanner canSettings={permissions.includes("settings.odoo")} />
+          {/* the salesman's screen works without a network and says so itself */}
+          {path !== "/van" && <OdooStatusBanner canSettings={permissions.includes("settings.odoo")} />}
+          <SyncBanner />
           <InstallPrompt />
           {children}
         </div>
@@ -175,9 +179,7 @@ function UserBox({ user, logoutAction, rail = false, onNavigate }: { user: { nam
             </span>
           )}
         </Link>
-        <form action={logoutAction}>
-          <button data-leave className="btn-ghost px-2" aria-label={t("تسجيل الخروج")} title={t("تسجيل الخروج")}><LogOut className="size-5" /></button>
-        </form>
+        <SignOutGuard action={logoutAction}><LogOut className="size-5" /></SignOutGuard>
       </div>
     </div>
   );

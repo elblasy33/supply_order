@@ -2,6 +2,36 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v4.4 — the salesman's van, and work without a network
+
+**Salesman mode** (`/van`) — A phone screen for a van salesman: today's route in order, sell from the van, collect,
+record a visit without a sale, a receipt to print or send, and what is in the van (goods and cash). It needs a network
+once, then opens and works without one; what was done is sent by itself, in order, and never twice.
+**Vans and custody** (`/vans`) — Each van has a salesman, a warehouse, a cash box of its own and a route with its days.
+At the end of the day the salesman counts the cash and the goods; the manager accepts, and the cash moves to the
+company's cash box. A shortage stays in the van's cash box; differences in goods are only recorded.
+**Counting without a network** — A warehouse count that was opened keeps its entries on the device and saves them when
+the network returns.
+**Waiting work** — A bar shows what was not sent yet and what Odoo refused, with the reason; signing out asks first.
+**Permissions** — New: `van.use`, `van.price`, `van.manage` (given once to the matching built-in roles).
+
+**Arabic messages** — What `supply_cash`, `supply_advance` and `supply_van` answer is translated.
+
+Limits: a van sale is without taxes, like the app's other sales; closing the day and validating a transfer need a
+network; ordinary sales and supply orders do not work without one. A sale is recorded even if the van's stock in Odoo
+is too low, because the goods were already handed over.
+
+### New Odoo module `supply_van`
+Install it (`-i supply_van`); it needs `supply_cash`. Models: `supply.van`, `supply.van.visit`, `supply.van.close`.
+
+### API (`supply.api`)
+| Method | Change |
+|---|---|
+| `van_pack()` | new: everything the phone keeps for the day |
+| `van_sale`, `van_collect`, `van_visit` | new; `key` is kept forever, so sending again returns the first result |
+| `van_close_submit`, `van_close_search`, `van_close_accept`, `van_close_reject` | new |
+| `van_list`, `van_save(values, id)` | new |
+
 ## v4.3 — customers, collecting, stock
 
 **Collect from the invoice** — One button takes the whole amount or a part into a cash box, matched to the invoice at

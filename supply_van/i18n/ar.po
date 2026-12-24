@@ -1,0 +1,165 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* supply_van
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;\n"
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+#, python-format
+msgid "%(picking)s was left for the warehouse: %(reason)s"
+msgstr "تُرك %(picking)s للمخزن: %(reason)s"
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_van.py:0
+#, python-format
+msgid "%s already has another van."
+msgstr "%s لديه سيارة أخرى بالفعل."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+#, python-format
+msgid "%s was already settled: the amount is on the customer's account."
+msgstr "%s مدفوعة بالفعل: المبلغ مسجَّل في حساب العميل."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "A closing of this van is still waiting to be accepted."
+msgstr "يوجد تقفيل سابق لهذه السيارة ما زال بانتظار الاستلام."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "A counted quantity cannot be negative."
+msgstr "الكمية المعدودة لا يمكن أن تكون سالبة."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+#, python-format
+msgid "Cash of %s"
+msgstr "خزينة %s"
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "Choose a cash journal with an account."
+msgstr "اختر خزينة لها حساب."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "Choose the warehouse."
+msgstr "اختر المخزن."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "Choose where the cash goes."
+msgstr "اختر الخزينة التي تدخلها النقدية."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+#, python-format
+msgid "Closing of %s"
+msgstr "تقفيل %s"
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "No van is assigned to you yet; ask the manager."
+msgstr "لا توجد سيارة مخصصة لك بعد؛ اطلبها من المدير."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "Odoo asked for an extra confirmation on this order; complete it in Odoo."
+msgstr "طلب أودو تأكيداً إضافياً على هذا الأمر؛ أكمله من أودو."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "The amount must be greater than zero."
+msgstr "يجب أن يكون المبلغ أكبر من صفر."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_van.py:0
+#, python-format
+msgid "The cash box %s already belongs to another van."
+msgstr "الخزينة %s مرتبطة بسيارة أخرى بالفعل."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_van.py:0
+msgid "The days of a visit are digits from 0 (Monday) to 6 (Sunday)."
+msgstr "أيام الزيارة أرقام من 0 (الاثنين) إلى 6 (الأحد)."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "The operation has no key."
+msgstr "العملية بلا رقم تعريف."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_van.py:0
+#, python-format
+msgid "The warehouse %s already belongs to another van."
+msgstr "المخزن %s مرتبط بسيارة أخرى بالفعل."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "This closing was already accepted."
+msgstr "تم استلام هذا التقفيل بالفعل."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "This invoice belongs to another customer."
+msgstr "هذه الفاتورة تخص عميلاً آخر."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "This key was used by another van."
+msgstr "رقم التعريف هذا مستخدم في سيارة أخرى."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+#, python-format
+msgid "Unknown field: %s"
+msgstr "حقل غير معروف: %s"
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+#, python-format
+msgid "Unknown result: %s"
+msgstr "نتيجة زيارة غير معروفة: %s"
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "Unreadable date."
+msgstr "تاريخ غير مفهوم."
+
+#. module: supply_van
+#. odoo-python
+#: code:addons/supply_van/models/supply_api_van.py:0
+msgid "Write the van's name."
+msgstr "اكتب اسم السيارة."

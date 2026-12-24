@@ -1,0 +1,103 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* supply_cash
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;\n"
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "Choose a cash or bank journal."
+msgstr "اختر خزينة أو بنكاً."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "Choose two different journals."
+msgstr "اختر خزينتين مختلفتين."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "Company expenses"
+msgstr "مصروفات الشركة"
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "Invoices in a foreign currency are paid in Odoo."
+msgstr "الفواتير بعملة أجنبية تُسدَّد من أودو."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "Journals in a foreign currency are not supported here."
+msgstr "الخزائن بعملة أجنبية غير مدعومة هنا."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+#, python-format
+msgid "Only %s is left to pay on this invoice."
+msgstr "المتبقي على هذه الفاتورة %s فقط."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "Only a posted invoice can be paid here."
+msgstr "لا يمكن هنا سداد إلا فاتورة مرحّلة."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "Set the company's internal transfer account first."
+msgstr "حدّد أولاً حساب التحويلات الداخلية للشركة."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "The amount must be greater than zero."
+msgstr "يجب أن يكون المبلغ أكبر من صفر."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "The journal has no default account."
+msgstr "الخزينة ليس لها حساب افتراضي."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "The journal has no outgoing payment method."
+msgstr "الخزينة ليس لها طريقة دفع صادرة."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "The record no longer exists."
+msgstr "السجل لم يعد موجوداً."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "This product cannot be expensed."
+msgstr "هذا المنتج لا يمكن صرفه كمصروف."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "direction must be 'in' or 'out'."
+msgstr "قيمة direction يجب أن تكون 'in' أو 'out'."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
+msgid "partner_kind must be 'customer' or 'vendor'."
+msgstr "قيمة partner_kind يجب أن تكون 'customer' أو 'vendor'."

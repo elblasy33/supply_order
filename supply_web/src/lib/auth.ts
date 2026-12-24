@@ -70,7 +70,9 @@ export async function requireUser(): Promise<CurrentUser> {
 export async function requirePermission(perm: Permission): Promise<CurrentUser> {
   const user = await requireUser();
   if (!user.permissions.has(perm)) redirect("/forbidden");
-  return user;
+  if (user.odooExtId || perm.startsWith("settings.")) return user; // the settings must open while Odoo is not reachable
+  // a new account's first screen: some lists are only given to a known person (if this fails, the screen itself says why)
+  return { ...user, odooExtId: await ensureOdooUser(user).catch(() => null) };
 }
 
 export class PermissionError extends Error {}

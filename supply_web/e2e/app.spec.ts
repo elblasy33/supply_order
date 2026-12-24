@@ -376,7 +376,7 @@ test("connection settings: every failure is explained, only a working connection
   await page.getByRole("button", { name: "فحص الاتصال" }).click();
   await expect(page.getByText("الاتصال سليم.", { exact: true })).toBeVisible();
   await page.goto("/orders");
-  await expect(page.locator("table").getByText("SUP/2026/00101")).toBeVisible();
+  await expect(page.getByRole("main").locator("table").getByText("SUP/2026/00101")).toBeVisible(); // not the hidden copy streamed at the end of the page
 });
 
 test("mobile layout works", async ({ page }) => {

@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="supply_van_view_list" model="ir.ui.view">
+        <field name="name">supply.van.list</field>
+        <field name="model">supply.van</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="ext_user_id"/>
+                <field name="warehouse_id"/>
+                <field name="journal_id"/>
+            </list>
+        </field>
+    </record>
+    <record id="supply_van_view_form" model="ir.ui.view">
+        <field name="name">supply.van.form</field>
+        <field name="model">supply.van</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="ext_user_id"/>
+                        <field name="warehouse_id"/>
+                        <field name="journal_id"/>
+                        <field name="active" widget="boolean_toggle"/>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                    </group>
+                    <field name="stop_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="partner_id"/>
+                            <field name="days"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="supply_van_action" model="ir.actions.act_window">
+        <field name="name">Vans</field>
+        <field name="res_model">supply.van</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="supply_van_visit_view_list" model="ir.ui.view">
+        <field name="name">supply.van.visit.list</field>
+        <field name="model">supply.van.visit</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="date"/>
+                <field name="van_id"/>
+                <field name="ext_user_id"/>
+                <field name="partner_id"/>
+                <field name="result"/>
+                <field name="sale_id"/>
+                <field name="invoice_id"/>
+                <field name="amount_sale" sum="Sales"/>
+                <field name="amount_paid" sum="Collected"/>
+                <field name="notice"/>
+                <field name="note"/>
+            </list>
+        </field>
+    </record>
+    <record id="supply_van_visit_action" model="ir.actions.act_window">
+        <field name="name">Van Visits</field>
+        <field name="res_model">supply.van.visit</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <record id="supply_van_close_view_list" model="ir.ui.view">
+        <field name="name">supply.van.close.list</field>
+        <field name="model">supply.van.close</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="date"/>
+                <field name="van_id"/>
+                <field name="ext_user_id"/>
+                <field name="sale_total"/>
+                <field name="collected_total"/>
+                <field name="expected_cash"/>
+                <field name="counted_cash"/>
+                <field name="cash_difference"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+    <record id="supply_van_close_view_form" model="ir.ui.view">
+        <field name="name">supply.van.close.form</field>
+        <field name="model">supply.van.close</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="van_id"/>
+                            <field name="ext_user_id"/>
+                            <field name="date"/>
+                            <field name="state"/>
+                            <field name="accepted_ext_user_id"/>
+                            <field name="payment_id"/>
+                        </group>
+                        <group>
+                            <field name="visit_count"/>
+                            <field name="sale_count"/>
+                            <field name="sale_total"/>
+                            <field name="collected_total"/>
+                            <field name="expected_cash"/>
+                            <field name="counted_cash"/>
+                            <field name="cash_difference"/>
+                        </group>
+                    </group>
+                    <field name="line_ids">
+                        <list>
+                            <field name="product_id"/>
+                            <field name="expected"/>
+                            <field name="counted"/>
+                            <field name="difference"/>
+                        </list>
+                    </field>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="supply_van_close_action" model="ir.actions.act_window">
+        <field name="name">Van Closings</field>
+        <field name="res_model">supply.van.close</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_supply_van" name="Van Sales" parent="supply_order.menu_supply_root" sequence="30"/>
+    <menuitem id="menu_supply_van_visits" name="Visits" parent="menu_supply_van" action="supply_van_visit_action" sequence="10"/>
+    <menuitem id="menu_supply_van_closings" name="Closings" parent="menu_supply_van" action="supply_van_close_action" sequence="20"/>
+    <menuitem id="menu_supply_van_vans" name="Vans" parent="menu_supply_van" action="supply_van_action" sequence="30"
+              groups="supply_order.group_supply_manager"/>
+</odoo>

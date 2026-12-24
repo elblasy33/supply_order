@@ -14,6 +14,7 @@ import { applyScan, type CountMove } from "@/lib/scan/engine";
 import { feedback, unlockAudio } from "@/lib/scan/feedback";
 import type { Picking, PickingMove } from "@/lib/types";
 import { useHold } from "@/lib/hold";
+import { useKeptCount } from "./kept";
 import { useT } from "@/lib/i18n/client";
 
 type EntryDraft = { lot: string; qty: string };
@@ -69,6 +70,7 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
 
   const counts = payload(rows, open);
   const dirty = JSON.stringify(counts) !== serverPayload;
+  const kept = useKeptCount({ picking, rows, dirty, editable, restore: (saved) => setRows((rs) => rs.map((r) => saved.find((s) => s.moveId === r.moveId && s.tracked === r.tracked) ?? r)) });
   const rowOf = (id: number) => rows.find((r) => r.moveId === id);
   const patch = (id: number, f: (r: RowDraft) => RowDraft) => setRows((rs) => rs.map((r) => (r.moveId === id ? f(r) : r)));
 
@@ -77,12 +79,14 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
 
   async function persist(): Promise<boolean> {
     if (!dirty) return true;
-    const res = await run(`save-${JSON.stringify(counts)}`, (k) => savePicking(picking.id, counts, k), { refresh: false });
+    const res = await run(`save-${JSON.stringify(counts)}`, (k) => savePicking(picking.id, counts, k), { refresh: false, quiet: ["unreachable"] });
+    if (!res.ok && res.code === "unreachable") { await kept.queue(counts); push("info", t("التأكيد يحتاج اتصالاً بالإنترنت: أكّد بعد إرسال العدّ.")); }
     return res.ok;
   }
 
   async function save() {
-    const res = await run(`save-${JSON.stringify(counts)}`, (k) => savePicking(picking.id, counts, k), { success: t("تم حفظ الكميات.") });
+    const res = await run(`save-${JSON.stringify(counts)}`, (k) => savePicking(picking.id, counts, k), { success: t("تم حفظ الكميات."), quiet: ["unreachable"] });
+    if (!res.ok && res.code === "unreachable") await kept.queue(counts);
     return res.ok;
   }
 
@@ -121,7 +125,7 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
     const timer = setTimeout(() => setTouched(null), 1400);
     return () => clearTimeout(timer);
   }, [touched]);
-  useHold(dirty && editable);
+  useHold(dirty && editable && !kept.queued);
 
   const countMoves = useMemo<CountMove[]>(() => open.map((m) => ({
     id: m.id, name: m.product.name, barcode: m.product.barcode, code: m.product.code ?? "",
@@ -161,7 +165,7 @@ export function PickingWorkspace({ picking, can }: { picking: Picking; can: stri
           )}
           {editable && <button className="btn-secondary" disabled={busy || !dirty} onClick={save}><Save className="size-4" />  {t("حفظ الكميات")}</button>}
           {editable && <button className="btn-secondary" disabled={busy} onClick={fillAll}><ListChecks className="size-4" />  {t("تعبئة كل المطلوب")}</button>}
-          {dirty && <Badge tone="amber">{t("تعديلات غير محفوظة")}</Badge>}
+          {dirty && <Badge tone="amber">{kept.queued ? t("محفوظة على الجهاز، بانتظار الإرسال") : t("تعديلات غير محفوظة")}</Badge>}
           {can.includes("warehouse.cancel") && picking.can_cancel && (
             <button className="btn-ghost ms-auto text-bad hover:bg-red-50" disabled={busy} onClick={() => setAsk("cancel")}><Ban className="size-4" />  {t("إلغاء الإذن")}</button>
           )}

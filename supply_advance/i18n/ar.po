@@ -1,0 +1,118 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* supply_advance
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;\n"
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+#, python-format
+msgid "%(action)s by %(user)s in the app."
+msgstr "%(action)s بواسطة %(user)s من التطبيق."
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+#, python-format
+msgid "%s cannot be counted in that unit."
+msgstr "لا يمكن عدّ %s بهذه الوحدة."
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+msgid "Add at least one item."
+msgstr "أضف صنفاً واحداً على الأقل."
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+msgid "Cancelled"
+msgstr "إلغاء"
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+msgid "Choose a cash or bank journal."
+msgstr "اختر خزينة أو بنكاً."
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+msgid "Choose the partner and the warehouse."
+msgstr "اختر الطرف والمخزن."
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+msgid "Created"
+msgstr "إنشاء"
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+msgid "Only a draft can be changed."
+msgstr "يمكن تعديل المسودة فقط."
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+msgid "The amount to pay cannot be negative."
+msgstr "المبلغ المدفوع لا يمكن أن يكون سالباً."
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+msgid "The date is not valid."
+msgstr "التاريخ غير صالح."
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+msgid "The quantity must be greater than zero."
+msgstr "يجب أن تكون الكمية أكبر من صفر."
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+msgid "This is no longer possible: the document has changed. Reload the page."
+msgstr "لم يعد هذا ممكناً: تغيّر المستند. أعد تحميل الصفحة."
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+#, python-format
+msgid "Unknown action: %s"
+msgstr "إجراء غير معروف: %s"
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+#, python-format
+msgid "Unknown line field: %s"
+msgstr "حقل غير معروف في السطر: %s"
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+msgid "Unknown payment mode."
+msgstr "طريقة سداد غير معروفة."
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+msgid "Validated"
+msgstr "تأكيد"
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+msgid "kind must be 'delivery' or 'receipt'."
+msgstr "قيمة kind يجب أن تكون 'delivery' أو 'receipt'."

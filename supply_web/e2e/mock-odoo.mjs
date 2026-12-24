@@ -514,6 +514,45 @@ Object.assign(handlers, {
   },
 });
 
+// ---- phase 4: the salesman's van. `vans` starts empty; the user is told apart by who acts.
+partners.push({ id: 12, name: "بقالة السلام", ref: "C-002", phone: "0100000003" });
+const vans = [], visits = [], closings = [], extra = {}; // extra: partner → what the day added to the balance
+const vanOf = (ctx) => vans.find((v) => v.active && v.ext_user?.id === ctx.ext?.id) ?? (() => { throw new Err("not_found", "لا توجد سيارة مخصصة لك بعد؛ اطلبها من المدير.", "van_id"); })();
+const day = () => new Date().toISOString().slice(0, 10);
+const vanDone = (b) => visits.find((v) => v.key === b.key);
+const vanVisit = (van, b, result, more = {}) => { const p = partners.find((x) => x.id === b.partner_id); if (!p) throw new Err("not_found", "السجل لم يعد موجوداً.", "partner_id");
+  const v = { id: ++seq, van: van.id, key: b.key, date: b.done_at, result, partner: { id: p.id, name: p.name }, note: b.note ?? "", sale: null, invoice: null, payment: null, amount_sale: 0, amount_paid: 0, notice: "", ...more }; visits.unshift(v); return v; };
+const closeRow = (c) => ({ ...c, cash_difference: c.counted_cash - c.expected_cash });
+const vanRow = (v) => { const mine = visits.filter((x) => x.van === v.id); return { ...v, cash: treasury(v.journal.id).balance, last_close: closings.find((c) => c.van.id === v.id && c.state === "accepted")?.date ?? null,
+  today: { planned: v.route.length, visited: v.route.filter((s) => mine.some((x) => x.partner.id === s.partner.id)).length, customers: new Set(mine.map((x) => x.partner.id)).size, sales: mine.reduce((n, x) => n + x.amount_sale, 0), collected: mine.reduce((n, x) => n + x.amount_paid, 0), notices: 0 } }; };
+Object.assign(handlers, {
+  van_list: (_b, { ext }) => { if (!ext) throw new Err("access_denied", "مستخدم التطبيق غير موجود أو غير نشط."); return vans.map(vanRow); },
+  van_save: (b) => { const x = b.values; let v = vans.find((y) => y.id === b.id); if (!v) { v = { id: ++seq }; vans.push(v); }
+    if (x.journal_id) v.journal = { id: x.journal_id, name: treasury(x.journal_id).name }; else if (!v.journal) { const j = { id: ++seq, name: `نقدية ${x.name}`, type: "cash", code: "VAN", balance: 0, currency: "EGP", has_account: true }; treasuries.push(j); v.journal = { id: j.id, name: j.name }; }
+    const u = [...users.values()].find((y) => y.id === x.ext_user_id);
+    Object.assign(v, { name: x.name, active: x.active, warehouse: whRef(x.warehouse_id), ext_user: u ? { id: u.id, name: u.name } : null, route: x.route.map((s) => ({ partner: { id: s.partner_id, name: partners.find((p) => p.id === s.partner_id).name }, days: s.days })) }); return vanRow(v); },
+  van_pack: (b, ctx) => { const v = vanOf(ctx), w = v.warehouse.id;
+    return { van: { id: v.id, name: v.name, warehouse: v.warehouse }, made_at: new Date().toISOString(), day: day(), currency: "EGP",
+      customers: partners.filter((p) => p.id !== 11).map((p) => { const s = status(p.id, "customer"); return { ...s, address: "", pricelist: p.id === 10 ? 5 : null, balance: s.balance + (extra[p.id] ?? 0) }; }),
+      products: products.map((p) => ({ ...P(p.id), price: p.sale_price, on_hand: STOCK[w]?.[p.id] ?? 0, free: STOCK[w]?.[p.id] ?? 0 })), prices: { 5: { 4: 4.5 } },
+      invoices: [...invoices.values()].map((i) => invoiceData(i, false)).filter((i) => i.kind === "invoice" && i.state === "posted" && i.amount_residual > 0).map((i) => ({ id: i.id, name: i.name, partner_id: i.partner.id, date: i.date, due: i.due, residual: i.amount_residual })),
+      route: v.route.map((s) => ({ partner_id: s.partner.id, days: s.days })), today: visits.filter((x) => x.van === v.id), cash: treasury(v.journal.id).balance, closing: closings.filter((c) => c.state === "submitted" && c.van.id === v.id).map(closeRow)[0] ?? null }; },
+  van_sale: (b, ctx) => { const v = vanOf(ctx), done = vanDone(b); if (done) return done; if (b.note === "refuse") throw new Err("user_error", "فترة المحاسبة مقفلة."); let total = 0;
+    for (const l of b.lines) { const p = products.find((x) => x.id === l.product_id), r = p.uoms.find((u) => u.id === l.uom_id).ratio; (STOCK[v.warehouse.id] ??= {})[p.id] = (STOCK[v.warehouse.id][p.id] ?? 0) - l.quantity * r; total += l.quantity * (l.price_unit ?? p.sale_price * r) * (1 - (l.discount ?? 0) / 100); }
+    treasury(v.journal.id).balance += b.paid; extra[b.partner_id] = (extra[b.partner_id] ?? 0) + total - b.paid; const n = ++seq;
+    return vanVisit(v, b, "sale", { sale: { id: n, name: `S${n}` }, invoice: { id: 9001, name: `INV/2026/${n}` }, amount_sale: total, amount_paid: b.paid }); },
+  van_collect: (b, ctx) => { const v = vanOf(ctx), done = vanDone(b); if (done) return done; treasury(v.journal.id).balance += b.amount; extra[b.partner_id] = (extra[b.partner_id] ?? 0) - b.amount; if (b.invoice_id) { const i = invoices.get(b.invoice_id); i.paid = (i.paid ?? 0) + b.amount; }
+    return vanVisit(v, b, "collect", { payment: { id: ++seq, name: `PCSH/${seq}` }, amount_paid: b.amount }); },
+  van_visit: (b, ctx) => vanDone(b) ?? vanVisit(vanOf(ctx), b, b.result),
+  van_close_submit: (b, ctx) => { const v = vanOf(ctx), t = vanRow(v).today; if (closings.some((c) => c.state === "submitted" && c.van.id === v.id)) throw new Err("user_error", "يوجد تقفيل لهذه السيارة لم يُستلم بعد.");
+    const lines = b.stock.map((s) => { const p = products.find((x) => x.id === s.product_id), e = STOCK[v.warehouse.id][p.id] ?? 0; return { product: { id: p.id, name: p.name }, uom: p.uom, expected: e, counted: s.counted, difference: s.counted - e }; });
+    const c = { id: ++seq, van: { id: v.id, name: v.name }, state: "submitted", user: ctx.ext.name, date: new Date().toISOString(), expected_cash: treasury(v.journal.id).balance, counted_cash: b.counted_cash, note: b.note ?? "", sale_count: visits.filter((x) => x.sale).length, sale_total: t.sales, collected_total: t.collected, visit_count: t.customers, stock_differences: lines.filter((l) => l.difference).length, payment: null, accepted_by: "", lines };
+    closings.unshift(c); return closeRow(c); },
+  van_close_search: () => ({ page: { total: closings.length, offset: 0, limit: 30 }, data: closings.map(closeRow) }),
+  van_close_accept: (b, ctx) => { const c = closings.find((x) => x.id === b.id), v = vans.find((x) => x.id === c.van.id); if (c.counted_cash > 0) { if (!b.to_journal_id) throw new Err("validation_error", "اختر أين تذهب النقدية.", "to_journal_id"); treasury(v.journal.id).balance -= c.counted_cash; treasury(b.to_journal_id).balance += c.counted_cash; } c.state = "accepted"; c.accepted_by = ctx.ext?.name ?? ""; return closeRow(c); },
+  van_close_reject: (b) => { closings.splice(closings.findIndex((x) => x.id === b.id), 1); return { id: b.id }; },
+});
+
 let mode = "up";
 http.createServer(async (req, res) => {
   if (mode === "slow" && !req.url.startsWith("/__")) await new Promise((r) => setTimeout(r, 1700));

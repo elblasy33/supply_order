@@ -10,6 +10,8 @@ export const NAV: NavItem[] = [
   { href: "/purchases", label: "أوامر الشراء", perm: "purchases.view", section: "العمليات" },
   { href: "/pre-deliveries", label: "التسليم المسبق", perm: "predelivery.view", section: "العمليات" },
   { href: "/pre-receipts", label: "الاستلام المسبق", perm: "prereceipt.view", section: "العمليات" },
+  { href: "/van", label: "وضع المندوب", perm: "van.use", section: "العمليات" },
+  { href: "/vans", label: "السيارات والعهدة", perm: "van.manage", section: "العمليات" },
   { href: "/partners", label: "العملاء والموردون", perm: "partners.view", section: "العمليات" },
   { href: "/warehouse", label: "المخزن (تسليم/استلام)", perm: "warehouse.view", section: "المخزن" },
   { href: "/stock", label: "أرصدة المخزون", perm: "warehouse.view", section: "المخزن" },

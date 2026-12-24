@@ -122,6 +122,11 @@ function migrate(db: DatabaseSync) {
     grant("مندوب مبيعات", ["partners.view"]);
     mark("migrated.v43.partners");
   }
+  if (!done("migrated.v44.van")) {
+    for (const r of ["مدير النظام", "مدير توريد"]) grant(r, ["van.use", "van.price", "van.manage"]);
+    grant("مندوب مبيعات", ["van.use"]);
+    mark("migrated.v44.van");
+  }
 }
 
 export function db(): DatabaseSync {

@@ -7,7 +7,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   const collapsed = (await cookies()).get("sidebar")?.value === "collapsed";
   return (
-    <Shell user={{ name: user.name, roleName: user.roleName }} permissions={[...user.permissions]} logoutAction={logout} defaultCollapsed={collapsed}>
+    <Shell user={{ id: user.id, name: user.name, roleName: user.roleName }} permissions={[...user.permissions]} logoutAction={logout} defaultCollapsed={collapsed}>
       {children}
     </Shell>
   );
