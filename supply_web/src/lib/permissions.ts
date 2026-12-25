@@ -30,10 +30,12 @@ export const PERMISSIONS = {
   "purchases.invoice": "فوترة أمر الشراء",
   "purchases.return": "مرتجع من أمر الشراء",
   "predelivery.view": "عرض التسليمات المسبقة",
+  "predelivery.prices": "رؤية الأسعار والمبالغ في التسليم المسبق (مع «رؤية أسعار البيع»)",
   "predelivery.edit": "إنشاء وتعديل تسليم مسبق (مسودة)",
   "predelivery.validate": "اعتماد التسليم المسبق (ينشئ أمر البيع والتسليم والفاتورة والدفعة)",
   "predelivery.cancel": "إلغاء التسليم المسبق وعكس مستنداته",
   "prereceipt.view": "عرض الاستلامات المسبقة",
+  "prereceipt.prices": "رؤية الأسعار والمبالغ في الاستلام المسبق (مع «رؤية سعر التكلفة»)",
   "prereceipt.edit": "إنشاء وتعديل استلام مسبق (مسودة)",
   "prereceipt.validate": "اعتماد الاستلام المسبق (ينشئ أمر الشراء والاستلام والفاتورة والدفعة)",
   "prereceipt.cancel": "إلغاء الاستلام المسبق وعكس مستنداته",
@@ -82,8 +84,8 @@ export const PERMISSION_GROUPS: { title: string; keys: Permission[] }[] = [
   },
   { title: "أوامر البيع", keys: ["sales.view", "sales.edit", "sales.confirm", "sales.cancel", "sales.invoice", "sales.return"] },
   { title: "أوامر الشراء", keys: ["purchases.view", "purchases.edit", "purchases.confirm", "purchases.cancel", "purchases.invoice", "purchases.return"] },
-  { title: "التسليم المسبق", keys: ["predelivery.view", "predelivery.edit", "predelivery.validate", "predelivery.cancel"] },
-  { title: "الاستلام المسبق", keys: ["prereceipt.view", "prereceipt.edit", "prereceipt.validate", "prereceipt.cancel"] },
+  { title: "التسليم المسبق", keys: ["predelivery.view", "predelivery.prices", "predelivery.edit", "predelivery.validate", "predelivery.cancel"] },
+  { title: "الاستلام المسبق", keys: ["prereceipt.view", "prereceipt.prices", "prereceipt.edit", "prereceipt.validate", "prereceipt.cancel"] },
   { title: "العملاء والموردون", keys: ["partners.view", "partners.edit"] },
   { title: "المندوبون والسيارات", keys: ["van.use", "van.price", "van.manage"] },
   { title: "الأسعار", keys: ["prices.sale", "prices.cost"] },
@@ -144,3 +146,11 @@ export const ACTION_PERMISSION: Record<string, Permission> = {
   create_invoice: "orders.invoice",
   print: "orders.print",
 };
+
+/**
+ * Prices on a pre-delivery / pre-receipt: a level of its own, so whoever hands the goods over can work without them.
+ * It narrows the general price permission and never widens it (the item prices in the form come through that one).
+ */
+export function seesAdvancePrices(perms: { has: (p: Permission) => boolean }, kind: "delivery" | "receipt") {
+  return kind === "delivery" ? perms.has("prices.sale") && perms.has("predelivery.prices") : perms.has("prices.cost") && perms.has("prereceipt.prices");
+}

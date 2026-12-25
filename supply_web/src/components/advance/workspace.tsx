@@ -52,7 +52,7 @@ export function AdvanceWorkspace({ doc, options, can, today }: { doc: AdvanceDoc
   return (
     <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[1fr_24rem]">
       <div className="min-w-0 space-y-5">
-        <div className="card flex flex-wrap items-center gap-2 p-3">
+        <div className="card flex flex-wrap items-center gap-2 p-3 empty:hidden">
           {visible.filter((a) => a.key === "validate").map((a) => <button key={a.key} className={a.tone} disabled={busy} onClick={() => setAsk(a.key)}>{a.icon} {t(a.label)}</button>)}
           {canEdit && <button className="btn-secondary" disabled={busy} onClick={() => setEditing(true)}><Pencil className="size-4" /> {t("تعديل")}</button>}
           {visible.filter((a) => a.key !== "validate").map((a) => (

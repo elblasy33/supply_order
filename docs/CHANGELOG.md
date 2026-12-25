@@ -2,6 +2,22 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v4.5 — pre-deliveries without prices
+
+**A level without prices** — Whoever hands the goods over can create and validate a pre-delivery (or pre-receipt)
+without seeing a price, a discount or an amount.
+- **App**: new permissions `predelivery.prices` and `prereceipt.prices`, each together with the general price permission
+  (`prices.sale` / `prices.cost`). Given once to the roles that saw these prices until now; untick them where needed.
+- **Odoo**: new first level *Operator (no prices)* under Pre-Delivery and Pre-Receipt. Prices are closed on the fields
+  themselves (screens, export, API); orders, invoices and payments are made by the module but stay out of reach. This
+  level cannot cancel a validated document. Existing users keep their level, now named *User (sees prices)*. Do not add
+  an Inventory right to such a user: Odoo lets inventory users read sales orders with their amounts.
+**Agreed prices stay** — When someone without prices changes a quantity, the price that was agreed is kept.
+**Printed document** — Shows the item names, the titles and the order again (they were empty on Odoo 20), and no prices for
+who may not see them.
+
+Upgrade `advance_logistics_billing` (`supply_advance` follows).
+
 ## v4.4 — the salesman's van, and work without a network
 
 **Salesman mode** (`/van`) — A phone screen for a van salesman: today's route in order, sell from the van, collect,

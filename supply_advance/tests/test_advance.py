@@ -65,6 +65,18 @@ class TestSupplyAdvance(ApiCase):
         self.assertEqual((doc['has_discrepancy'], doc['invoices'][0]['amount_total']), (False, 230))
         self.bad(self.save(id=doc['id']), 'user_error')
 
+    def test_03b_a_quantity_sent_without_prices_keeps_the_agreed_price(self):
+        doc = self.ok(self.save(line={'price_unit': 7, 'discount': 10}))
+        line, values = doc['lines'][0], {'partner_id': self.customer.id, 'warehouse_id': self.warehouse.id}
+        doc = self.ok(self.api(self.boss).advance_save(kind='delivery', id=doc['id'], values=values, lines=[
+            {'id': line['id'], 'product_id': self.item.id, 'uom_id': line['uom_id'], 'quantity': 8}]))
+        line = doc['lines'][0]
+        self.assertEqual((line['quantity'], line['price_unit'], line['discount']), (8, 7, 10))
+        # another unit has another price: Odoo's own
+        doc = self.ok(self.api(self.boss).advance_save(kind='delivery', id=doc['id'], values=values, lines=[
+            {'id': line['id'], 'product_id': self.item.id, 'uom_id': self.box.id, 'quantity': 1}]))
+        self.assertEqual(doc['lines'][0]['price_unit'], 120)
+
     def test_04_no_stock_leaves_the_draft_untouched(self):
         doc = self.ok(self.save(qty=1000))
         self.assertIn('Advance item', self.bad(self.act(doc, 'validate'), 'user_error')['message'])

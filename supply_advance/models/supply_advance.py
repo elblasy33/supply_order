@@ -188,8 +188,9 @@ class SupplyApiAdvance(models.AbstractModel):
                 vals[name] = float(item[name])
         return vals
 
-    def _advance_set_lines(self, doc, k, lines, with_taxes):
-        """Make the lines of the draft those sent: known ids are changed, others added, missing ones removed."""
+    def _advance_set_lines(self, doc, k, lines, with_taxes, agreed):
+        """Make the lines of the draft those sent: known ids are changed, others added, missing ones removed.
+        ``agreed``: {line id: (unit, prices)} to keep where none is sent (the user may not see prices)."""
         if not lines:
             raise ApiError('validation_error', _("Add at least one item."), 'lines')
         parent = 'delivery_id' if k.kind == 'delivery' else 'receipt_id'
@@ -198,6 +199,9 @@ class SupplyApiAdvance(models.AbstractModel):
             vals = dict(self._advance_line_vals(item), sequence=sequence)
             line = doc.line_ids.filtered(lambda l: l.id == int(item.get('id') or 0))
             if line and line.product_id.id == vals['product_id']:
+                uom_id, price = agreed.get(line.id, (None, {}))
+                if vals.get('uom_id', uom_id) == uom_id:
+                    vals = {**price, **vals}
                 line.write(vals)
             else:
                 line = Line.create(dict(vals, **{parent: doc.id}))
@@ -275,16 +279,18 @@ class SupplyApiAdvance(models.AbstractModel):
         for name in ('partner_id', 'warehouse_id'):
             if not values.get(name):
                 raise ApiError('validation_error', _("Choose the partner and the warehouse."), name)
-        vals = self._advance_header(k, values)
+        vals, agreed = self._advance_header(k, values), {}
         if id:
             doc = self._get(k.model, id)
             if doc.state != 'draft':
                 raise ApiError('user_error', _("Only a draft can be changed."))
+            if doc.partner_id.id == vals['partner_id']:  # read first: writing the header may price the lines again
+                agreed = {l.id: (l.uom_id.id, {'price_unit': l.price_unit, 'discount': l.discount}) for l in doc.line_ids}
             doc.write(vals)
         else:
             doc = self.env[k.model].create(vals)
             self._advance_log(doc, _("Created"))
-        self._advance_set_lines(doc, k, lines, with_taxes)
+        self._advance_set_lines(doc, k, lines, with_taxes, agreed)
         return self._advance_full(doc, k)
 
     ADVANCE_ACTIONS = {

@@ -1,6 +1,6 @@
 from odoo import Command
-from odoo.exceptions import UserError
-from odoo.tests import tagged
+from odoo.exceptions import AccessError, UserError
+from odoo.tests import Form, new_test_user, tagged
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 
 
@@ -116,6 +116,108 @@ class TestAdvanceFlow(AccountTestInvoicingCommon):
         doc.action_validate()
         with self.assertRaises(UserError):
             doc.partner_id = self.env['res.partner'].create({'name': 'Other'})
+
+    # -- the level without prices ---------------------------------------
+    PRICES = {
+        'delivery': ('amount_untaxed', 'amount_total', 'payment_amount', 'promo_amount', 'sale_order_id',
+                     'invoice_ids', 'payment_ids'),
+        'receipt': ('amount_untaxed', 'amount_total', 'payment_amount', 'purchase_order_id', 'invoice_ids', 'payment_ids'),
+    }
+    LINE_PRICES = ('price_unit', 'discount', 'price_subtotal', 'price_total')
+
+    def _operator(self, kind):
+        return new_test_user(
+            self.env, 'alb_operator_%s' % kind, 'base.group_user,advance_logistics_billing.group_advance_%s_operator' % kind,
+            company_id=self.company.id, company_ids=[Command.set(self.company.ids)])
+
+    def test_operator_never_reads_or_writes_prices(self):
+        for kind, make in (('delivery', self._delivery), ('receipt', self._receipt)):
+            user, doc = self._operator(kind), make()
+            mine = doc.with_user(user)
+            mine.invalidate_recordset()
+            for record, names in ((mine, self.PRICES[kind]), (mine.line_ids, self.LINE_PRICES)):
+                self.assertFalse(set(names) & set(record.fields_get()))
+                for name in names:
+                    with self.assertRaises(AccessError):
+                        record.read([name])
+            with self.assertRaises(AccessError):
+                mine.line_ids.price_unit = 1
+            with self.assertRaises(AccessError):
+                mine.search([('amount_total', '>', 10)])
+            for view_type in ('list', 'form', 'search'):
+                arch = mine.get_view(view_type=view_type)['arch']
+                for name in self.PRICES[kind] + self.LINE_PRICES + ('tax_ids', 'payment_mode', 'payment_journal_id'):
+                    self.assertNotIn('name="%s"' % name, arch)
+            # nor through the documents behind it, nor the product card
+            for model in ('advance.reconciliation.report', 'sale.order', 'purchase.order', 'account.move', 'account.payment'):
+                with self.assertRaises(AccessError):
+                    self.env[model].with_user(user).search([])
+            for ref in ('product_view_list_no_prices', 'product_view_kanban_no_prices'):
+                view = self.env.ref('advance_logistics_billing.%s' % ref)
+                arch = self.env['product.product'].with_user(user).get_view(view.id, view.type)['arch']
+                self.assertNotIn('price', arch)
+            self.assertIn("'no_open': True", mine.get_view(view_type='form')['arch'])
+
+    def test_operator_creates_and_validates_but_does_not_cancel(self):
+        self.company.write({
+            'alb_delivery_picking_mode': 'done', 'alb_delivery_invoice_mode': 'posted',
+            'alb_receipt_picking_mode': 'done', 'alb_receipt_invoice_mode': 'posted'})
+        self.product.standard_price = 60
+        for kind in ('delivery', 'receipt'):
+            user = self._operator(kind)
+            with Form(self.env['advance.%s' % kind].with_user(user)) as form:
+                form.partner_id = self.partner
+                with form.line_ids.new() as line:
+                    line.product_id = self.product
+                    line.qty = 3
+            mine = form.record
+            doc = mine.sudo()
+            self.assertGreater(doc.amount_total, 0)  # priced by Odoo, without being shown
+            copy = mine.copy()
+            self.assertEqual((copy.state, copy.sudo().amount_total), ('draft', doc.amount_total))
+            self.assertFalse(copy.env.su)
+            mine.action_validate()
+            self.assertEqual((doc.state, doc.picking_ids.state, doc.invoice_ids.state), ('validated', 'done', 'posted'))
+            self.assertEqual(doc.invoice_ids.amount_untaxed, doc.amount_untaxed)
+            mine.invalidate_recordset()
+            self.assertEqual(mine.picking_count, 1)
+            with self.assertRaises(AccessError):
+                mine.action_cancel()
+            self.assertEqual(doc.state, 'validated')
+
+    def test_quantity_changed_by_an_operator_keeps_the_agreed_price(self):
+        for kind, make in (('delivery', self._delivery), ('receipt', self._receipt)):
+            line = make().line_ids
+            line.write({'price_unit': 95, 'discount': 5})
+            with Form(line[line._fields[kind + '_id'].name].with_user(self._operator(kind))) as form:
+                with form.line_ids.edit(0) as row:
+                    row.qty = 9
+            self.assertEqual((line.qty, line.price_unit, line.discount), (9, 95, 5))
+
+    def test_operator_validates_a_paid_document_of_a_manager(self):
+        doc = self._delivery(payment_mode='immediate', payment_journal_id=self.bank_journal.id)
+        doc.with_user(self._operator('delivery')).action_validate()
+        self.assertEqual(doc.payment_state, 'paid')
+
+    def test_printed_document_shows_prices_only_to_who_may_see_them(self):
+        for kind, make in (('delivery', self._delivery), ('receipt', self._receipt)):
+            doc = make()
+            doc.line_ids.price_unit = 777
+            doc.action_validate()
+            report = 'advance_logistics_billing.report_advance_%s' % kind
+            Report = self.env['ir.actions.report']
+
+            def page(reports):  # without the header, whose encoded logo may hold any digits
+                return reports._render_qweb_html(report, doc.ids)[0].decode().split('<div class="page">')[1]
+
+            html = page(Report)
+            order = doc.sale_order_id if kind == 'delivery' else doc.purchase_order_id
+            for word in ('777', '3,885', 'ALB Product', 'Customer' if kind == 'delivery' else 'Vendor', order.name):
+                self.assertIn(word, html)
+            html = page(Report.with_user(self._operator(kind)))
+            self.assertIn('ALB Product', html)
+            for word in ('777', '3,885', 'Unit Price', 'Total', 'Invoice:', order.name):
+                self.assertNotIn(word, html)
 
 
 @tagged('post_install', '-at_install')

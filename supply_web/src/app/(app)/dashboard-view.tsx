@@ -37,7 +37,7 @@ export function DashboardView({ data, days }: { data: DashboardData; days: numbe
   const granLabel = { day: t("يومي"), week: t("أسبوعي"), month: t("شهري") }[g];
   const totalPoints = o?.series ?? [];
   const spark = totalPoints.map((s) => s.count);
-  const hidden = data.hidden ?? { sale: false, purchase: false };
+  const hidden = data.hidden ?? { sale: false, purchase: false, predelivery: false, prereceipt: false };
   const money = !hidden.sale || !hidden.purchase; // some amounts may be shown
   const late = (d: DashboardData["customer_invoices"], side: "sale" | "purchase", href: string, label: string) =>
     d && { href, n: d.overdue, label: hidden[side] || !d.overdue_amount ? label : `${label} · ${compact(d.overdue_amount)} ${cur}`, icon: <AlertTriangle className="size-4" /> };
@@ -60,8 +60,8 @@ export function DashboardView({ data, days }: { data: DashboardData; days: numbe
     data.purchases && { key: "purchases", label: t("أوامر الشراء المؤكدة"), d: data.purchases, side: "purchase" as const },
   ].filter((x) => !!x);
   const ahead = [
-    data.predelivery && { key: "predelivery", label: t("التسليمات المسبقة المعتمدة"), d: data.predelivery, side: "sale" as const },
-    data.prereceipt && { key: "prereceipt", label: t("الاستلامات المسبقة المعتمدة"), d: data.prereceipt, side: "purchase" as const },
+    data.predelivery && { key: "predelivery", label: t("التسليمات المسبقة المعتمدة"), d: data.predelivery, side: "predelivery" as const },
+    data.prereceipt && { key: "prereceipt", label: t("الاستلامات المسبقة المعتمدة"), d: data.prereceipt, side: "prereceipt" as const },
   ].filter((x) => !!x);
 
   return (

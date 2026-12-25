@@ -16,6 +16,7 @@ import { PartnerPicker, ProductPicker } from "@/components/pickers";
 import { badPrice, convertPrice, InsightButton, PriceNote, Switch, UnitSelect } from "@/components/order-bits";
 import { useAction } from "@/components/use-action";
 import { Field, money } from "@/components/ui";
+import { seesAdvancePrices, type Permission } from "@/lib/permissions";
 import type { AdvanceDoc, AdvanceKind, AdvanceOptions, LookupProduct, Product, Uom } from "@/lib/types";
 import { leave, useHold } from "@/lib/hold";
 import { useT } from "@/lib/i18n/client";
@@ -49,8 +50,7 @@ export function AdvanceForm({ kind, can, options, today, doc, onClose }: {
   })));
   const [camera, setCamera] = useState(false);
   const known = useRef(new Map<string, { product: LookupProduct; uom?: Uom }>());
-  const seePrice = can.includes(kind === "delivery" ? "prices.sale" : "prices.cost");
-  const seeInfo = can.includes("prices.cost") || can.includes("prices.sale");
+  const seePrice = seesAdvancePrices(new Set(can as Permission[]), kind);
 
   function add(p: LookupProduct, uom = baseUnit(p)) {
     setRows((rs) => {
@@ -153,7 +153,7 @@ export function AdvanceForm({ kind, can, options, today, doc, onClose }: {
                     <td className="td" data-l={t("خصم %")}><input aria-label={t("خصم %")} className="input num" type="number" min={0} max={100} step="any" value={r.disc} onChange={(e) => setRow(r.key, { disc: e.target.value, priceEdited: true })} /></td>
                   </>}
                   <td className="td"><div className="flex items-center gap-0.5">
-                    {seeInfo && <InsightButton compact productId={r.product.id} partnerId={partner?.id} />}
+                    {seePrice && <InsightButton compact productId={r.product.id} partnerId={partner?.id} />}
                     <button type="button" className="btn-ghost px-2 hover:text-bad" aria-label={t("حذف")} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Trash2 className="size-4" /></button>
                   </div></td>
                 </tr>))}</tbody></table></div>

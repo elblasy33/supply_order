@@ -872,6 +872,8 @@ export const EN: Record<string, string> = {
   "جعل الأمر بضرائب أو بدون ضرائب": "Switch an order between with and without taxes",
   "مرتجع من الأمر (إرجاع ما تم تسليمه/استلامه)": "Returns from the order (send back what was delivered/received)",
   "رؤية أسعار البيع": "See sale prices",
+  "رؤية الأسعار والمبالغ في التسليم المسبق (مع «رؤية أسعار البيع»)": "See prices and amounts on pre-deliveries (together with \"See sale prices\")",
+  "رؤية الأسعار والمبالغ في الاستلام المسبق (مع «رؤية سعر التكلفة»)": "See prices and amounts on pre-receipts (together with \"See cost and previous purchase prices\")",
   "رؤية سعر التكلفة وأسعار الشراء السابقة (مزيد من المعلومات)": "See cost and previous purchase prices (more info)",
   "عرض الفواتير (عرض فقط)": "View invoices (read only)",
   "إعدادات سير العمل (التسليم والفاتورة التلقائية)": "Workflow settings (automatic delivery and invoice)",

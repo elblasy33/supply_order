@@ -1,6 +1,6 @@
 {
     'name': 'Advance Logistics Billing',
-    'version': '1.0',
+    'version': '1.1',
     'author': 'Beso',
     'category': 'Inventory/Inventory',
     'summary': 'Pre-Delivery / Pre-Receipt layer that auto-generates orders, transfers, invoices and payments',
@@ -16,6 +16,7 @@ the standard documents to detect manual tampering or discrepancies.
         'security/res_groups.xml',
         'security/ir.access.csv',
         'data/ir_sequence_data.xml',
+        'views/product_views.xml',
         'views/advance_delivery_views.xml',
         'views/advance_receipt_views.xml',
         'reports/reconciliation_report.xml',

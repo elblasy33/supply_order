@@ -259,7 +259,7 @@ export type DashboardData = {
   predelivery?: DashAdvance;
   prereceipt?: DashAdvance;
   /** prices this user may not see (their amounts are zero above) */
-  hidden?: { sale: boolean; purchase: boolean };
+  hidden?: Record<"sale" | "purchase" | "predelivery" | "prereceipt", boolean>;
 };
 export type DashTrade = { orders: { value: number; previous: number }; value: { value: number; previous: number }; to_confirm: number; to_invoice: number };
 export type DashInvoices = { overdue: number; overdue_amount: number; drafts: number };

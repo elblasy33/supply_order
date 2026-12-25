@@ -23,6 +23,7 @@
         <t t-call="web.html_container">
             <t t-foreach="docs" t-as="o">
                 <t t-call="web.external_layout">
+                    <t t-set="show_prices" t-value="o._alb_sees_prices()"/>
                     <div class="page">
                         <h2><t t-out="title"/> <span t-field="o.name"/></h2>
                         <div class="row mt-3 mb-3">
@@ -40,27 +41,32 @@
                         <table class="table table-sm">
                             <thead><tr>
                                 <th>Product</th><th class="text-end">Qty</th>
-                                <th class="text-end">Unit Price</th><th class="text-end">Subtotal</th>
+                                <t t-if="show_prices"><th class="text-end">Unit Price</th><th class="text-end">Subtotal</th></t>
                             </tr></thead>
                             <tbody>
                                 <tr t-foreach="o.line_ids" t-as="l">
-                                    <td><span t-field="l.name"/></td>
+                                    <td><span t-field="l.product_id"/>
+                                        <div t-if="l.name and l.name != l.product_id.display_name" t-field="l.name" class="text-muted small"/></td>
                                     <td class="text-end"><span t-field="l.qty"/> <span t-field="l.uom_id"/></td>
-                                    <td class="text-end"><span t-field="l.price_unit"/></td>
-                                    <td class="text-end"><span t-field="l.price_subtotal"/></td>
+                                    <t t-if="show_prices">
+                                        <td class="text-end"><span t-field="l.price_unit"/></td>
+                                        <td class="text-end"><span t-field="l.price_subtotal"/></td>
+                                    </t>
                                 </tr>
                             </tbody>
                         </table>
-                        <div class="text-end">
+                        <div t-if="show_prices" class="text-end">
                             <strong>Total: </strong><span t-field="o.amount_total"/>
                         </div>
                         <h5 class="mt-4">Generated Documents</h5>
                         <ul>
-                            <li t-if="order_field"><t t-out="order_label"/>:
+                            <li t-if="order_field and show_prices"><t t-out="order_label"/>:
                                 <span t-out="o[order_field].name"/></li>
-                            <li t-foreach="o.picking_ids" t-as="p">Transfer: <span t-field="p.name"/> (<span t-field="p.state"/>)</li>
+                            <li t-foreach="o.sudo().picking_ids" t-as="p">Transfer: <span t-field="p.name"/> (<span t-field="p.state"/>)</li>
+                            <t t-if="show_prices">
                             <li t-foreach="o.invoice_ids" t-as="i">Invoice: <span t-field="i.name"/> (<span t-field="i.state"/>, <span t-field="i.payment_state"/>)</li>
                             <li t-foreach="o.payment_ids" t-as="pay">Payment: <span t-field="pay.name"/> <span t-field="pay.amount"/></li>
+                            </t>
                         </ul>
                     </div>
                 </t>
@@ -69,19 +75,13 @@
     </template>
 
     <template id="report_advance_delivery">
-        <t t-call="advance_logistics_billing.report_advance_document">
-            <t t-set="title">Pre-Delivery</t>
-            <t t-set="partner_label">Customer</t>
-            <t t-set="order_field">sale_order_id</t>
-            <t t-set="order_label">Sales Order</t>
-        </t>
+        <t t-call="advance_logistics_billing.report_advance_document"
+           title.translate="Pre-Delivery" partner_label.translate="Customer"
+           order_field="'sale_order_id'" order_label.translate="Sales Order"/>
     </template>
     <template id="report_advance_receipt">
-        <t t-call="advance_logistics_billing.report_advance_document">
-            <t t-set="title">Pre-Receipt</t>
-            <t t-set="partner_label">Vendor</t>
-            <t t-set="order_field">purchase_order_id</t>
-            <t t-set="order_label">Purchase Order</t>
-        </t>
+        <t t-call="advance_logistics_billing.report_advance_document"
+           title.translate="Pre-Receipt" partner_label.translate="Vendor"
+           order_field="'purchase_order_id'" order_label.translate="Purchase Order"/>
     </template>
 </odoo>

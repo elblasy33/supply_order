@@ -1,0 +1,52 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* advance_logistics_billing
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;\n"
+
+#. module: advance_logistics_billing
+#: model:res.groups,comment:advance_logistics_billing.group_advance_delivery_operator
+#: model:res.groups,comment:advance_logistics_billing.group_advance_receipt_operator
+msgid "Creates and validates the documents without seeing any price or amount."
+msgstr "ينشئ المستندات ويعتمدها دون أن تظهر له أي أسعار أو مبالغ."
+
+#. module: advance_logistics_billing
+#: model:res.groups,name:advance_logistics_billing.group_advance_delivery_manager
+#: model:res.groups,name:advance_logistics_billing.group_advance_receipt_manager
+msgid "Manager"
+msgstr "مدير"
+
+#. module: advance_logistics_billing
+#. odoo-python
+#: code:addons/advance_logistics_billing/models/advance_mixin.py:0
+msgid "Only a user who may see prices can cancel a validated document."
+msgstr "إلغاء المستند المعتمد متاح فقط لمن له صلاحية رؤية الأسعار."
+
+#. module: advance_logistics_billing
+#: model:res.groups,name:advance_logistics_billing.group_advance_delivery_operator
+#: model:res.groups,name:advance_logistics_billing.group_advance_receipt_operator
+msgid "Operator (no prices)"
+msgstr "منفّذ (بدون أسعار)"
+
+#. module: advance_logistics_billing
+#: model:res.groups,name:advance_logistics_billing.group_advance_delivery_user
+#: model:res.groups,name:advance_logistics_billing.group_advance_receipt_user
+msgid "User (sees prices)"
+msgstr "مستخدم (يرى الأسعار)"
+
+#. module: advance_logistics_billing
+#: model:res.groups.privilege,name:advance_logistics_billing.res_groups_privilege_advance_delivery
+msgid "Pre-Delivery"
+msgstr "التسليم المسبق"
+
+#. module: advance_logistics_billing
+#: model:res.groups.privilege,name:advance_logistics_billing.res_groups_privilege_advance_receipt
+msgid "Pre-Receipt"
+msgstr "الاستلام المسبق"

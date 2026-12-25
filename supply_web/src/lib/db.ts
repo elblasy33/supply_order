@@ -127,6 +127,16 @@ function migrate(db: DatabaseSync) {
     grant("مندوب مبيعات", ["van.use"]);
     mark("migrated.v44.van");
   }
+  if (!done("migrated.v45.advance_prices")) {
+    // whoever saw these prices until now goes on seeing them; the administrator takes them away where needed
+    for (const r of db.prepare("SELECT name, permissions FROM roles").all() as { name: string; permissions: string }[]) {
+      const has = new Set(JSON.parse(r.permissions) as string[]);
+      const add = [["predelivery", "prices.sale"], ["prereceipt", "prices.cost"]]
+        .filter(([doc, price]) => has.has(`${doc}.view`) && has.has(price)).map(([doc]) => `${doc}.prices`);
+      if (add.length) grant(r.name, add);
+    }
+    mark("migrated.v45.advance_prices");
+  }
 }
 
 export function db(): DatabaseSync {

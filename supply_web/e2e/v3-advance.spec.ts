@@ -85,6 +85,78 @@ test("pre-receipt: created, shown in the list, an Odoo refusal is explained, dra
   await expect(page.getByText("الرصيد غير كافٍ في المخزن.")).toBeVisible();
 });
 
+/** A role made by the administrator, and its only user. */
+async function person(page: Page, role: string, perms: string[], username: string) {
+  await page.goto("/settings/roles");
+  await page.getByRole("button", { name: /دور جديد/ }).click();
+  await page.getByLabel("اسم الدور").fill(role);
+  for (const p of perms) await page.getByLabel(p, { exact: true }).check();
+  await page.getByRole("button", { name: "إنشاء الدور" }).click();
+  await expect(page.getByText("تم حفظ الدور.")).toBeVisible();
+  await page.goto("/settings/users");
+  await page.getByRole("button", { name: /مستخدم جديد/ }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("الاسم").fill(role);
+  await dlg.getByLabel("اسم المستخدم").fill(username);
+  await dlg.getByLabel(/كلمة المرور/).fill("deliver-pass-1");
+  await dlg.getByLabel("الدور").selectOption({ label: role });
+  await dlg.getByRole("button", { name: "حفظ" }).click();
+  await expect(page.getByText("تم الحفظ.")).toBeVisible();
+}
+
+test("whoever delivers creates and validates without a single price", async ({ page }) => {
+  await login(page, "admin", "secret-pass-1");
+  // sees sale prices elsewhere: the pre-delivery has its own level
+  await person(page, "مسؤول تسليم", ["عرض التسليمات المسبقة", "إنشاء وتعديل تسليم مسبق (مسودة)", "اعتماد التسليم المسبق (ينشئ أمر البيع والتسليم والفاتورة والدفعة)", "رؤية أسعار البيع"], "deliverer");
+  await page.context().clearCookies();
+  await login(page, "deliverer", "deliver-pass-1");
+  await page.goto("/pre-deliveries/new");
+  await page.getByPlaceholder("ابحث عن عميل…").click();
+  await page.getByRole("option", { name: /شركة النور/ }).click();
+  await page.getByLabel("المخزن", { exact: true }).selectOption({ label: "المخزن الرئيسي" });
+  await addItem(page, "شيبس حار");
+  await expect(page.getByLabel("الكمية")).toHaveValue("1");
+  await expect(page.getByLabel("السعر")).toHaveCount(0);
+  await expect(page.getByLabel("خصم %")).toHaveCount(0);
+  await expect(page.getByText("إجمالي تقريبي (قبل الضريبة)")).toHaveCount(0);
+  await page.getByLabel("الكمية").fill("7");
+  await page.screenshot({ path: "e2e/shots/v45-pre-delivery-no-prices-form.png", fullPage: true });
+  await page.getByRole("button", { name: "حفظ كمسودة" }).click();
+  await page.waitForURL(/\/pre-deliveries\/\d+$/);
+  await page.getByRole("button", { name: "اعتماد" }).click();
+  await page.getByRole("button", { name: "نعم، تابع" }).click();
+  await expect(page.getByText("تم الاعتماد وأُنشئت المستندات في أودو.")).toBeVisible();
+  await expect(page.getByText("مطابق", { exact: true })).toHaveCount(3); // quantities only
+  await expect(page.getByRole("columnheader", { name: "السعر" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "إلغاء وعكس المستندات" })).toHaveCount(0);
+  await page.screenshot({ path: "e2e/shots/v45-pre-delivery-no-prices.png", fullPage: true });
+  const url = page.url(), id = url.split("/").pop();
+  // nor in what the browser receives (7 × 10), nor on paper, nor in Excel
+  const html = await (await page.request.get(url)).text();
+  expect(html).toContain("prices_hidden");
+  expect(html).not.toMatch(/amount_total\\?":(70|[1-9])/);
+  expect(html).not.toMatch(/price_unit\\?":[1-9]/);
+  expect((await page.request.get(`/api/print/advance_delivery/html/${id}`)).status()).toBe(403);
+  await page.goto("/pre-deliveries?state=validated");
+  await expect(page.getByRole("row").filter({ hasText: "شركة النور" }).first()).toContainText("—");
+  await expect(page.getByText("70.00")).toHaveCount(0);
+
+  // the same person, once allowed
+  await page.context().clearCookies();
+  await login(page, "admin", "secret-pass-1");
+  await page.goto("/settings/roles");
+  await page.getByRole("button", { name: /مسؤول تسليم/ }).click();
+  await page.getByLabel(/رؤية الأسعار والمبالغ في التسليم المسبق/).check();
+  await page.screenshot({ path: "e2e/shots/v45-role.png", fullPage: true });
+  await page.getByRole("button", { name: "حفظ التعديلات" }).click();
+  await expect(page.getByText("تم حفظ الدور.")).toBeVisible();
+  await page.context().clearCookies();
+  await login(page, "deliverer", "deliver-pass-1");
+  await page.goto(url);
+  await expect(page.getByRole("columnheader", { name: "السعر" })).toBeVisible();
+  await expect(page.getByText("70.00").first()).toBeVisible();
+});
+
 test("a role without the permission neither sees nor opens them", async ({ page }) => {
   await login(page, "sara", "sara-pass-123");
   await expect(page.getByRole("link", { name: "التسليم المسبق" })).toHaveCount(0);

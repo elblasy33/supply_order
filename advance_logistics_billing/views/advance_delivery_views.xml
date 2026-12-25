@@ -9,9 +9,9 @@
                 <field name="date"/>
                 <field name="partner_id"/>
                 <field name="warehouse_id" optional="hide"/>
-                <field name="payment_mode" optional="show"/>
+                <field name="payment_mode" groups="advance_logistics_billing.group_advance_delivery_user" optional="show"/>
                 <field name="payment_state" widget="badge" optional="show"/>
-                <field name="amount_total" sum="Total"/>
+                <field name="amount_total" groups="advance_logistics_billing.group_advance_delivery_user" sum="Total"/>
                 <field name="currency_id" column_invisible="True"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
                 <field name="state" widget="badge" decoration-success="state == 'validated'"
@@ -29,7 +29,7 @@
                     <button name="action_validate" string="Validate" type="object" class="oe_highlight"
                             invisible="state != 'draft'"
                             confirm="This will create the sales order, transfers, invoice and payment. Continue?"/>
-                    <button name="action_cancel" string="Cancel" type="object"
+                    <button name="action_cancel" string="Cancel" type="object" groups="advance_logistics_billing.group_advance_delivery_user"
                             invisible="state != 'validated'"
                             confirm="This reverses the payment, invoice, transfers and order. Continue?"/>
                     <button name="action_draft" string="Reset to Draft" type="object"
@@ -38,19 +38,19 @@
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
-                        <button name="action_view_order" type="object" class="oe_stat_button"
+                        <button name="action_view_order" type="object" class="oe_stat_button" groups="advance_logistics_billing.group_advance_delivery_user"
                                 icon="shopping_cart" invisible="not sale_order_id">
                             <div class="o_stat_info"><span class="o_stat_text">Sales Order</span></div>
                         </button>
-                        <button name="action_view_pickings" type="object" class="oe_stat_button"
+                        <button name="action_view_pickings" type="object" class="oe_stat_button" groups="stock.group_stock_user"
                                 icon="local_shipping" invisible="picking_count == 0">
                             <field name="picking_count" widget="statinfo" string="Transfers"/>
                         </button>
-                        <button name="action_view_invoices" type="object" class="oe_stat_button"
+                        <button name="action_view_invoices" type="object" class="oe_stat_button" groups="advance_logistics_billing.group_advance_delivery_user"
                                 icon="edit_square" invisible="invoice_count == 0">
                             <field name="invoice_count" widget="statinfo" string="Invoices"/>
                         </button>
-                        <button name="action_view_payments" type="object" class="oe_stat_button"
+                        <button name="action_view_payments" type="object" class="oe_stat_button" groups="advance_logistics_billing.group_advance_delivery_user"
                                 icon="payments" invisible="payment_count == 0">
                             <field name="payment_count" widget="statinfo" string="Payments"/>
                         </button>
@@ -61,24 +61,24 @@
                             <field name="partner_id" readonly="state != 'draft'"/>
                             <field name="date" readonly="state != 'draft'"/>
                             <field name="warehouse_id" readonly="state != 'draft'"/>
-                            <field name="sale_order_id" invisible="not sale_order_id"/>
+                            <field name="sale_order_id" groups="advance_logistics_billing.group_advance_delivery_user" invisible="not sale_order_id"/>
                         </group>
                         <group>
                             <field name="pricelist_id" groups="product.group_product_pricelist"
                                    readonly="state != 'draft'"/>
                             <field name="currency_id"/>
                             <field name="company_id" groups="base.group_multi_company" readonly="state != 'draft'"/>
-                            <field name="payment_mode" readonly="state != 'draft'"/>
-                            <field name="payment_journal_id" invisible="payment_mode != 'immediate'"
+                            <field name="payment_mode" groups="advance_logistics_billing.group_advance_delivery_user" readonly="state != 'draft'"/>
+                            <field name="payment_journal_id" groups="advance_logistics_billing.group_advance_delivery_user" invisible="payment_mode != 'immediate'"
                                    required="payment_mode == 'immediate'" readonly="state != 'draft'"/>
-                            <field name="payment_amount" invisible="payment_mode != 'immediate'"
+                            <field name="payment_amount" groups="advance_logistics_billing.group_advance_delivery_user" invisible="payment_mode != 'immediate'"
                                    readonly="state != 'draft'"/>
                             <field name="promotions_available" invisible="1"/>
-                            <field name="apply_promotions" invisible="not promotions_available"
+                            <field name="apply_promotions" groups="advance_logistics_billing.group_advance_delivery_user" invisible="not promotions_available"
                                    readonly="state != 'draft'"/>
-                            <field name="coupon_codes" invisible="not promotions_available"
+                            <field name="coupon_codes" groups="advance_logistics_billing.group_advance_delivery_user" invisible="not promotions_available"
                                    readonly="state != 'draft'"/>
-                            <field name="promo_amount" invisible="not promo_amount"/>
+                            <field name="promo_amount" groups="advance_logistics_billing.group_advance_delivery_user" invisible="not promo_amount"/>
                             <field name="payment_state" invisible="state != 'validated'"/>
                             <field name="user_id" readonly="state != 'draft'"/>
                         </group>
@@ -88,19 +88,23 @@
                             <field name="line_ids" readonly="state != 'draft'">
                                 <list editable="bottom">
                                     <field name="sequence" widget="handle"/>
-                                    <field name="product_id"/>
+                                    <field name="product_id" groups="advance_logistics_billing.group_advance_delivery_user"/>
+                                    <!-- the product card and Odoo's own product list show prices -->
+                                    <field name="product_id" groups="!advance_logistics_billing.group_advance_delivery_user"
+                                           options="{'no_open': True, 'no_create': True}"
+                                           context="{'list_view_ref': 'advance_logistics_billing.product_view_list_no_prices', 'kanban_view_ref': 'advance_logistics_billing.product_view_kanban_no_prices'}"/>
                                     <field name="name" optional="show"/>
                                     <field name="qty"/>
                                     <field name="uom_id" optional="show"/>
-                                    <field name="price_unit"/>
-                                    <field name="discount" optional="hide"/>
-                                    <field name="tax_ids" widget="many2many_tags" optional="show"/>
-                                    <field name="price_subtotal"/>
+                                    <field name="price_unit" groups="advance_logistics_billing.group_advance_delivery_user"/>
+                                    <field name="discount" groups="advance_logistics_billing.group_advance_delivery_user" optional="hide"/>
+                                    <field name="tax_ids" groups="advance_logistics_billing.group_advance_delivery_user" widget="many2many_tags" optional="show"/>
+                                    <field name="price_subtotal" groups="advance_logistics_billing.group_advance_delivery_user"/>
                                     <field name="company_id" column_invisible="True"/>
                                     <field name="currency_id" column_invisible="True"/>
                                 </list>
                             </field>
-                            <group class="oe_subtotal_footer">
+                            <group class="oe_subtotal_footer" groups="advance_logistics_billing.group_advance_delivery_user">
                                 <field name="amount_untaxed"/>
                                 <field name="amount_total" class="oe_subtotal_footer_separator"/>
                             </group>
@@ -122,7 +126,7 @@
             <search>
                 <field name="name"/>
                 <field name="partner_id"/>
-                <field name="sale_order_id"/>
+                <field name="sale_order_id" groups="advance_logistics_billing.group_advance_delivery_user"/>
                 <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
                 <filter name="validated" string="Validated" domain="[('state', '=', 'validated')]"/>
                 <filter name="cancelled" string="Cancelled" domain="[('state', '=', 'cancelled')]"/>

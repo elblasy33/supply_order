@@ -3,6 +3,9 @@ from collections import defaultdict
 from odoo import Command, _, api, fields, models
 from odoo.exceptions import UserError
 
+# Who may see (and set) prices; the level below works with quantities only.
+PRICE_GROUP = 'advance_logistics_billing.group_advance_delivery_user'
+
 
 class AdvanceDelivery(models.Model):
     """Pre-Delivery: sale order + outgoing transfer + customer invoice (+ payment)."""
@@ -11,6 +14,7 @@ class AdvanceDelivery(models.Model):
     _inherit = ['advance.logistics.mixin']
     _alb_link_field = 'advance_delivery_id'
     _alb_prefix = 'delivery'
+    _alb_price_group = PRICE_GROUP
 
     pricelist_id = fields.Many2one(
         'product.pricelist', string='Pricelist', compute='_compute_pricelist_id', store=True,
@@ -24,21 +28,25 @@ class AdvanceDelivery(models.Model):
         string='Promo / Gift Card Codes', help="Comma-separated promo codes or gift card / coupon codes.")
     promotions_available = fields.Boolean(compute='_compute_promotions_available')
     promo_amount = fields.Monetary(
-        string='Promotions Amount', currency_field='currency_id', copy=False, readonly=True,
+        string='Promotions Amount', currency_field='currency_id', copy=False, readonly=True, groups=PRICE_GROUP,
         help="Difference between the sales order total and this document total, due to promotions.")
     line_ids = fields.One2many('advance.delivery.line', 'delivery_id', string='Lines', copy=True)
-    sale_order_id = fields.Many2one('sale.order', string='Sales Order', copy=False, readonly=True)
+    sale_order_id = fields.Many2one('sale.order', string='Sales Order', copy=False, readonly=True, groups=PRICE_GROUP)
     picking_ids = fields.One2many('stock.picking', 'advance_delivery_id', string='Transfers')
-    invoice_ids = fields.One2many('account.move', 'advance_delivery_id', string='Invoices')
-    payment_ids = fields.One2many('account.payment', 'advance_delivery_id', string='Payments')
-    picking_count = fields.Integer(compute='_compute_counts')
-    invoice_count = fields.Integer(compute='_compute_counts')
-    payment_count = fields.Integer(compute='_compute_counts')
+    invoice_ids = fields.One2many('account.move', 'advance_delivery_id', string='Invoices', groups=PRICE_GROUP)
+    payment_ids = fields.One2many('account.payment', 'advance_delivery_id', string='Payments', groups=PRICE_GROUP)
+    picking_count = fields.Integer(compute='_compute_counts', compute_sudo=True)
+    invoice_count = fields.Integer(compute='_compute_counts', compute_sudo=True)
+    payment_count = fields.Integer(compute='_compute_counts', compute_sudo=True)
     payment_state = fields.Selection(
         [('not_paid', 'Not Paid'), ('partial', 'Partially Paid'), ('paid', 'Paid')],
         compute='_compute_payment_state', store=True)
-    amount_untaxed = fields.Monetary(compute='_compute_amounts', store=True, currency_field='currency_id')
-    amount_total = fields.Monetary(compute='_compute_amounts', store=True, currency_field='currency_id')
+    amount_untaxed = fields.Monetary(
+        compute='_compute_amounts', store=True, currency_field='currency_id', groups=PRICE_GROUP)
+    amount_total = fields.Monetary(
+        compute='_compute_amounts', store=True, currency_field='currency_id', groups=PRICE_GROUP)
+
+    payment_amount = fields.Monetary(groups=PRICE_GROUP)
 
     @api.depends('partner_id', 'company_id')
     def _compute_pricelist_id(self):
@@ -240,16 +248,16 @@ class AdvanceDeliveryLine(models.Model):
     qty = fields.Float(string='Quantity', digits='Product Unit', default=1.0, required=True)
     uom_id = fields.Many2one('uom.uom', string='Unit', compute='_compute_product_values',
                              store=True, readonly=False, required=True, precompute=True)
-    price_unit = fields.Float(string='Unit Price', digits='Product Price',
+    price_unit = fields.Float(string='Unit Price', digits='Product Price', groups=PRICE_GROUP,
                               compute='_compute_price_unit', store=True, readonly=False, precompute=True)
-    discount = fields.Float(string='Discount (%)', digits='Discount',
+    discount = fields.Float(string='Discount (%)', digits='Discount', groups=PRICE_GROUP,
                             compute='_compute_discount', store=True, readonly=False, precompute=True)
     tax_ids = fields.Many2many(
         'account.tax', 'advance_delivery_line_tax_rel', 'line_id', 'tax_id', string='Taxes',
         compute='_compute_product_values', store=True, readonly=False,
         domain="[('type_tax_use', '=', 'sale')]", check_company=True, precompute=True)
-    price_subtotal = fields.Monetary(compute='_compute_totals', store=True)
-    price_total = fields.Monetary(compute='_compute_totals', store=True)
+    price_subtotal = fields.Monetary(compute='_compute_totals', store=True, groups=PRICE_GROUP)
+    price_total = fields.Monetary(compute='_compute_totals', store=True, groups=PRICE_GROUP)
 
     def _alb_sale_line(self, with_qty=False):
         """Throw-away (in-memory) sale line: Odoo's own logic gives description, UoM, taxes
@@ -307,7 +315,15 @@ class AdvanceDeliveryLine(models.Model):
 
     def write(self, vals):
         self._alb_check_parent_draft(self.delivery_id)
-        return super().write(vals)
+        agreed = []
+        if 'qty' in vals and not {'product_id', 'uom_id'} & set(vals) and not self.has_field_access(
+                self._fields['price_unit'], 'write'):
+            # the new quantity recomputes the price: a user who cannot see it must not change what was agreed
+            agreed = [(line, line.price_unit, line.discount) for line in self.sudo()]
+        res = super().write(vals)
+        for line, price_unit, discount in agreed:
+            line.write({'price_unit': price_unit, 'discount': discount})
+        return res
 
     def unlink(self):
         self._alb_check_parent_draft(self.delivery_id)

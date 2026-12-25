@@ -1,7 +1,7 @@
 import "server-only";
 import type { CurrentUser } from "./auth";
 import { odooPage } from "./odoo";
-import type { Permission } from "./permissions";
+import { seesAdvancePrices, type Permission } from "./permissions";
 import { canSeePrices, redactAdvance, redactInvoice, redactOrder, redactStatus, redactStock, redactTrade } from "./prices";
 import { attempt } from "./safe";
 import { formatDate, TZ } from "./tz";
@@ -54,7 +54,7 @@ const trade = (kind: "sale" | "purchase") => define<TradeSummary>({
 const advance = (kind: "delivery" | "receipt") => define<AdvanceSummary>({
   title: ADVANCE[kind].title, perm: `${ADVANCE[kind].perm}.view` as Permission, method: "advance_search",
   args: (sp) => ({ kind, ...(sp.state === "discrepancy" ? { discrepancy: true } : ["draft", "validated", "cancelled"].includes(sp.state ?? "") ? { state: [sp.state] } : {}) }),
-  redact: (d, u) => redactAdvance(d, u.permissions), side: () => ADVANCE[kind].trade,
+  redact: (d, u) => redactAdvance(d, u.permissions),
   columns: [
     ["الرقم", (d) => d.name], [ADVANCE[kind].partner, (d) => d.partner.name], ["التاريخ", (d) => date(d.date)], ["المخزن", (d) => d.warehouse.name],
     ["الحالة", (d, t) => t(ADVANCE_STATE[d.state].label)], ["الدفع", (d, t) => (d.state === "validated" ? t(ADVANCE_PAY[d.payment_state].label) : null)],
@@ -149,6 +149,7 @@ const SORTS = ["new", "old", "high", "low", "partner"];
 export const seesAmounts = (name: ListName, user: CurrentUser, sp: SP) => {
   const l = LISTS[name];
   if (name === "orders") return user.permissions.has("prices.sale") && user.permissions.has("prices.cost");
+  if (name === "pre-deliveries" || name === "pre-receipts") return seesAdvancePrices(user.permissions, name === "pre-deliveries" ? "delivery" : "receipt");
   const side = l.side?.(sp);
   return side === null ? false : side === undefined || canSeePrices(user.permissions, side);
 };

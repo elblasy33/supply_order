@@ -1,5 +1,6 @@
 import "server-only";
 import type { Permission } from "./permissions";
+import { seesAdvancePrices } from "./permissions";
 import type { AdvanceDoc, AdvanceSummary, DashboardData, Invoice, InvoiceSummary, LookupProduct, OrderSummary, PriceQuote, PartnerProfile, PartnerStatus, ProductInsight, StockRow, SupplyOrder, TradeOrder, TradeSummary } from "./types";
 
 /**
@@ -64,7 +65,7 @@ export function redactTrade<T extends TradeSummary | TradeOrder>(order: T, perms
 }
 
 export function redactAdvance<T extends AdvanceSummary | AdvanceDoc>(doc: T, perms: Perms): T {
-  if (canSeePrices(perms, doc.kind === "delivery" ? "sale" : "purchase")) return doc;
+  if (seesAdvancePrices(perms, doc.kind)) return doc;
   const out = { ...doc, prices_hidden: true, amount_untaxed: 0, amount_total: 0 };
   if ("lines" in out) {
     out.lines = out.lines.map((l) => ({ ...l, price_unit: 0, discount: 0, subtotal: 0, total: 0 }));
@@ -78,9 +79,12 @@ export function redactAdvance<T extends AdvanceSummary | AdvanceDoc>(doc: T, per
 
 /** The dashboard's money follows the same two permissions as the documents it sums. */
 export function redactDashboard(data: DashboardData, perms: Perms): DashboardData {
-  const hidden = { sale: !perms.has("prices.sale"), purchase: !perms.has("prices.cost") };
+  const hidden = {
+    sale: !perms.has("prices.sale"), purchase: !perms.has("prices.cost"),
+    predelivery: !seesAdvancePrices(perms, "delivery"), prereceipt: !seesAdvancePrices(perms, "receipt"),
+  };
   const out: DashboardData = { ...data, hidden };
-  if (!hidden.sale && !hidden.purchase) return out;
+  if (!Object.values(hidden).includes(true)) return out;
   const keep = (kind: "sale" | "purchase", n: number) => (hidden[kind] ? 0 : n);
   if (out.orders) {
     const v = out.orders.kpis.value, sale = keep("sale", v.sale), purchase = keep("purchase", v.purchase);
@@ -96,8 +100,8 @@ export function redactDashboard(data: DashboardData, perms: Perms): DashboardDat
   if (out.purchases && hidden.purchase) out.purchases = { ...out.purchases, value: none };
   if (out.customer_invoices && hidden.sale) out.customer_invoices = { ...out.customer_invoices, overdue_amount: 0 };
   if (out.vendor_invoices && hidden.purchase) out.vendor_invoices = { ...out.vendor_invoices, overdue_amount: 0 };
-  if (out.predelivery && hidden.sale) out.predelivery = { ...out.predelivery, amount: 0 };
-  if (out.prereceipt && hidden.purchase) out.prereceipt = { ...out.prereceipt, amount: 0 };
+  if (out.predelivery && hidden.predelivery) out.predelivery = { ...out.predelivery, amount: 0 };
+  if (out.prereceipt && hidden.prereceipt) out.prereceipt = { ...out.prereceipt, amount: 0 };
   return out;
 }
 

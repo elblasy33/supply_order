@@ -3,8 +3,8 @@
 import { z } from "zod";
 import { guard, type ActionResult } from "@/lib/guard";
 import { odooData } from "@/lib/odoo";
-import { canSeePrices, redactAdvance } from "@/lib/prices";
-import type { Permission } from "@/lib/permissions";
+import { redactAdvance } from "@/lib/prices";
+import { seesAdvancePrices, type Permission } from "@/lib/permissions";
 import type { AdvanceDoc, AdvanceKind } from "@/lib/types";
 
 const kindSchema = z.enum(["delivery", "receipt"]);
@@ -32,7 +32,7 @@ export async function saveAdvance(input: AdvanceInput, k: string): Promise<Actio
   if (!parsed.success) return bad(parsed.error.issues[0].message);
   const { kind, ...body } = parsed.data;
   return guard(P(kind, "edit"), async (u) => {
-    if (!canSeePrices(u.permissions, kind === "delivery" ? "sale" : "purchase")) {
+    if (!seesAdvancePrices(u.permissions, kind)) {
       delete body.values.payment_amount;
       for (const l of body.lines) { delete l.price_unit; delete l.discount; }
     }

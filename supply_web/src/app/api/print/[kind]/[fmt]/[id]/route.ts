@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { OdooError, odooData, odooLang, odooPrint } from "@/lib/odoo";
 import { canSeePrices, invoiceSide } from "@/lib/prices";
+import { seesAdvancePrices } from "@/lib/permissions";
 import type { Invoice, SupplyOrder } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 
@@ -23,7 +24,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ kind: string; 
   }
   try {
     if (advance) {
-      if (!canSeePrices(user.permissions, advance)) return new NextResponse(t("ليست لديك صلاحية رؤية الأسعار"), { status: 403 });
+      if (!seesAdvancePrices(user.permissions, advance === "sale" ? "delivery" : "receipt")) return new NextResponse(t("ليست لديك صلاحية رؤية الأسعار"), { status: 403 });
     } else if (kind === "invoice") {
       const invoice = await odooData<Invoice>("invoice_read", { id: rid }, { extUserId: user.odooExtId });
       if (!canSeePrices(user.permissions, invoiceSide(invoice.kind))) return new NextResponse(t("ليست لديك صلاحية رؤية الأسعار"), { status: 403 });

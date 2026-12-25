@@ -1,6 +1,9 @@
 from odoo import Command, _, api, fields, models
 from odoo.exceptions import UserError
 
+# Who may see (and set) prices; the level below works with quantities only.
+PRICE_GROUP = 'advance_logistics_billing.group_advance_receipt_user'
+
 
 class AdvanceReceipt(models.Model):
     """Pre-Receipt: purchase order + incoming transfer + vendor bill (+ payment)."""
@@ -9,23 +12,28 @@ class AdvanceReceipt(models.Model):
     _inherit = ['advance.logistics.mixin']
     _alb_link_field = 'advance_receipt_id'
     _alb_prefix = 'receipt'
+    _alb_price_group = PRICE_GROUP
 
     currency_id = fields.Many2one(
         'res.currency', string='Currency', required=True, compute='_compute_currency_id',
         store=True, readonly=False, precompute=True)
     line_ids = fields.One2many('advance.receipt.line', 'receipt_id', string='Lines', copy=True)
-    purchase_order_id = fields.Many2one('purchase.order', string='Purchase Order', copy=False, readonly=True)
+    purchase_order_id = fields.Many2one('purchase.order', string='Purchase Order', copy=False, readonly=True, groups=PRICE_GROUP)
     picking_ids = fields.One2many('stock.picking', 'advance_receipt_id', string='Transfers')
-    invoice_ids = fields.One2many('account.move', 'advance_receipt_id', string='Invoices')
-    payment_ids = fields.One2many('account.payment', 'advance_receipt_id', string='Payments')
-    picking_count = fields.Integer(compute='_compute_counts')
-    invoice_count = fields.Integer(compute='_compute_counts')
-    payment_count = fields.Integer(compute='_compute_counts')
+    invoice_ids = fields.One2many('account.move', 'advance_receipt_id', string='Invoices', groups=PRICE_GROUP)
+    payment_ids = fields.One2many('account.payment', 'advance_receipt_id', string='Payments', groups=PRICE_GROUP)
+    picking_count = fields.Integer(compute='_compute_counts', compute_sudo=True)
+    invoice_count = fields.Integer(compute='_compute_counts', compute_sudo=True)
+    payment_count = fields.Integer(compute='_compute_counts', compute_sudo=True)
     payment_state = fields.Selection(
         [('not_paid', 'Not Paid'), ('partial', 'Partially Paid'), ('paid', 'Paid')],
         compute='_compute_payment_state', store=True)
-    amount_untaxed = fields.Monetary(compute='_compute_amounts', store=True, currency_field='currency_id')
-    amount_total = fields.Monetary(compute='_compute_amounts', store=True, currency_field='currency_id')
+    amount_untaxed = fields.Monetary(
+        compute='_compute_amounts', store=True, currency_field='currency_id', groups=PRICE_GROUP)
+    amount_total = fields.Monetary(
+        compute='_compute_amounts', store=True, currency_field='currency_id', groups=PRICE_GROUP)
+
+    payment_amount = fields.Monetary(groups=PRICE_GROUP)
 
     @api.depends('partner_id', 'company_id')
     def _compute_currency_id(self):
@@ -146,16 +154,16 @@ class AdvanceReceiptLine(models.Model):
     qty = fields.Float(string='Quantity', digits='Product Unit', default=1.0, required=True)
     uom_id = fields.Many2one('uom.uom', string='Unit', compute='_compute_product_values',
                              store=True, readonly=False, required=True, precompute=True)
-    price_unit = fields.Float(string='Unit Price', digits='Product Price',
+    price_unit = fields.Float(string='Unit Price', digits='Product Price', groups=PRICE_GROUP,
                               compute='_compute_price_unit', store=True, readonly=False, precompute=True)
-    discount = fields.Float(string='Discount (%)', digits='Discount',
+    discount = fields.Float(string='Discount (%)', digits='Discount', groups=PRICE_GROUP,
                             compute='_compute_discount', store=True, readonly=False, precompute=True)
     tax_ids = fields.Many2many(
         'account.tax', 'advance_receipt_line_tax_rel', 'line_id', 'tax_id', string='Taxes',
         compute='_compute_product_values', store=True, readonly=False,
         domain="[('type_tax_use', '=', 'purchase')]", check_company=True, precompute=True)
-    price_subtotal = fields.Monetary(compute='_compute_totals', store=True)
-    price_total = fields.Monetary(compute='_compute_totals', store=True)
+    price_subtotal = fields.Monetary(compute='_compute_totals', store=True, groups=PRICE_GROUP)
+    price_total = fields.Monetary(compute='_compute_totals', store=True, groups=PRICE_GROUP)
 
     def _alb_purchase_line(self, with_qty=False):
         """Throw-away (in-memory) purchase line: Odoo's own logic gives description, UoM,
@@ -213,7 +221,15 @@ class AdvanceReceiptLine(models.Model):
 
     def write(self, vals):
         self._alb_check_parent_draft(self.receipt_id)
-        return super().write(vals)
+        agreed = []
+        if 'qty' in vals and not {'product_id', 'uom_id'} & set(vals) and not self.has_field_access(
+                self._fields['price_unit'], 'write'):
+            # the new quantity recomputes the price: a user who cannot see it must not change what was agreed
+            agreed = [(line, line.price_unit, line.discount) for line in self.sudo()]
+        res = super().write(vals)
+        for line, price_unit, discount in agreed:
+            line.write({'price_unit': price_unit, 'discount': discount})
+        return res
 
     def unlink(self):
         self._alb_check_parent_draft(self.receipt_id)

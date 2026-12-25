@@ -1,7 +1,7 @@
 import logging
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 _logger = logging.getLogger(__name__)
 
@@ -23,6 +23,8 @@ class AdvanceLogisticsMixin(models.AbstractModel):
     _alb_link_field = None
     # 'delivery' / 'receipt': prefix of the per-direction company settings.
     _alb_prefix = None
+    # Group that may see prices and amounts; users below it work with quantities only.
+    _alb_price_group = None
     # Fields that may still be written once the document is no longer a draft.
     _alb_free_fields = {'note', 'state', 'message_follower_ids', 'activity_ids'}
 
@@ -73,10 +75,25 @@ class AdvanceLogisticsMixin(models.AbstractModel):
                     ', '.join(locked.mapped('name'))))
         return super().write(vals)
 
+    def copy(self, default=None):
+        """A user who may not see prices still gets an exact copy, prices included."""
+        if default or self._alb_sees_prices():
+            return super().copy(default)
+        self.check_access('read')
+        self.browse().check_access('create')
+        return super(AdvanceLogisticsMixin, self.sudo()).copy().sudo(False)
+
     @api.ondelete(at_uninstall=False)
     def _unlink_except_processed(self):
         if any(r.state == 'validated' for r in self):
             raise UserError(_("A validated document cannot be deleted. Cancel it first."))
+
+    # ------------------------------------------------------------------
+    # Prices
+    # ------------------------------------------------------------------
+    @api.model
+    def _alb_sees_prices(self):
+        return self.env.user.has_group(self._alb_price_group)
 
     # ------------------------------------------------------------------
     # Public actions
@@ -94,6 +111,10 @@ class AdvanceLogisticsMixin(models.AbstractModel):
         records = self.filtered(lambda r: r.state == 'draft')
         if not records:
             raise UserError(_("Only draft documents can be validated."))
+        if not self._alb_sees_prices():
+            # orders, invoices and payments are out of reach of this user: the engine makes them
+            records.check_access('write')
+            records = records.sudo()
         errors = []
         for rec in records:
             try:
@@ -121,6 +142,8 @@ class AdvanceLogisticsMixin(models.AbstractModel):
 
     def action_cancel(self):
         """Reverse the whole chain (payments, invoices, transfers, order) and cancel."""
+        if not self.env.su and not self._alb_sees_prices():
+            raise AccessError(_("Only a user who may see prices can cancel a validated document."))
         for rec in self.filtered(lambda r: r.state == 'validated'):
             with self.env.cr.savepoint():
                 rec.with_context(alb_engine=True)._alb_cancel_one()
@@ -234,7 +257,7 @@ class AdvanceLogisticsMixin(models.AbstractModel):
             wizard_vals['amount'] = self.payment_amount
         wizard = self.env['account.payment.register'].with_context(
             active_model='account.move', active_ids=invoice.ids).create(wizard_vals)
-        return wizard._create_payments()
+        return wizard._create_payments().with_env(self.env)  # Odoo drops the rights the engine runs with
 
     def _alb_cancel_one(self):
         """Reverse generated documents in dependency order: payments, invoices, transfers, order."""
