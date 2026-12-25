@@ -194,6 +194,20 @@ class TestAdvanceFlow(AccountTestInvoicingCommon):
                     row.qty = 9
             self.assertEqual((line.qty, line.price_unit, line.discount), (9, 95, 5))
 
+    def test_only_the_units_of_the_product_are_offered(self):
+        self.env.ref('base.group_user').implied_ids += self.env.ref('uom.group_uom')
+        box, case = self.env['uom.uom'].create([
+            {'name': 'ALB box 6', 'relative_factor': 6, 'relative_uom_id': self.product.uom_id.id},
+            {'name': 'ALB case 24', 'relative_factor': 24, 'relative_uom_id': self.product.uom_id.id}])
+        self.product.uom_ids = box
+        self.product.seller_ids = [Command.create({'partner_id': self.partner.id, 'uom_id': case.id})]
+        unit = self.product.uom_id
+        for kind, make, units in (('delivery', self._delivery, unit | box), ('receipt', self._receipt, unit | box | case)):
+            line = make().line_ids
+            self.assertEqual(line.allowed_uom_ids, units)
+            self.assertEqual(line.with_user(self._operator(kind)).allowed_uom_ids, units)
+            self.assertIn('allowed_uom_ids', line._fields['uom_id'].get_description(self.env)['domain'])
+
     def test_operator_validates_a_paid_document_of_a_manager(self):
         doc = self._delivery(payment_mode='immediate', payment_journal_id=self.bank_journal.id)
         doc.with_user(self._operator('delivery')).action_validate()

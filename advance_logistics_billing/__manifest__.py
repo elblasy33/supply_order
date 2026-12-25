@@ -1,6 +1,6 @@
 {
     'name': 'Advance Logistics Billing',
-    'version': '1.1',
+    'version': '1.2',
     'author': 'Beso',
     'category': 'Inventory/Inventory',
     'summary': 'Pre-Delivery / Pre-Receipt layer that auto-generates orders, transfers, invoices and payments',

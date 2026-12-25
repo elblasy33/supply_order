@@ -153,7 +153,9 @@ class AdvanceReceiptLine(models.Model):
     name = fields.Text(string='Description', compute='_compute_product_values', store=True, readonly=False, precompute=True)
     qty = fields.Float(string='Quantity', digits='Product Unit', default=1.0, required=True)
     uom_id = fields.Many2one('uom.uom', string='Unit', compute='_compute_product_values',
-                             store=True, readonly=False, required=True, precompute=True)
+                             store=True, readonly=False, required=True, precompute=True,
+                             domain="[('id', 'in', allowed_uom_ids)]")
+    allowed_uom_ids = fields.Many2many('uom.uom', compute='_compute_allowed_uom_ids')
     price_unit = fields.Float(string='Unit Price', digits='Product Price', groups=PRICE_GROUP,
                               compute='_compute_price_unit', store=True, readonly=False, precompute=True)
     discount = fields.Float(string='Discount (%)', digits='Discount', groups=PRICE_GROUP,
@@ -179,6 +181,13 @@ class AdvanceReceiptLine(models.Model):
         if with_qty:
             vals.update(product_qty=self.qty or 1.0, uom_id=self.uom_id.id)
         return self.env['purchase.order.line'].new(vals)
+
+    @api.depends('product_id', 'product_id.uom_id', 'product_id.uom_ids', 'product_id.extra_uom_ids', 'product_id.seller_ids.uom_id')
+    def _compute_allowed_uom_ids(self):
+        """The units set on the product and those of its vendors, as on a purchase order: not every unit of the system."""
+        for line in self:
+            sellers = line.product_id.sudo().seller_ids.filtered(lambda s: s.product_id.id in (False, line.product_id.id))
+            line.allowed_uom_ids = line.product_id._get_available_uoms() | sellers.uom_id
 
     @api.depends('product_id')
     def _compute_product_values(self):

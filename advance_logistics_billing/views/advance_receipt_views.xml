@@ -87,7 +87,8 @@
                                            context="{'list_view_ref': 'advance_logistics_billing.product_view_list_no_prices', 'kanban_view_ref': 'advance_logistics_billing.product_view_kanban_no_prices'}"/>
                                     <field name="name" optional="show"/>
                                     <field name="qty"/>
-                                    <field name="uom_id" optional="show"/>
+                                    <field name="uom_id" optional="show" widget="many2one_uom"
+                                           options="{'no_create': True, 'no_open': True, 'quantity_field': 'qty'}"/>
                                     <field name="price_unit" groups="advance_logistics_billing.group_advance_receipt_user"/>
                                     <field name="discount" groups="advance_logistics_billing.group_advance_receipt_user" optional="hide"/>
                                     <field name="tax_ids" groups="advance_logistics_billing.group_advance_receipt_user" widget="many2many_tags" optional="show"/>

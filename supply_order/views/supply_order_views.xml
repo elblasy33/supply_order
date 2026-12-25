@@ -131,7 +131,7 @@
                                     <field name="qty_change" optional="show"/>
                                     <field name="qty_done"/>
                                     <field name="qty_invoiced" optional="show"/>
-                                    <field name="uom_id" optional="show"/>
+                                    <field name="uom_id" optional="show" options="{'no_create': True, 'no_open': True}"/>
                                     <field name="price_unit"/>
                                     <field name="discount" optional="show"/>
                                     <field name="tax_ids" widget="many2many_tags" optional="show"/>

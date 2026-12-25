@@ -2,6 +2,12 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v4.5.1 — units
+
+**Odoo screens** — Pre-deliveries, pre-receipts and supply orders offer only the units set on the item
+(and its vendors' on a purchase), not every unit of the system. Upgrade `supply_order` and
+`advance_logistics_billing`.
+
 ## v4.5 — pre-deliveries without prices
 
 **A level without prices** — Whoever hands the goods over can create and validate a pre-delivery (or pre-receipt)

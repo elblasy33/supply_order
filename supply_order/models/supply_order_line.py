@@ -30,7 +30,8 @@ class SupplyOrderLine(models.Model):
     line_origin = fields.Selection([('requested', 'Requested'), ('added', 'Added')], string='Origin',
                                    default='requested', readonly=True, copy=False)
     uom_id = fields.Many2one('uom.uom', string='Unit', compute='_compute_uom', store=True, readonly=False,
-                             precompute=True)
+                             precompute=True, domain="[('id', 'in', allowed_uom_ids)]")
+    allowed_uom_ids = fields.Many2many('uom.uom', compute='_compute_allowed_uom_ids')
     price_unit = fields.Float(digits='Product Price', compute='_compute_price_unit', store=True,
                               readonly=False, precompute=True)
     discount = fields.Float(string='Disc.%', digits='Discount')
@@ -54,6 +55,16 @@ class SupplyOrderLine(models.Model):
     # ------------------------------------------------------------------
     # computes
     # ------------------------------------------------------------------
+    @api.depends('product_id', 'product_id.uom_id', 'product_id.uom_ids', 'product_id.extra_uom_ids', 'order_id.order_type')
+    def _compute_allowed_uom_ids(self):
+        """The units set on the product (and its vendors' on a purchase), not every unit of the system."""
+        for line in self:
+            product = line.product_id
+            units = product._get_available_uoms()
+            if line.order_type == 'purchase':
+                units |= product.sudo().seller_ids.filtered(lambda s: s.product_id.id in (False, product.id)).uom_id
+            line.allowed_uom_ids = units
+
     @api.depends('product_id')
     def _compute_uom(self):
         for line in self:
