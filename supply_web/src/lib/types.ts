@@ -197,6 +197,8 @@ export type PickingSummary = {
   origin: string;
   scheduled_date: string | null;
   date_done: string | null;
+  sale_order?: { id: number; name: string } | null;
+  purchase_order?: { id: number; name: string } | null;
   supply_order: { id: number; name: string; supply_ref: string } | null;
   backorder_of: { id: number; name: string } | null;
   move_count: number;
@@ -267,12 +269,23 @@ export type DashAdvance = { drafts: number; validated: number; amount: number };
 
 export type CashJournal = { id: number; name: string; type: "cash" | "bank"; code: string; balance: number; currency: string; has_account: boolean };
 export type CashMove = {
-  id: number; name: string; kind: "receipt" | "payment" | "transfer" | "expense"; date: string; ref: string; state: string;
+  id: number; name: string; kind: "receipt" | "payment" | "transfer" | "owner" | "expense"; date: string; ref: string; state: string;
   journal: { id: number; name: string }; partner: { id: number; name: string } | null; amount: number; direction: "inbound" | "outbound"; counter_journal: { id: number; name: string } | null;
 };
 export type ExpenseRow = {
-  id: number; name: string; state: string; amount: number; date: string;
-  product: { id: number; name: string }; journal: { id: number; name: string };
+  id: number; name: string; state: string; amount: number; date: string | null;
+  product: { id: number; name: string };
+  /** null: an employee paid it, no treasury has moved */
+  journal: { id: number; name: string } | null; employee: { id: number; name: string } | null; source: "app" | "odoo"; created_by: string;
+};
+/** The current account of an owner of the company; a positive balance is what the company owes them. */
+export type OwnerAccount = {
+  id: number; name: string; code: string; partner: { id: number; name: string }; currency: string;
+  put_in: number; taken: number; balance: number; last_date: string | null;
+};
+export type OwnerStatement = {
+  account: OwnerAccount; date_from: string | null; date_to: string | null; opening: number; debit: number; credit: number; closing: number; truncated: boolean;
+  lines: { id: number; date: string; document: string; journal: string; label: string; debit: number; credit: number; balance: number; voucher_id: number | null }[];
 };
 export type ExpenseProduct = { id: number; name: string; code: string; cost: number };
 
@@ -386,7 +399,7 @@ export type StockRow = {
   warehouses: { id: number; name: string; on_hand: number; free: number }[];
 };
 export type CashReceipt = CashMove & {
-  currency: string; amount_text: string; partner_kind: "customer" | "vendor"; balance: number | null; phone: string;
+  currency: string; amount_text: string; partner_kind: "customer" | "vendor" | "owner"; balance: number | null; phone: string;
   company: { name: string; phone: string; vat: string; address: string };
   invoices: { id: number; name: string; date: string | null; amount_total: number; amount_residual: number }[];
 };

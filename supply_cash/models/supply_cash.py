@@ -1,6 +1,7 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.fields import Domain
+from odoo.tools import SQL
 
 from odoo.addons.supply_api.models.supply_api import ApiError, endpoint, ROLE_MATRIX
 
@@ -9,6 +10,8 @@ ROLE_MATRIX.update({
     'cash_transfer': {'accountant', 'manager'},
     'invoice_pay': {'accountant', 'manager'},
     'expense_create': {'accountant', 'manager'},
+    'owner_view': {'accountant', 'manager'},
+    'owner_transfer': {'accountant', 'manager'},
 })
 CASH_TYPES = ('cash', 'bank')
 
@@ -175,7 +178,12 @@ class SupplyApiCash(models.AbstractModel):
             raise ApiError('not_found', _("The record no longer exists."), 'id')
         data = self._cash_move_data(pay)
         company, partner = pay.company_id, pay.partner_id.commercial_partner_id
-        kind = 'customer' if pay.partner_type == 'customer' else 'vendor'
+        owner = pay.supply_cash_kind == 'owner'
+        kind = 'owner' if owner else 'customer' if pay.partner_type == 'customer' else 'vendor'
+        if owner:
+            balance = self._owner_totals(pay.destination_account_id)[pay.destination_account_id]['balance']
+        else:
+            balance = self._partner_account(partner, kind)[partner.id]['balance'] if data['partner'] else None
         invoices = pay.reconciled_invoice_ids | pay.reconciled_bill_ids
         data.update(
             currency=pay.currency_id.name, amount_text=pay.currency_id.amount_to_text(pay.amount), partner_kind=kind,
@@ -183,7 +191,7 @@ class SupplyApiCash(models.AbstractModel):
                      'address': self._address(company.partner_id)},
             invoices=[{'id': m.id, 'name': m.name, 'date': str(m.invoice_date) if m.invoice_date else None,
                        'amount_total': m.amount_total, 'amount_residual': m.amount_residual} for m in invoices],
-            balance=self._partner_account(partner, kind)[partner.id]['balance'] if data['partner'] else None,
+            balance=balance,
             phone=partner.phone or '' if data['partner'] else '')
         return data
 
@@ -266,7 +274,7 @@ class SupplyApiCash(models.AbstractModel):
             'payment_mode': 'company_account', 'payment_method_line_id': line.id,
             'total_amount_currency': amount, 'quantity': 1,
             'date': date or fields.Date.context_today(self), 'description': notes or False,
-            'company_id': journal.company_id.id})
+            'company_id': journal.company_id.id, 'supply_app_user_id': self._actor().id})
         try:
             expense.action_submit()
             if expense.state == 'submitted':
@@ -284,19 +292,118 @@ class SupplyApiCash(models.AbstractModel):
     @api.model
     @api.readonly
     @endpoint()
-    def expense_search(self, journal_id=None, offset=0, limit=50, date_from=None, date_to=None, sort=None):
+    def expense_search(self, journal_id=None, offset=0, limit=50, date_from=None, date_to=None, sort=None,
+                       query=None, source=None):
+        """Every expense of the company, made in the app or in Odoo. ``source``: 'app', 'odoo' or both."""
         limit = max(1, min(int(limit or 50), 200))
-        domain = [('payment_mode', '=', 'company_account'),
-                  ('employee_id', '=', self._expense_employee().id)]
+        domain = Domain('company_id', '=', self.env.company.id) & self._search_period('date', date_from, date_to, is_date=True)
         if journal_id:
-            domain.append(('payment_method_line_id.journal_id', '=', int(journal_id)))
-        domain = Domain(domain) & self._search_period('date', date_from, date_to, is_date=True)
+            domain &= Domain('payment_mode', '=', 'company_account') \
+                & Domain('payment_method_line_id.journal_id', '=', int(journal_id))
+        if source in ('app', 'odoo'):
+            domain &= Domain('supply_source', '=', source)
+        if query:
+            domain &= (Domain('name', 'ilike', query) | Domain('product_id.name', 'ilike', query)
+                       | Domain('employee_id.name', 'ilike', query))
         Expense = self.env['hr.expense'].sudo()  # visibility is the app's role check, not Odoo's expense rules
         rows = Expense.search(domain, offset=int(offset or 0), limit=limit,
                               order=self._search_sort(sort, 'date', 'total_amount', 'payment_method_line_id'))
-        data = [{'id': e.id, 'name': e.name, 'state': e.state, 'amount': e.total_amount, 'date': str(e.date),
-                 'product': {'id': e.product_id.id, 'name': e.product_id.display_name},
-                 'journal': {'id': e.payment_method_line_id.journal_id.id,
-                             'name': e.payment_method_line_id.journal_id.name}} for e in rows]
-        return {'_page': {'data': data, 'total': Expense.search_count(domain), 'offset': int(offset or 0),
-                          'limit': limit}}
+        generic = self.env['ir.config_parameter'].sudo().get_int('supply_cash.expense_employee_id')
+        return {'_page': {'data': [self._expense_data(e, generic) for e in rows], 'total': Expense.search_count(domain),
+                          'offset': int(offset or 0), 'limit': limit}}
+
+    @staticmethod
+    def _expense_data(expense, generic_employee_id):
+        # an employee who paid from their own pocket: no treasury has moved yet
+        journal = expense.payment_method_line_id.journal_id if expense.payment_mode == 'company_account' else None
+        employee = expense.employee_id if expense.employee_id.id != generic_employee_id else None
+        return {'id': expense.id, 'name': expense.name or '', 'state': expense.state, 'amount': expense.total_amount,
+                'date': str(expense.date) if expense.date else None,
+                'product': {'id': expense.product_id.id, 'name': expense.product_id.display_name or ''},
+                'journal': {'id': journal.id, 'name': journal.name} if journal else None,
+                'employee': {'id': employee.id, 'name': employee.name} if employee else None,
+                'source': expense.supply_source, 'created_by': expense.supply_app_user_id.name or expense.create_uid.name or ''}
+
+    # ------------------------------------------------------------------
+    # current accounts of the owners: money they take out of, or put into, the company
+    # ------------------------------------------------------------------
+    def _owner_account(self, account_id):
+        account = self._get('account.account', account_id, 'account_id')
+        if not account.supply_owner_id or self.env.company not in account.company_ids:
+            raise ApiError('validation_error', _("This is not the current account of a partner."), 'account_id')
+        return account
+
+    def _owner_domain(self, accounts):
+        return Domain('account_id', 'in', accounts.ids) & Domain('parent_state', '=', 'posted') \
+            & Domain('company_id', '=', self.env.company.id)
+
+    def _owner_totals(self, accounts):
+        """``{account: {put_in, taken, balance, last_date}}``; a positive balance is what the company owes the owner."""
+        result = {a: {'put_in': 0.0, 'taken': 0.0, 'balance': 0.0, 'last_date': None} for a in accounts}
+        for account, debit, credit, last in self.env['account.move.line']._read_group(
+                self._owner_domain(accounts), ['account_id'], ['debit:sum', 'credit:sum', 'date:max']):
+            result[account] = {'put_in': credit, 'taken': debit, 'balance': credit - debit, 'last_date': str(last)}
+        return result
+
+    def _owner_data(self, account, totals):
+        return dict(totals[account], id=account.id, name=account.name, code=account.code or '',
+                    partner={'id': account.supply_owner_id.id, 'name': account.supply_owner_id.name},
+                    currency=self.env.company.currency_id.name)
+
+    @api.model
+    @api.readonly
+    @endpoint()
+    def owner_accounts(self):
+        self._require('owner_view')
+        accounts = self.env['account.account'].search(
+            [('supply_owner_id', '!=', False), ('company_ids', 'in', self.env.company.id)], order='id')
+        totals = self._owner_totals(accounts)
+        return [self._owner_data(a, totals) for a in accounts]
+
+    @api.model
+    @api.readonly
+    @endpoint()
+    def owner_statement(self, id, date_from=None, date_to=None):
+        """Every posted entry of the account, whoever made it, with a running balance."""
+        self._require('owner_view')
+        account = self._owner_account(id)
+        Line, base = self.env['account.move.line'], self._owner_domain(account)
+        opening = 0.0
+        if date_from:
+            opening = -(Line._read_group(base & Domain('date', '<', date_from), [], ['balance:sum'])[0][0] or 0.0)
+        lines = Line.search(base & self._search_period('date', date_from, date_to, is_date=True), order='date, id', limit=2000)
+        running, out = opening, []
+        for line in lines:
+            running -= line.balance
+            pay = line.payment_id if line.payment_id.supply_cash_kind == 'owner' else None
+            out.append({'id': line.id, 'date': str(line.date), 'document': line.move_id.name or '',
+                        'journal': line.journal_id.name, 'label': (pay and pay.memo) or line.name or line.move_id.ref or '',
+                        'debit': line.debit, 'credit': line.credit, 'balance': running, 'voucher_id': pay.id if pay else None})
+        return {'account': self._owner_data(account, self._owner_totals(account)), 'date_from': date_from or None,
+                'date_to': date_to or None, 'opening': opening, 'debit': sum(lines.mapped('debit')),
+                'credit': sum(lines.mapped('credit')), 'closing': running, 'lines': out, 'truncated': len(lines) >= 2000}
+
+    @api.model
+    @endpoint(write=True)
+    def owner_transfer(self, account_id, journal_id, direction, amount, date=None, ref=None):
+        """Money ``out`` of a treasury to the current account of an owner, or ``in`` from the owner to the treasury."""
+        self._require('owner_transfer')
+        if direction not in ('in', 'out'):
+            raise ApiError('validation_error', _("direction must be 'in' or 'out'."), 'direction')
+        account = self._owner_account(account_id)
+        journal = self._cash_journal(journal_id)
+        if not journal.default_account_id:
+            raise ApiError('validation_error', _("The journal has no default account."), 'journal_id')
+        currency = journal.company_id.currency_id
+        amount = currency.round(self._cash_amount(amount))
+        if direction == 'out' and journal.type == 'cash':
+            # two people emptying the same treasury at once: the second one starts over and sees what is left
+            self.env.cr.execute(SQL("UPDATE account_journal SET write_date = write_date WHERE id = %s", journal.id))
+            balance = self._cash_balance(journal)
+            if currency.compare_amounts(amount, balance) > 0:
+                raise ApiError('validation_error', _("%(treasury)s only has %(balance)s.", treasury=journal.name,
+                                                     balance=currency.format(balance)), 'amount')
+        pay = self._cash_payment(
+            journal, 'inbound' if direction == 'in' else 'outbound', date, ref, account.supply_owner_id,
+            'customer' if direction == 'in' else 'supplier', amount, 'owner', account)
+        return self._cash_move_data(pay)

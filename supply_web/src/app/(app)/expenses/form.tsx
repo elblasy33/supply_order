@@ -5,12 +5,11 @@ import { Loader2, Receipt } from "lucide-react";
 import { expenseCreate, expenseProducts } from "@/app/actions/cash";
 import { useAction } from "@/components/use-action";
 import { Badge } from "@/components/badge";
+import { EXPENSE_SOURCE, EXPENSE_STATE } from "@/components/labels";
 import { Empty, Field, formatDate, money } from "@/components/ui";
 import type { CashJournal, ExpenseProduct, ExpenseRow } from "@/lib/types";
 import { today } from "@/lib/tz";
 import { useT } from "@/lib/i18n/client";
-
-const STATE: Record<string, string> = { draft: "مسودة", submitted: "مقدَّم", approved: "معتمد", posted: "مرحَّل", in_payment: "قيد الدفع", paid: "مدفوع", refused: "مرفوض" };
 
 export function ExpenseForm({ journals, rows, children }: { journals: CashJournal[]; rows: ExpenseRow[]; children: React.ReactNode }) {
   const t = useT();
@@ -60,15 +59,17 @@ export function ExpenseForm({ journals, rows, children }: { journals: CashJourna
 
       <div>{children}
       <section className="card overflow-hidden">
-        <h2 className="border-b border-line px-5 py-3 font-extrabold">{t("آخر المصروفات")}</h2>
+        <h2 className="border-b border-line px-5 py-3 font-extrabold">{t("كل المصروفات (من البورتال ومن أودو)")}</h2>
         {rows.length === 0 ? <Empty title={t("لا توجد مصروفات بعد")} /> : (
           <div className="overflow-x-auto"><table className="stack w-full">
-            <thead className="bg-canvas/60"><tr><th className="th">{t("البند")}</th><th className="th">{t("التاريخ")}</th><th className="th">{t("الخزينة")}</th>
-              <th className="th">{t("المبلغ")}</th><th className="th">{t("الحالة")}</th></tr></thead>
+            <thead className="bg-canvas/60"><tr><th className="th">{t("البند")}</th><th className="th">{t("الموظف")}</th><th className="th">{t("التاريخ")}</th><th className="th">{t("الخزينة")}</th>
+              <th className="th">{t("المبلغ")}</th><th className="th">{t("الحالة")}</th><th className="th">{t("اتسجل من")}</th></tr></thead>
             <tbody className="divide-y divide-line">{rows.map((r) => (
-              <tr key={r.id}><td className="td font-bold">{r.name}</td><td className="td text-muted" data-l={t("التاريخ")}>{formatDate(r.date)}</td><td className="td" data-l={t("الخزينة")}>{r.journal.name}</td>
+              <tr key={r.id}><td className="td font-bold">{r.name}{r.product.name && !r.name.includes(r.product.name) && <span className="block text-xs font-normal text-muted">{r.product.name}</span>}</td>
+                <td className="td" data-l={t("الموظف")}>{r.employee?.name ?? "—"}</td><td className="td text-muted" data-l={t("التاريخ")}>{formatDate(r.date)}</td><td className="td" data-l={t("الخزينة")}>{r.journal?.name ?? <span className="text-muted">{t("دفعها الموظف")}</span>}</td>
                 <td className="td font-semibold" data-l={t("المبلغ")}><span className="num">{money.format(r.amount)}</span></td>
-                <td className="td" data-l={t("الحالة")}><Badge tone={r.state === "paid" || r.state === "posted" ? "green" : "slate"}>{t(STATE[r.state] ?? r.state)}</Badge></td></tr>))}</tbody></table></div>
+                <td className="td" data-l={t("الحالة")}><Badge tone={r.state === "paid" || r.state === "posted" ? "green" : "slate"}>{t(EXPENSE_STATE[r.state] ?? r.state)}</Badge></td>
+                <td className="td" data-l={t("اتسجل من")}><Badge tone={r.source === "app" ? "brand" : "slate"}>{t(EXPENSE_SOURCE[r.source])}</Badge>{r.created_by && <span className="block text-xs text-muted">{r.created_by}</span>}</td></tr>))}</tbody></table></div>
         )}
       </section>
       </div>

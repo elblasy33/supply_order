@@ -1,3 +1,4 @@
+from odoo.exceptions import ValidationError
 from odoo.tests import tagged
 
 from odoo.addons.supply_api.tests.test_api import ApiCase
@@ -134,3 +135,70 @@ class TestSupplyCash(ApiCase):
         self.bad(self.api(self.sales).invoice_pay(id=move.id, journal_id=self.cash.id, amount=5), 'access_denied')
         move.button_draft()
         self.bad(self.api(self.accountant).invoice_pay(id=move.id, journal_id=self.cash.id, amount=5), 'validation_error')
+
+    # ---- expenses made in Odoo -----------------------------------------------------------
+    def test_30_expenses_made_in_odoo_and_in_the_app_are_one_list(self):
+        api = self.api(self.accountant)
+        mine = self.ok(api.expense_create(journal_id=self.cash.id, product_id=self.lunch.id, amount=12))
+        mona = self.env['hr.employee'].create({'name': 'Mona Driver'})
+        own = self.env['hr.expense'].create({
+            'name': 'Taxi', 'employee_id': mona.id, 'product_id': self.lunch.id, 'payment_mode': 'own_account',
+            'total_amount_currency': 35})
+        rows = {r['id']: r for r in self.ok(api.expense_search(limit=200))}
+        self.assertEqual((rows[mine['id']]['source'], rows[mine['id']]['employee'], rows[mine['id']]['created_by']),
+                         ('app', None, self.accountant.name))
+        self.assertEqual((rows[own.id]['source'], rows[own.id]['employee']['name'], rows[own.id]['journal'], rows[own.id]['state']),
+                         ('odoo', 'Mona Driver', None, 'draft'))
+        ids = lambda **kw: {r['id'] for r in self.ok(api.expense_search(limit=200, **kw))}
+        self.assertTrue(own.id in ids(source='odoo') and mine['id'] not in ids(source='odoo'))
+        self.assertTrue(mine['id'] in ids(source='app') and own.id not in ids(source='app'))
+        self.assertEqual(ids(query='mona'), {own.id})
+        self.assertNotIn(own.id, ids(journal_id=self.cash.id))
+
+    # ---- current accounts of the owners --------------------------------------------------
+    def owner(self):
+        partner = self.env['res.partner'].create({'name': 'Owner One'})
+        return self.env['account.account'].create({
+            'name': 'Owner One current account', 'code': '391001', 'account_type': 'equity', 'supply_owner_id': partner.id})
+
+    def test_40_owner_takes_money_out_and_puts_it_back(self):
+        api, account = self.api(self.accountant), self.owner()
+        self.ok(api.cash_entry(journal_id=self.cash.id, partner_id=self.customer.id, direction='in',
+                               partner_kind='customer', amount=500))
+        cash0 = self.balance(self.cash)
+        args = dict(account_id=account.id, journal_id=self.cash.id, direction='out', amount=200, ref='home', idempotency_key='own-1')
+        out = self.ok(api.owner_transfer(**args))
+        self.assertEqual(self.ok(api.owner_transfer(**args))['id'], out['id'])
+        self.assertEqual((out['kind'], out['direction'], out['state'], out['partner']['name']), ('owner', 'outbound', 'paid', 'Owner One'))
+        self.assertEqual(self.balance(self.cash), cash0 - 200)
+        pay = self.env['account.payment'].browse(out['id'])
+        line = pay.move_id.line_ids.filtered(lambda l: l.account_id == account)
+        self.assertEqual((line.debit, line.partner_id), (200, account.supply_owner_id))
+        self.assertEqual(pay.move_id.line_ids.account_id, account | self.cash.default_account_id)
+        self.ok(api.owner_transfer(account_id=account.id, journal_id=self.bank.id, direction='in', amount=50))
+        row = next(a for a in self.ok(api.owner_accounts()) if a['id'] == account.id)
+        self.assertEqual((row['put_in'], row['taken'], row['balance'], row['partner']['name']), (50, 200, -150, 'Owner One'))
+        st = self.ok(api.owner_statement(id=account.id))
+        self.assertEqual([l['balance'] for l in st['lines']], [-200, -150])
+        self.assertEqual((st['closing'], st['lines'][0]['voucher_id'], st['lines'][0]['label']), (-150, out['id'], 'home'))
+        later = self.ok(api.owner_statement(id=account.id, date_from='2999-01-01'))
+        self.assertEqual((later['opening'], later['closing'], later['lines']), (-150, -150, []))
+        read = self.ok(api.cash_read(id=out['id']))
+        self.assertEqual((read['partner_kind'], read['balance']), ('owner', -150))
+        self.assertIn(out['id'], [m['id'] for m in self.ok(api.cash_search(kind='owner'))])
+
+    def test_41_owner_transfer_rules(self):
+        api, account = self.api(self.accountant), self.owner()
+        over = self.balance(self.cash) + 1
+        args = dict(account_id=account.id, journal_id=self.cash.id, direction='out')
+        self.assertEqual(self.bad(api.owner_transfer(amount=max(over, 1), **args), 'validation_error')['field'], 'amount')
+        self.bad(api.owner_transfer(amount=0, **args), 'validation_error')
+        self.bad(api.owner_transfer(**dict(args, amount=1, direction='up')), 'validation_error')
+        other = self.cash.default_account_id
+        self.bad(api.owner_transfer(**dict(args, amount=1, account_id=other.id)), 'validation_error')
+        self.bad(api.owner_statement(id=other.id), 'validation_error')
+        for user in (self.keeper, self.sales):
+            self.bad(self.api(user).owner_transfer(amount=1, **args), 'access_denied')
+            self.bad(self.api(user).owner_accounts(), 'access_denied')
+        with self.assertRaises(ValidationError):
+            self.cash.default_account_id.supply_owner_id = account.supply_owner_id

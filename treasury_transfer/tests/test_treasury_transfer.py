@@ -15,7 +15,7 @@ class TestTreasuryTransfer(ApiCase):
         cls.safe = Journal.create({'name': 'Safe', 'type': 'cash', 'code': 'TTS'})
         cls.bank = Journal.create({'name': 'Our bank', 'type': 'bank', 'code': 'TTB'})
         cls.clerk = new_test_user(cls.env, 'tt_clerk', groups='account.group_account_user')
-        cls.boss = new_test_user(cls.env, 'tt_boss', groups='account.group_account_manager')
+        cls.boss = new_test_user(cls.env, 'tt_boss', groups='account.group_account_manager,account.group_account_user')
         cls.keeper_user = new_test_user(cls.env, 'tt_keeper', groups='base.group_user')
         cls.env['account.bank.statement.line'].create({
             'journal_id': cls.cash.id, 'date': '2026-01-01', 'payment_ref': 'opening', 'amount': 1000})

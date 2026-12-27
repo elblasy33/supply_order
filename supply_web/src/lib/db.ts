@@ -137,6 +137,12 @@ function migrate(db: DatabaseSync) {
     }
     mark("migrated.v45.advance_prices");
   }
+  if (!done("migrated.v47.owners")) {
+    // whoever moves money between the treasuries may move it to the owners' accounts, until the administrator says otherwise
+    for (const r of db.prepare("SELECT name, permissions FROM roles").all() as { name: string; permissions: string }[])
+      if ((JSON.parse(r.permissions) as string[]).includes("cash.transfer")) grant(r.name, ["owners.view", "owners.transfer"]);
+    mark("migrated.v47.owners");
+  }
 }
 
 export function db(): DatabaseSync {

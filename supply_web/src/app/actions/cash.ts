@@ -64,6 +64,19 @@ export async function cashTransfer(input: z.input<typeof transferSchema>, k: str
     odooData<CashMove>("cash_transfer", parsed.data, { extUserId: u.extId, idempotencyKey: k }), "cash.transfer");
 }
 
+const ownerSchema = z.object({
+  account_id: z.number().int().positive(), journal_id: z.number().int().positive(), direction: z.enum(["in", "out"]),
+  amount, date, ref: z.string().max(200).optional(),
+});
+
+/** Money out of a treasury to an owner's current account, or back from the owner into the treasury. */
+export async function ownerTransfer(input: z.input<typeof ownerSchema>, k: string): Promise<ActionResult<CashMove>> {
+  const parsed = ownerSchema.safeParse(input);
+  if (!parsed.success) return bad(parsed.error.issues[0]?.message ?? "راجع البيانات المدخلة.");
+  return guard("owners.transfer", (u) =>
+    odooData<CashMove>("owner_transfer", parsed.data, { extUserId: u.extId, idempotencyKey: k }), `owner.${parsed.data.direction}`);
+}
+
 const expenseSchema = z.object({
   journal_id: z.number().int().positive(), product_id: z.number().int().positive(),
   amount, date, name: z.string().max(200).optional(), notes: z.string().max(1000).optional(),

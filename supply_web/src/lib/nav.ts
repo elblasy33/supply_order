@@ -21,6 +21,7 @@ export const NAV: NavItem[] = [
   { href: "/accounting/reconcile", label: "التسوية الجماعية", perm: "accounting.reconcile", section: "المحاسبة" },
   { href: "/rebates", label: "الخصومات المؤجلة", perm: "rebates.view", section: "المحاسبة" },
   { href: "/cash", label: "الخزائن والنقدية", perm: "cash.view", section: "الخزينة" },
+  { href: "/owners", label: "حسابات الشركاء", perm: "owners.view", section: "الخزينة" },
   { href: "/expenses", label: "المصروفات", perm: "expenses.create", section: "الخزينة" },
   { href: "/settings/users", label: "المستخدمون", perm: "settings.users", section: "الإعدادات" },
   { href: "/settings/roles", label: "الأدوار والصلاحيات", perm: "settings.roles", section: "الإعدادات" },

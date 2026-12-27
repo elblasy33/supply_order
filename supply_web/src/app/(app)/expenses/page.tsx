@@ -21,13 +21,15 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     attempt(() => odooData<CashJournal[]>("cash_journals", {}, { extUserId: user.odooExtId })),
     listPage<ExpenseRow>("expenses", user, sp),
   ]);
-  const head = <PageHeader title={t("المصروفات")} subtitle={t("مصروف على الشركة من خزينة محددة، يُسجَّل في وحدة النفقات بأودو ولا يُنسب لأي موظف.")} />;
+  const head = <PageHeader title={t("المصروفات")} subtitle={t("ما يُسجَّل هنا يظهر في مديول النفقات بأودو، وما يُسجَّل في أودو يظهر هنا.")} />;
   if (!journals.ok) return <>{head}<ErrorBox message={journals.error} /></>;
   if (!rows.ok) return <>{head}<ErrorBox message={rows.error} /></>;
   return (
     <>
       {head}
-      <ExpenseForm journals={journals.data} rows={rows.data.data}><ListToolbar base="/expenses" list="expenses" sp={sp} amounts /></ExpenseForm>
+      <ExpenseForm journals={journals.data} rows={rows.data.data}><ListToolbar base="/expenses" list="expenses" sp={sp} amounts placeholder={t("ابحث بالبيان أو البند أو الموظف…")} chips={[
+        { label: "اتسجل من", field: "source", options: [["", "الكل"], ["app", "البورتال"], ["odoo", "أودو"]] },
+        { label: "الخزينة", field: "journal", options: [["", "كل الخزائن"], ...journals.data.map((j) => [String(j.id), j.name] as [string, string])] }]} /></ExpenseForm>
       <Pager base="/expenses" sp={sp} page={rows.page} pages={rows.pages} />
     </>
   );

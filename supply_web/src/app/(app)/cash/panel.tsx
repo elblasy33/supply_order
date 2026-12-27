@@ -16,7 +16,7 @@ import { today } from "@/lib/tz";
 import { useT } from "@/lib/i18n/client";
 
 type Mode = "receipt" | "payment" | "transfer";
-const TONE = { receipt: "green", payment: "amber", transfer: "slate", expense: "red" } as const;
+const TONE = { receipt: "green", payment: "amber", transfer: "slate", owner: "brand", expense: "red" } as const;
 
 export function CashPanel({ journals, moves, start, can, children, pager }: {
   journals: CashJournal[]; moves: CashMove[]; start: Mode | null; children: React.ReactNode; pager: React.ReactNode;

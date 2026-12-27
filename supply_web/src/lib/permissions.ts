@@ -62,7 +62,9 @@ export const PERMISSIONS = {
   "cash.receive": "قبض نقدية (من عميل أو مورد)",
   "cash.pay": "صرف نقدية (لعميل أو مورد)",
   "cash.transfer": "تحويل أموال بين الخزائن",
-  "expenses.create": "تسجيل مصروف على الشركة",
+  "owners.view": "عرض حسابات الشركاء الجارية وكشوفها",
+  "owners.transfer": "تحويل أموال بين الخزائن وحسابات الشركاء الجارية",
+  "expenses.create": "تسجيل مصروف على الشركة وعرض كل المصروفات",
   "settings.users": "إدارة المستخدمين",
   "settings.roles": "إدارة الأدوار والصلاحيات",
   "settings.odoo": "إعدادات الاتصال بأودو",
@@ -92,7 +94,7 @@ export const PERMISSION_GROUPS: { title: string; keys: Permission[] }[] = [
   { title: "المخزن (التسليم والاستلام)", keys: ["warehouse.view", "warehouse.process", "warehouse.validate", "warehouse.return", "warehouse.cancel", "warehouse.transfer"] },
   { title: "التنبيهات", keys: ["alerts.view"] },
   { title: "المحاسبة", keys: ["invoices.view", "accounting.reconcile", "accounting.ledger", "rebates.view", "rebates.manage"] },
-  { title: "الخزينة والمصروفات", keys: ["cash.view", "cash.receive", "cash.pay", "cash.transfer", "expenses.create"] },
+  { title: "الخزينة والمصروفات", keys: ["cash.view", "cash.receive", "cash.pay", "cash.transfer", "owners.view", "owners.transfer", "expenses.create"] },
   { title: "الإعدادات", keys: ["settings.users", "settings.roles", "settings.odoo", "settings.workflow"] },
 ];
 
@@ -125,7 +127,7 @@ export const DEFAULT_ROLES: { name: string; permissions: Permission[] }[] = [
     name: "محاسب",
     permissions: [
       "orders.view", "orders.invoice", "orders.print", "accounting.reconcile", "rebates.view", "rebates.manage", "warehouse.view",
-      "cash.view", "cash.receive", "cash.pay", "cash.transfer", "expenses.create", "accounting.ledger",
+      "cash.view", "cash.receive", "cash.pay", "cash.transfer", "owners.view", "owners.transfer", "expenses.create", "accounting.ledger",
       "invoices.view", "prices.sale", "prices.cost", "sales.view", "purchases.view", "sales.invoice", "purchases.invoice", "partners.view", "partners.edit",
     ],
   },

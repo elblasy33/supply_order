@@ -26,6 +26,10 @@ class TestSupplyApiWarehouse(ApiCase):
         move = data['moves'][0]
         self.assertEqual((data['kind'], data['state'], move['demand'], move['product']['name']), ('delivery', 'assigned', 10, 'Chips Hot'))
         self.assertTrue(data['can_validate'] and not data['can_return'])
+        self.assertIsNone(data['sale_order'])
+        # its sales order, made afterwards from the same supply order, shows on the delivery made before it
+        made = self.ok(self.api(self.sales).order_action(id=order['id'], action='create_sale_order'))['created']
+        self.assertEqual(self.ok(self.api(self.keeper).picking_read(id=pid))['sale_order']['id'], made['id'])
 
     # counting and validating ---------------------------------------------------------
     def test_02_short_delivery_asks_what_to_do_with_the_rest(self):

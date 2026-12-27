@@ -2,6 +2,27 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v4.7 — partners' current accounts, one list of expenses, references on transfers
+
+**Partners' accounts** — New app page: each owner's current account (or capital) with what they put in, took out and the
+balance; money moves from a treasury to the account or back, with a receipt and a statement. A cash treasury cannot give
+more than it has. An account becomes one of these by setting *Current Account Of* on it in Odoo (`account.account`).
+New permissions `owners.view` and `owners.transfer`, given once to the roles that move money between treasuries.
+**Expenses** — The app lists every expense of the company, made in Odoo or in the app, with the employee, who recorded it
+and where. In Odoo, Expenses opens on *All Expenses*, with the same two columns and filters.
+**Transfers** — Every delivery and receipt shows its sales or purchase order and its supply order, and is found by them.
+A return shows the order of the delivery it returns.
+
+### API (`supply.api`)
+| Method | Change |
+|---|---|
+| `picking_search`, `picking_read` | `sale_order`, `purchase_order`; search by their numbers |
+| `expense_search` | all expenses; `query`, `source` (`app`/`odoo`); `employee`, `source`, `created_by`; `journal` may be null |
+| `owner_accounts()`, `owner_statement(id, date_from, date_to)` | new |
+| `owner_transfer(account_id, journal_id, direction, amount, date, ref)` | new, idempotent |
+
+Upgrade `supply_api` and `supply_cash` in every database that uses them, then deploy the web app.
+
 ## v4.6 — transfers between treasuries, in Odoo
 
 **New module `treasury_transfer`** — Accounting → Accounting → Treasury Transfers: choose two treasuries and an amount,

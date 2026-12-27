@@ -108,6 +108,7 @@ function makePicking(o, items, backorderOf = null) {
 const pEntry = (e, i) => ({ id: i + 1, quantity: e.quantity, lot_name: e.lot ? "" : e.lot_name ?? "", lot: e.lot ?? null });
 const pickingData = (p, detail = true) => {
   const base = { id: p.id, name: p.name, state: p.state, kind: p.kind, partner: p.partner, origin: p.origin, scheduled_date: p.scheduled_date, date_done: p.date_done,
+    sale_order: p.kind === "delivery" ? { id: 501, name: "S00501" } : null, purchase_order: p.kind === "receipt" ? { id: 601, name: "P00601" } : null,
     supply_order: p.order.id ? { id: p.order.id, name: p.order.name, supply_ref: p.order.supply_ref } : null, backorder_of: p.backorder_of ? { id: p.backorder_of.id, name: p.backorder_of.name } : null, move_count: p.moves.length,
     from: p.from, to: p.to };
   if (!detail) return base;
@@ -428,6 +429,9 @@ const rebate = { state: "draft" };
 const treasuries = [{ id: 21, name: "الخزينة الرئيسية", type: "cash", code: "CSH1", balance: 1000, currency: "EGP", has_account: true },
   { id: 22, name: "البنك الأهلي", type: "bank", code: "BNK1", balance: 5000, currency: "EGP", has_account: true }];
 const cashMoves = [], expenses = [];
+const odooExpense = { id: 900, name: "سحب من المرتب", state: "paid", amount: 250, date: "2026-11-01", product: { id: 33, name: "مرتب" }, journal: { id: 22, name: "البنك الأهلي" }, employee: { id: 5, name: "سامي السائق" }, source: "odoo", created_by: "محاسب أودو" };
+const owners = [{ id: 57, name: "جاري الشريك الأول", code: "301001", partner: { id: 71, name: "الشريك الأول" }, moves: [] }, { id: 58, name: "جاري الشريك الثاني", code: "301002", partner: { id: 72, name: "الشريك الثاني" }, moves: [] }];
+const ownerData = ({ moves, ...o }) => { const sum = (d) => moves.filter((m) => m.direction === d).reduce((s, m) => s + m.amount, 0); return { ...o, currency: "EGP", put_in: sum("inbound"), taken: sum("outbound"), balance: sum("inbound") - sum("outbound"), last_date: moves.at(-1)?.date ?? null }; };
 const treasury = (id) => treasuries.find((j) => j.id === id) ?? (() => { throw new Err("not_found", "الخزينة غير موجودة.", "journal_id"); })();
 const voucher = (kind, j, amount, extra = {}) => { const m = { id: cashMoves.length + 1, name: `MISC/2026/${String(cashMoves.length + 1).padStart(4, "0")}`, kind, date: "2026-11-05", ref: "", state: "posted", journal: { id: j.id, name: j.name }, partner: null, amount, direction: "inbound", counter_journal: null, ...extra }; cashMoves.unshift(m); return m; };
 Object.assign(handlers, {
@@ -440,8 +444,14 @@ Object.assign(handlers, {
   cash_entry: (b) => { if (!(b.amount > 0)) throw new Err("validation_error", "المبلغ يجب أن يكون أكبر من صفر.", "amount"); const j = treasury(b.journal_id); const partner = partners.find((p) => p.id === b.partner_id); j.balance += b.direction === "in" ? b.amount : -b.amount; return voucher(b.direction === "in" ? "receipt" : "payment", j, b.amount, { partner, ref: b.ref ?? "", direction: b.direction === "in" ? "inbound" : "outbound" }); },
   cash_transfer: (b) => { const a = treasury(b.from_journal_id), c = treasury(b.to_journal_id); a.balance -= b.amount; c.balance += b.amount; return voucher("transfer", a, b.amount, { direction: "outbound", counter_journal: { id: c.id, name: c.name } }); },
   expense_products: () => [{ id: 31, name: "ضيافة", code: "EXP-1", cost: 0 }, { id: 32, name: "وقود", code: "EXP-2", cost: 0 }],
-  expense_create: (b) => { const j = treasury(b.journal_id); j.balance -= b.amount; const e = { id: expenses.length + 1, name: b.product_id === 31 ? "ضيافة" : "وقود", state: "paid", amount: b.amount, date: b.date ?? "2026-11-05", product: { id: b.product_id, name: "ضيافة" }, journal: { id: j.id, name: j.name }, move: { id: 900 + expenses.length, name: "EXP/0001" } }; expenses.unshift(e); return e; },
-  expense_search: () => ({ page: { total: expenses.length, offset: 0, limit: 100 }, data: expenses }),
+  expense_create: (b) => { const j = treasury(b.journal_id); j.balance -= b.amount; const e = { id: expenses.length + 1, name: b.product_id === 31 ? "ضيافة" : "وقود", state: "paid", amount: b.amount, date: b.date ?? "2026-11-05", product: { id: b.product_id, name: "ضيافة" }, journal: { id: j.id, name: j.name }, employee: null, source: "app", created_by: "المدير", move: { id: 900 + expenses.length, name: "EXP/0001" } }; expenses.unshift(e); return e; },
+  expense_search: (b) => { const d = [...expenses, odooExpense].filter((e) => (!b.source || e.source === b.source) && (!b.query || `${e.name} ${e.employee?.name ?? ""}`.includes(b.query)) && (!b.journal_id || e.journal?.id === b.journal_id)); return { page: { total: d.length, offset: 0, limit: 100 }, data: d }; },
+  owner_accounts: () => owners.map(ownerData),
+  owner_statement: (b) => { const a = owners.find((o) => o.id === b.id); if (!a) throw new Err("not_found", "السجل لم يعد موجوداً.", "id"); let run = 0;
+    return { account: ownerData(a), date_from: b.date_from ?? null, date_to: b.date_to ?? null, opening: 0, debit: ownerData(a).taken, credit: ownerData(a).put_in, closing: ownerData(a).balance, truncated: false,
+      lines: a.moves.map((m) => ({ id: m.id, date: m.date, document: m.name, journal: m.journal.name, label: m.ref, debit: m.direction === "outbound" ? m.amount : 0, credit: m.direction === "inbound" ? m.amount : 0, balance: (run += m.direction === "inbound" ? m.amount : -m.amount), voucher_id: m.id })) }; },
+  owner_transfer: (b) => { const a = owners.find((o) => o.id === b.account_id), j = treasury(b.journal_id), out = b.direction === "out"; if (out && b.amount > j.balance) throw new Err("validation_error", `رصيد ${j.name} هو ${j.balance} فقط.`, "amount");
+    j.balance += out ? -b.amount : b.amount; const m = voucher("owner", j, b.amount, { partner: a.partner, ref: b.ref ?? "", direction: out ? "outbound" : "inbound", owner: a.id }); a.moves.push(m); return m; },
 });
 
 invoices.set(9001, { order: seed, doc: { id: 9001, name: "INV/2026/09001", kind: "invoice", state: "posted" }, lines: [{ id: 1, product: P(1), label: "شيبس حار", quantity: 30, uom: "وحدة", price_unit: 10, discount: 0, taxes: [], subtotal: 300, total: 300 }] });
@@ -469,7 +479,7 @@ Object.assign(handlers, {
   invoice_pay: (b) => { const i = invoices.get(b.id); const left = invoiceData(i, false).amount_residual; if (b.amount > left) throw new Err("validation_error", "المبلغ أكبر من المتبقي.", "amount"); const j = treasury(b.journal_id); j.balance += b.amount; i.paid = (i.paid ?? 0) + b.amount;
     const inv = invoiceData(i, false); const m = voucher("receipt", j, b.amount, { partner: inv.partner, ref: b.ref ?? inv.name, direction: "inbound" }); m.of = b.id; return { ...m, invoice: inv }; },
   cash_read: (b) => { const m = cashMoves.find((x) => x.id === b.id); if (!m) throw new Err("not_found", "السجل لم يعد موجوداً."); const i = m.of && invoiceData(invoices.get(m.of), false);
-    return { ...m, currency: "EGP", amount_text: "مائة جنيه", partner_kind: "customer", balance: m.partner ? 700 : null, phone: "", company: { name: "Mock Co", phone: "0100", vat: "", address: "القاهرة" }, invoices: i ? [{ id: i.id, name: i.name, date: i.date, amount_total: i.amount_total, amount_residual: i.amount_residual }] : [] }; },
+    return { ...m, currency: "EGP", amount_text: "مائة جنيه", partner_kind: m.kind === "owner" ? "owner" : "customer", balance: m.kind === "owner" ? ownerData(owners.find((o) => o.id === m.owner)).balance : m.partner ? 700 : null, phone: "", company: { name: "Mock Co", phone: "0100", vat: "", address: "القاهرة" }, invoices: i ? [{ id: i.id, name: i.name, date: i.date, amount_total: i.amount_total, amount_residual: i.amount_residual }] : [] }; },
 });
 
 const advances = new Map();

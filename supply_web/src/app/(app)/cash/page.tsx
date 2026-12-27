@@ -33,7 +33,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
       <CashPanel key={start ?? "list"} journals={journals.data} moves={moves.data.data} start={start} can={{ receive: may.receipt, pay: may.payment, transfer: may.transfer }}
         pager={<Pager base="/cash" sp={sp} page={moves.page} pages={moves.pages} />}>
         <ListToolbar base="/cash" list="cash" sp={{ ...sp, new: undefined }} amounts placeholder={t("ابحث بالرقم أو الطرف أو البيان…")} chips={[
-          { label: "النوع", field: "kind", options: [["", "كل الأنواع"], ["receipt", "قبض"], ["payment", "صرف"], ["transfer", "تحويل"]] },
+          { label: "النوع", field: "kind", options: [["", "كل الأنواع"], ["receipt", "قبض"], ["payment", "صرف"], ["transfer", "تحويل"], ["owner", "جاري شريك"]] },
           { label: "الخزينة", field: "journal", options: [["", "كل الخزائن"], ...journals.data.map((j) => [String(j.id), j.name] as [string, string])] }]} />
       </CashPanel>
     </>

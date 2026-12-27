@@ -908,6 +908,24 @@ class SupplyApiWarehouse(models.AbstractModel):
             'supply_line_id': move.supply_line_id.id or None,
         }
 
+    def _picking_documents(self, picking):
+        """The sales order, purchase order and supply order a transfer comes from, whichever of them exist."""
+        returned = picking.move_ids.origin_returned_move_id.picking_id
+        supply = picking.supply_order_id or picking.sale_id.supply_order_id or picking.purchase_id.supply_order_id \
+            or returned.supply_order_id[:1]
+        sale, purchase = picking.sale_id or returned.sale_id[:1], picking.purchase_id or returned.purchase_id[:1]
+        if not sale and not purchase:
+            # delivered straight from the supply order: its own order, when there is no doubt which one
+            sales = supply.sale_order_ids.filtered(lambda o: o.state != 'cancel')
+            purchases = supply.purchase_order_ids.filtered(lambda o: o.state != 'cancel')
+            if supply.order_type == 'sale':
+                sale = sales if len(sales) == 1 else sale
+            else:
+                purchase = purchases if len(purchases) == 1 else purchase
+        ref = lambda order: {'id': order.id, 'name': order.name} if order else None
+        return {'sale_order': ref(sale), 'purchase_order': ref(purchase),
+                'supply_order': {'id': supply.id, 'name': supply.name, 'supply_ref': supply.supply_ref or ''} if supply else None}
+
     def _picking_data(self, picking, detail=True):
         kind = {'outgoing': 'delivery', 'incoming': 'receipt'}.get(picking.picking_type_code, 'internal')
         source_wh = picking.location_id.warehouse_id
@@ -918,8 +936,7 @@ class SupplyApiWarehouse(models.AbstractModel):
             'partner': {'id': picking.partner_id.id, 'name': picking.partner_id.name} if picking.partner_id else None,
             'origin': picking.origin or '', 'scheduled_date': self._iso(picking.scheduled_date),
             'date_done': self._iso(picking.date_done),
-            'supply_order': {'id': picking.supply_order_id.id, 'name': picking.supply_order_id.name,
-                             'supply_ref': picking.supply_order_id.supply_ref or ''} if picking.supply_order_id else None,
+            **self._picking_documents(picking),
             'backorder_of': {'id': picking.backorder_id.id, 'name': picking.backorder_id.name} if picking.backorder_id else None,
             'move_count': len(picking.move_ids),
             'from': {'id': picking.location_id.id, 'name': picking.location_id.display_name,
@@ -962,7 +979,10 @@ class SupplyApiWarehouse(models.AbstractModel):
         if query:
             domain &= (Domain('name', 'ilike', query) | Domain('origin', 'ilike', query)
                        | Domain('partner_id.name', 'ilike', query) | Domain('supply_ref', 'ilike', query)
-                       | Domain('supply_order_id.name', 'ilike', query))
+                       | Domain('supply_order_id.name', 'ilike', query) | Domain('sale_id.name', 'ilike', query)
+                       | Domain('purchase_id.name', 'ilike', query)
+                       | Domain('supply_order_id.sale_order_ids.name', 'ilike', query)
+                       | Domain('supply_order_id.purchase_order_ids.name', 'ilike', query))
         Picking = self.env['stock.picking']
         limit = max(1, min(int(limit or 50), 200))
         rows = Picking.search(domain, offset=int(offset or 0), limit=limit, 

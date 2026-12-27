@@ -9,7 +9,7 @@ import type { T } from "./i18n/core";
 import type { AdvanceSummary, CashMove, ExpenseRow, InvoiceSummary, OrderSummary, PartnerBalance, PartnerRow, PickingSummary, StockRow, StockView, TradeSummary } from "./types";
 import { INVOICE_STATUS, MOVE_STATUS, TRADE, TRADE_STATE } from "@/components/trade/labels";
 import { ADVANCE, ADVANCE_STATE, PAYMENT_STATE as ADVANCE_PAY } from "@/components/advance/labels";
-import { CASH_KIND, KIND, PICKING_STATE } from "@/components/labels";
+import { CASH_KIND, EXPENSE_SOURCE, EXPENSE_STATE, KIND, PICKING_STATE } from "@/components/labels";
 import { INVOICE_KIND, INVOICE_STATE, PAYMENT_STATE } from "@/app/(app)/invoices/labels";
 
 export const PAGE = 25;
@@ -101,7 +101,7 @@ export const LISTS = {
     args: (sp) => ({ kind: sp.kind || undefined, state: PICKING_STATES[pickingState(sp)] }), side: () => null,
     columns: [
       ["الإذن", (p) => p.name], ["النوع", (p, t) => t(KIND[p.kind])], ["الشريك", (p) => p.partner?.name ?? null], ["من مخزن", (p) => p.from?.warehouse ?? null], ["إلى مخزن", (p) => p.to?.warehouse ?? null],
-      ["المصدر", (p) => p.supply_order?.name ?? p.origin], ["الأصناف", (p) => p.move_count], ["الموعد", (p) => date(p.scheduled_date)], ["تاريخ التنفيذ", (p) => date(p.date_done)],
+      ["أمر البيع / الشراء", (p) => p.sale_order?.name ?? p.purchase_order?.name ?? null], ["أمر التوريد", (p) => p.supply_order?.name ?? null], ["المصدر", (p) => p.origin], ["الأصناف", (p) => p.move_count], ["الموعد", (p) => date(p.scheduled_date)], ["تاريخ التنفيذ", (p) => date(p.date_done)],
       ["الحالة", (p, t) => t(PICKING_STATE[p.state][0])],
     ],
   }),
@@ -114,8 +114,10 @@ export const LISTS = {
     ],
   }),
   expenses: define<ExpenseRow>({
-    title: "المصروفات", perm: "expenses.create", method: "expense_search", args: () => ({}),
-    columns: [["البند", (e) => e.product.name], ["البيان", (e) => e.name], ["التاريخ", (e) => date(e.date)], ["الخزينة", (e) => e.journal.name], ["المبلغ", (e) => e.amount]],
+    title: "المصروفات", perm: "expenses.create", method: "expense_search",
+    args: (sp) => ({ source: sp.source === "app" || sp.source === "odoo" ? sp.source : undefined, journal_id: Number(sp.journal) || undefined }),
+    columns: [["البند", (e) => e.product.name], ["البيان", (e) => e.name], ["الموظف", (e) => e.employee?.name ?? null], ["التاريخ", (e) => date(e.date)], ["الخزينة", (e) => e.journal?.name ?? null], ["المبلغ", (e) => e.amount],
+      ["الحالة", (e, t) => t(EXPENSE_STATE[e.state] ?? e.state)], ["اتسجل من", (e, t) => t(EXPENSE_SOURCE[e.source])], ["سجّله", (e) => e.created_by]],
   }),
   balances: define<PartnerBalance>({
     title: "أرصدة العملاء والموردين", perm: "accounting.ledger", method: "partner_balances",
@@ -161,7 +163,7 @@ export async function loadList<R>(name: ListName, user: CurrentUser, sp: SP, off
   const sort = sp.sort && (list.sorts ?? SORTS).includes(sp.sort) && (seesAmounts(name, user, sp) || !money.includes(sp.sort)) ? sp.sort : undefined;
   const args = {
     ...list.args(sp), offset, limit,
-    ...(name === "expenses" ? {} : { query: sp.q?.trim() || undefined }),
+    query: sp.q?.trim() || undefined,
     ...(name === "balances" || name === "partners" ? {} : name === "stock" ? { sort } : { date_from: sp.from && ISO.test(sp.from) ? sp.from : undefined, date_to: sp.to && ISO.test(sp.to) ? sp.to : undefined, sort }),
   };
   const page = await odooPage<R>(list.method, args, { extUserId: user.odooExtId, tz: TZ });

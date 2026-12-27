@@ -56,6 +56,13 @@ class TestSupplyApiTrade(ApiCase):
         self.assertEqual(so['lines'][0]['qty_moved'], 4)
         self.assertIn('out_refund', [m['move_type'] for m in so['invoices']])
         self.assertEqual(so['lines'][0]['qty_invoiced'], 4)
+        # the delivery and its return both say which sales order they belong to
+        api = self.api(self.keeper)
+        for pick in so['pickings']:
+            data = self.ok(api.picking_read(id=pick['id']))
+            self.assertEqual((data['sale_order'], data['purchase_order']), ({'id': so['id'], 'name': so['name']}, None))
+        found = {p['id'] for p in self.ok(api.picking_search(query=so['name']))}
+        self.assertEqual(found, {p['id'] for p in so['pickings']})
 
     def test_04_purchase_receipt_and_bill(self):
         po = self.ok(self.api(self.sales).trade_create(
@@ -64,6 +71,9 @@ class TestSupplyApiTrade(ApiCase):
         po = self.ok(self.api(self.sales).trade_action(kind='purchase', id=po['id'], action='confirm'))
         self.assertEqual((po['state'], [p['kind'] for p in po['pickings']]), ('purchase', ['receipt']))
         pid = po['pickings'][0]['id']
+        read = self.ok(self.api(self.keeper).picking_read(id=pid))
+        self.assertEqual((read['purchase_order'], read['sale_order'], read['supply_order']), ({'id': po['id'], 'name': po['name']}, None, None))
+        self.assertIn(pid, [p['id'] for p in self.ok(self.api(self.keeper).picking_search(query=po['name']))])
         mid = self.ok(self.api(self.keeper).picking_read(id=pid))['moves'][0]['id']
         self.ok(self.api(self.keeper).picking_save(id=pid, lines=[{'move_id': mid, 'quantity': 5}]))
         self.ok(self.api(self.keeper).picking_validate(id=pid))

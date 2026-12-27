@@ -14,6 +14,48 @@ msgstr ""
 #. module: supply_cash
 #. odoo-python
 #: code:addons/supply_cash/models/supply_cash.py:0
+msgid "%(treasury)s only has %(balance)s."
+msgstr "رصيد %(treasury)s هو %(balance)s فقط."
+
+#. module: supply_cash
+#: model:ir.model,name:supply_cash.model_account_account
+msgid "Account"
+msgstr "حساب"
+
+#. module: supply_cash
+#: model:ir.actions.act_window,name:supply_cash.action_all_expenses
+#: model:ir.ui.menu,name:supply_cash.menu_all_expenses
+msgid "All Expenses"
+msgstr "كل المصروفات"
+
+#. module: supply_cash
+#: model:ir.model.fields.selection,name:supply_cash.selection__hr_expense__supply_source__app
+msgid "App"
+msgstr "البورتال"
+
+#. module: supply_cash
+#: model:ir.model.fields,field_description:supply_cash.field_hr_expense__supply_app_user_id
+msgid "App User"
+msgstr "مستخدم البورتال"
+
+#. module: supply_cash
+#: model:ir.model.fields.selection,name:supply_cash.selection__account_payment__supply_cash_kind__payment
+msgid "Cash payment"
+msgstr "صرف نقدية"
+
+#. module: supply_cash
+#: model:ir.model.fields.selection,name:supply_cash.selection__account_payment__supply_cash_kind__receipt
+msgid "Cash receipt"
+msgstr "قبض نقدية"
+
+#. module: supply_cash
+#: model:ir.model.fields,field_description:supply_cash.field_account_payment__supply_cash_kind
+msgid "Cash voucher"
+msgstr "حركة خزينة"
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
 msgid "Choose a cash or bank journal."
 msgstr "اختر خزينة أو بنكاً."
 
@@ -30,6 +72,16 @@ msgid "Company expenses"
 msgstr "مصروفات الشركة"
 
 #. module: supply_cash
+#: model:ir.model.fields,field_description:supply_cash.field_account_account__supply_owner_id
+msgid "Current Account Of"
+msgstr "حساب جاري لـ"
+
+#. module: supply_cash
+#: model:ir.model,name:supply_cash.model_hr_expense
+msgid "Expense"
+msgstr "النفقة"
+
+#. module: supply_cash
 #. odoo-python
 #: code:addons/supply_cash/models/supply_cash.py:0
 msgid "Invoices in a foreign currency are paid in Odoo."
@@ -42,9 +94,28 @@ msgid "Journals in a foreign currency are not supported here."
 msgstr "الخزائن بعملة أجنبية غير مدعومة هنا."
 
 #. module: supply_cash
+#: model:ir.model.fields,field_description:supply_cash.field_hr_expense__supply_source
+msgid "Made In"
+msgstr "اتسجل من"
+
+#. module: supply_cash
+#: model_terms:ir.ui.view,arch_db:supply_cash.hr_expense_view_search
+msgid "Made in Odoo"
+msgstr "اتسجل من أودو"
+
+#. module: supply_cash
+#: model_terms:ir.ui.view,arch_db:supply_cash.hr_expense_view_search
+msgid "Made in the App"
+msgstr "اتسجل من البورتال"
+
+#. module: supply_cash
+#: model:ir.model.fields.selection,name:supply_cash.selection__hr_expense__supply_source__odoo
+msgid "Odoo"
+msgstr "أودو"
+
+#. module: supply_cash
 #. odoo-python
 #: code:addons/supply_cash/models/supply_cash.py:0
-#, python-format
 msgid "Only %s is left to pay on this invoice."
 msgstr "المتبقي على هذه الفاتورة %s فقط."
 
@@ -53,6 +124,16 @@ msgstr "المتبقي على هذه الفاتورة %s فقط."
 #: code:addons/supply_cash/models/supply_cash.py:0
 msgid "Only a posted invoice can be paid here."
 msgstr "لا يمكن هنا سداد إلا فاتورة مرحّلة."
+
+#. module: supply_cash
+#: model:ir.model.fields.selection,name:supply_cash.selection__account_payment__supply_cash_kind__owner
+msgid "Partner current account"
+msgstr "حساب جاري شريك"
+
+#. module: supply_cash
+#: model:ir.model,name:supply_cash.model_account_payment
+msgid "Payment"
+msgstr "الدفعة"
 
 #. module: supply_cash
 #. odoo-python
@@ -68,6 +149,16 @@ msgstr "يجب أن يكون المبلغ أكبر من صفر."
 
 #. module: supply_cash
 #. odoo-python
+#: code:addons/supply_cash/models/account_move.py:0
+msgid ""
+"The current account of a partner must be an equity account or a current "
+"asset or liability."
+msgstr ""
+"الحساب الجاري للشريك لازم يكون من نوع حقوق ملكية أو أصول متداولة أو "
+"التزامات."
+
+#. module: supply_cash
+#. odoo-python
 #: code:addons/supply_cash/models/supply_cash.py:0
 msgid "The journal has no default account."
 msgstr "الخزينة ليس لها حساب افتراضي."
@@ -79,6 +170,15 @@ msgid "The journal has no outgoing payment method."
 msgstr "الخزينة ليس لها طريقة دفع صادرة."
 
 #. module: supply_cash
+#: model:ir.model.fields,help:supply_cash.field_account_account__supply_owner_id
+msgid ""
+"The owner of the company whose current account (or capital) this is. The app"
+" can then move money between the treasuries and this account."
+msgstr ""
+"الشريك صاحب هذا الحساب الجاري (أو رأس المال). بعد تحديده يقدر البورتال يحوّل"
+" بين الخزائن وهذا الحساب."
+
+#. module: supply_cash
 #. odoo-python
 #: code:addons/supply_cash/models/supply_cash.py:0
 msgid "The record no longer exists."
@@ -87,8 +187,19 @@ msgstr "السجل لم يعد موجوداً."
 #. module: supply_cash
 #. odoo-python
 #: code:addons/supply_cash/models/supply_cash.py:0
+msgid "This is not the current account of a partner."
+msgstr "هذا ليس حساباً جارياً لشريك."
+
+#. module: supply_cash
+#. odoo-python
+#: code:addons/supply_cash/models/supply_cash.py:0
 msgid "This product cannot be expensed."
 msgstr "هذا المنتج لا يمكن صرفه كمصروف."
+
+#. module: supply_cash
+#: model:ir.model.fields.selection,name:supply_cash.selection__account_payment__supply_cash_kind__transfer
+msgid "Treasury transfer"
+msgstr "تحويل بين الخزن"
 
 #. module: supply_cash
 #. odoo-python
