@@ -173,11 +173,21 @@ class SupplyOrderLine(models.Model):
     @api.depends('invoice_line_ids.quantity', 'invoice_line_ids.move_id.state', 'invoice_line_ids.move_id.move_type')
     def _compute_qty_invoiced(self):
         for line in self:
-            total = 0.0
-            for inv in line.invoice_line_ids.filtered(lambda l: l.move_id.state != 'cancel'):
-                qty = inv.product_uom_id._compute_quantity(inv.quantity, line.uom_id) if inv.product_uom_id else inv.quantity
-                total += -qty if inv.move_id.move_type in ('out_refund', 'in_refund') else qty
-            line.qty_invoiced = total
+            line.qty_invoiced = sum(line._invoiced_per_product().values())
+
+    def _invoiced_per_product(self, invoice_lines=None):
+        """Quantity invoiced per product (credit notes taken off), in the unit of the line."""
+        self.ensure_one()
+        digits = self.env['decimal.precision'].precision_get('Product Unit')
+        if invoice_lines is None:
+            invoice_lines = self.invoice_line_ids.filtered(lambda l: l.move_id.state != 'cancel')
+        invoiced = defaultdict(float)
+        for inv in invoice_lines:
+            qty = inv.quantity
+            if inv.product_uom_id and inv.product_uom_id != self.uom_id:
+                qty = inv.product_uom_id._compute_quantity(qty, self.uom_id, round=False)
+            invoiced[inv.product_id] += -qty if inv.move_id.move_type in ('out_refund', 'in_refund') else qty
+        return defaultdict(float, {p: float_round(q, precision_digits=digits) for p, q in invoiced.items()})
 
     def _done_per_product(self):
         """Quantity really moved per product, in the unit of the line and rounded as an invoice line stores it."""
@@ -196,11 +206,7 @@ class SupplyOrderLine(models.Model):
         """
         res = []
         for line in self:
-            done = line._done_per_product()
-            invoiced = defaultdict(float)
-            for inv in line.invoice_line_ids.filtered(lambda l: l.move_id.state != 'cancel'):
-                qty = inv.quantity * (-1 if inv.move_id.move_type in ('out_refund', 'in_refund') else 1)
-                invoiced[inv.product_id] += qty
+            done, invoiced = line._done_per_product(), line._invoiced_per_product()
             for product, qty in done.items():
                 remaining = qty - invoiced.get(product, 0.0)
                 if float_compare(remaining, 0, precision_digits=4) > 0:
@@ -211,11 +217,7 @@ class SupplyOrderLine(models.Model):
         """[(line, product, qty)] invoiced above what is done (returned after invoicing), per product."""
         res = []
         for line in self:
-            done = line._done_per_product()
-            invoiced = defaultdict(float)
-            for inv in line.invoice_line_ids.filtered(lambda l: l.move_id.state != 'cancel'):
-                qty = inv.quantity * (-1 if inv.move_id.move_type in ('out_refund', 'in_refund') else 1)
-                invoiced[inv.product_id] += qty
+            done, invoiced = line._done_per_product(), line._invoiced_per_product()
             for product, qty in invoiced.items():
                 extra = qty - done.get(product, 0.0)
                 if float_compare(extra, 0, precision_digits=4) > 0:
@@ -347,6 +349,7 @@ class SupplyOrderLine(models.Model):
                             'line_no': line.line_no, 'line_note': line.line_note})
             if line.sale_line_id or line.purchase_line_id:
                 order._link_moves_to_document_lines('sale_line_id' if line.order_type == 'sale' else 'purchase_line_id')
+                line.invoice_line_ids._link_supply_documents()
 
     def unlink(self):
         self._check_can_edit(self.order_id)

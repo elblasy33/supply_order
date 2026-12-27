@@ -1,5 +1,6 @@
 from odoo import api, Command, fields, models, _
 from odoo.exceptions import UserError
+from odoo.tools import float_compare
 
 
 class SupplyAdoptMixin(models.AbstractModel):
@@ -235,9 +236,80 @@ class AccountMove(models.Model):
             if move.supply_order_id:
                 move.supply_ref = move.supply_order_id.supply_ref
 
+    def _post(self, soft=True):
+        self._check_supply_invoiced_twice()
+        return super()._post(soft=soft)
+
+    def _check_supply_invoiced_twice(self):
+        """The same goods are never invoiced twice, whichever order each invoice was made from."""
+        digits = self.env['decimal.precision'].precision_get('Product Unit')
+        for move in self.filtered(lambda m: m.move_type in ('out_invoice', 'in_invoice')):
+            for line in move.invoice_line_ids.supply_line_id:
+                counted = line.invoice_line_ids.filtered(
+                    lambda l: l.move_id.state == 'posted' or l.move_id in self)
+                for product in move.invoice_line_ids.filtered(lambda l: l.supply_line_id == line).product_id:
+                    mine = counted.filtered(lambda l: l.product_id == product)
+                    others = mine.move_id.filtered(lambda m: m != move and m.move_type == move.move_type)
+                    if not others:
+                        continue
+                    allowed = line._done_per_product().get(product, 0.0)
+                    if (product.invoice_policy if move.move_type == 'out_invoice' else product.purchase_method) \
+                            in ('order', 'purchase'):
+                        allowed = max(allowed, line.qty_requested)  # invoiced as ordered, before it moves
+                    total = line._invoiced_per_product(mine)[product]
+                    if float_compare(total, allowed, precision_digits=digits) > 0:
+                        raise UserError(_(
+                            "%(item)s of %(order)s is already invoiced on %(invoices)s: with this invoice it would be "
+                            "%(total)s for %(allowed)s moved. Delete this invoice, or make a credit note for the other one first.",
+                            item=product.display_name, order=line.order_id.name,
+                            invoices=', '.join(m.name or _('draft') for m in others), total=total, allowed=allowed))
+
 
 class AccountMoveLine(models.Model):
     _inherit = 'account.move.line'
 
     supply_line_id = fields.Many2one('supply.order.line', string='Supply Order Line', index='btree_not_null',
                                      copy=False, ondelete='set null')
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines = super().create(vals_list)
+        lines._link_supply_documents()
+        return lines
+
+    def write(self, vals):
+        res = super().write(vals)
+        if vals.get('purchase_line_id') or vals.get('sale_line_ids'):
+            self._link_supply_documents()
+        return res
+
+    def _copy_data_extend_business_fields(self, values):
+        super()._copy_data_extend_business_fields(values)
+        values['supply_line_id'] = self.supply_line_id.id
+
+    def _link_supply_documents(self):
+        """An invoice line counts on the supply order and on its sales/purchase order alike, so what one of them
+        has invoiced is no longer offered by the other."""
+        for line in self:
+            if line.display_type != 'product' or not line.product_id:
+                continue
+            sale = line.move_id.move_type in ('out_invoice', 'out_refund')
+            if not sale and line.move_id.move_type not in ('in_invoice', 'in_refund'):
+                continue
+            doc_lines = line.sale_line_ids if sale else line.purchase_line_id
+            if doc_lines and not line.supply_line_id:
+                supply = doc_lines.supply_line_id[:1]
+                if supply:
+                    line.supply_line_id = supply
+                    if not line.move_id.supply_order_id:
+                        line.move_id.supply_order_id = supply.order_id
+            elif line.supply_line_id and not doc_lines:
+                supply = line.supply_line_id
+                current = supply.sale_line_id if sale else supply.purchase_line_id
+                # after a substitution the line has one document line per item: take the one of this item
+                found = (current | current.search([('supply_line_id', '=', supply.id)])).filtered(
+                    lambda d: d.product_id == line.product_id and d.order_id.state != 'cancel')[:1]
+                if found and sale:
+                    line.sale_line_ids = found
+                elif found:
+                    line.purchase_line_id = found

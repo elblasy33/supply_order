@@ -515,6 +515,7 @@ class SupplyOrder(models.Model):
         for line in self.line_ids:
             line.sale_line_id = so.order_line.filtered(lambda s: s.supply_line_id == line)[:1]
         self._link_moves_to_document_lines('sale_line_id')
+        self.line_ids.invoice_line_ids._link_supply_documents()  # invoiced before: not to be invoiced again
         self._post_app(_("Sales order %s created.", so.name))
         return so
 
@@ -543,6 +544,7 @@ class SupplyOrder(models.Model):
         for line in self.line_ids:
             line.purchase_line_id = po.order_line.filtered(lambda p: p.supply_line_id == line)[:1]
         self._link_moves_to_document_lines('purchase_line_id')
+        self.line_ids.invoice_line_ids._link_supply_documents()  # billed before: not to be billed again
         self._post_app(_("Purchase order %s created.", po.name))
         return po
 

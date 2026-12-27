@@ -1448,3 +1448,15 @@ msgstr "اختر مخزن الأمر %s أولاً."
 #: model:ir.model.fields,field_description:supply_order.field_supply_order__warehouse_id
 msgid "Warehouse"
 msgstr "المخزن"
+
+#. module: supply_order
+#. odoo-python
+#: code:addons/supply_order/models/inherited.py:0
+msgid ""
+"%(item)s of %(order)s is already invoiced on %(invoices)s: with this invoice "
+"it would be %(total)s for %(allowed)s moved. Delete this invoice, or make a "
+"credit note for the other one first."
+msgstr ""
+"%(item)s من %(order)s متفوتر بالفعل في %(invoices)s: مع هذه الفاتورة سيصبح "
+"المفوتر %(total)s والمنفّذ فعلاً %(allowed)s. احذف هذه الفاتورة، أو اعمل إشعار "
+"خصم للفاتورة الأخرى أولاً."

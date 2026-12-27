@@ -2,6 +2,14 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v4.8 — the same goods are invoiced once
+
+A supply order and its sales (or purchase) order each counted only the invoices made from their own side, so the same
+delivery could be invoiced twice. Every invoice and credit note line is now linked to both, whichever document was made
+first; what one side has invoiced the other no longer offers. Posting an invoice that would bill more than was moved,
+on top of another invoice, is refused and names that invoice. Existing invoices are linked on upgrade; amounts and
+entries do not change. Upgrade `supply_order` in every database that uses it.
+
 ## v4.7 — partners' current accounts, one list of expenses, references on transfers
 
 **Partners' accounts** — New app page: each owner's current account (or capital) with what they put in, took out and the
