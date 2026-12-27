@@ -323,7 +323,9 @@ class SupplyApiVan(models.AbstractModel):
         if close.counted_cash > 0:
             if not to_journal_id:
                 raise ApiError('validation_error', _("Choose where the cash goes."), 'to_journal_id')
-            moved = self.cash_transfer.__wrapped__(self, close.van_id.journal_id.id, to_journal_id, close.counted_cash,
+            # the cash is in hand and counted: it moves even if the records say there is less
+            api_ = self.with_context(treasury_cash_counted=True)
+            moved = self.cash_transfer.__wrapped__(api_, close.van_id.journal_id.id, to_journal_id, close.counted_cash,
                                                    ref=_("Closing of %s", close.van_id.name))
             close.payment_id = moved['id']
         close.write({'state': 'accepted', 'accepted_ext_user_id': self._actor().id})

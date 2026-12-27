@@ -1,6 +1,6 @@
 {
     'name': 'Supply Van Sales',
-    'version': '20.0.1.0.1',
+    'version': '20.0.1.0.2',
     'category': 'Sales/Sales',
     'summary': 'Salesman mode of the Next.js app: daily route, sale from the van, collection and end-of-day closing',
     'depends': ['supply_cash'],

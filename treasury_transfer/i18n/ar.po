@@ -1,0 +1,379 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* treasury_transfer
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0+e-20261102\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-27 13:31+0000\n"
+"PO-Revision-Date: 2026-12-27 13:31+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;\n"
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "%(treasury)s only has %(balance)s."
+msgstr "رصيد %(treasury)s هو %(balance)s فقط."
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "%s is not a cash or bank treasury."
+msgstr "%s ليست خزينة نقدية أو بنكاً."
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+msgid "<span class=\"o_stat_text\">Journal Entries</span>"
+msgstr "<span class=\"o_stat_text\">القيود</span>"
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "A confirmed transfer cannot be changed. Cancel it and make a new one."
+msgstr "التحويل المؤكد لا يمكن تعديله. ألغه واعمل تحويلاً جديداً."
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__amount
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.report_treasury_transfer_document
+msgid "Amount"
+msgstr "المبلغ"
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+msgid "Balance After"
+msgstr "الرصيد بعد"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__source_after
+msgid "Balance After (From)"
+msgstr "الرصيد بعد (من)"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__target_after
+msgid "Balance After (To)"
+msgstr "الرصيد بعد (إلى)"
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+msgid "Balance Before"
+msgstr "الرصيد قبل"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__source_balance
+msgid "Balance Before (From)"
+msgstr "الرصيد قبل (من)"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__target_balance
+msgid "Balance Before (To)"
+msgstr "الرصيد قبل (إلى)"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__balances_known
+msgid "Balances Known"
+msgstr "الأرصدة معروفة"
+
+#. module: treasury_transfer
+#: model:ir.model.fields.selection,name:treasury_transfer.selection__treasury_transfer__shortage__bank
+msgid "Bank overdrawn"
+msgstr "البنك بالسالب"
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+msgid ""
+"Both entries are cancelled and the money goes back to the first treasury. "
+"Continue?"
+msgstr "سيُلغى القيدان وترجع الفلوس للخزينة الأولى. نكمل؟"
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+msgid "Cancel Transfer"
+msgstr "إلغاء التحويل"
+
+#. module: treasury_transfer
+#: model:ir.model.fields.selection,name:treasury_transfer.selection__treasury_transfer__state__cancelled
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_search
+msgid "Cancelled"
+msgstr "ملغي"
+
+#. module: treasury_transfer
+#: model_terms:ir.actions.act_window,help:treasury_transfer.action_treasury_transfer
+msgid ""
+"Choose the two treasuries and the amount; the entries are made for you."
+msgstr "اختر الخزينتين والمبلغ، والقيود تتعمل تلقائياً."
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "Choose two different treasuries."
+msgstr "اختر خزينتين مختلفتين."
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__company_id
+msgid "Company"
+msgstr "الشركة"
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+msgid "Confirm"
+msgstr "تأكيد"
+
+#. module: treasury_transfer
+#: model:ir.model.fields.selection,name:treasury_transfer.selection__treasury_transfer__state__posted
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_search
+msgid "Confirmed"
+msgstr "مؤكد"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__confirmed_by
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.report_treasury_transfer_document
+msgid "Confirmed By"
+msgstr "أكده"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__confirmed_on
+msgid "Confirmed On"
+msgstr "وقت التأكيد"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__currency_id
+msgid "Currency"
+msgstr "العملة"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__date
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.report_treasury_transfer_document
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_search
+msgid "Date"
+msgstr "التاريخ"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_account_move__display_name
+#: model:ir.model.fields,field_description:treasury_transfer.field_supply_api__display_name
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__display_name
+msgid "Display Name"
+msgstr "الاسم"
+
+#. module: treasury_transfer
+#: model:ir.model.fields.selection,name:treasury_transfer.selection__treasury_transfer__state__draft
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_search
+msgid "Draft"
+msgstr "مسودة"
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "Draft transfer"
+msgstr "تحويل جديد"
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+msgid "From"
+msgstr "من"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__source_id
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.report_treasury_transfer_document
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_search
+msgid "From Treasury"
+msgstr "من خزينة"
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.report_treasury_transfer_document
+msgid "Handed over by<br/><br/>........................"
+msgstr "المُسلِّم<br/><br/>........................"
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "Journal Entries"
+msgstr "القيود"
+
+#. module: treasury_transfer
+#: model:ir.model,name:treasury_transfer.model_account_move
+msgid "Journal Entry"
+msgstr "القيد"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__in_payment_id
+msgid "Money In"
+msgstr "الوارد"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__out_payment_id
+msgid "Money Out"
+msgstr "المنصرف"
+
+#. module: treasury_transfer
+#: model_terms:ir.actions.act_window,help:treasury_transfer.action_treasury_transfer
+msgid "Move money from one treasury to another"
+msgstr "انقل فلوس من خزينة لخزينة"
+
+#. module: treasury_transfer
+#: model:ir.model.fields.selection,name:treasury_transfer.selection__treasury_transfer__shortage__cash
+msgid "Not enough cash"
+msgstr "الرصيد لا يكفي"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__name
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_list
+msgid "Number"
+msgstr "الرقم"
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "Only a confirmed transfer can be cancelled."
+msgstr "لا يمكن إلغاء إلا تحويل مؤكد."
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "Only a draft transfer can be confirmed."
+msgstr "لا يمكن تأكيد إلا تحويل مسودة."
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "Only a draft transfer can be deleted. Cancel it instead."
+msgstr "لا يمكن حذف إلا تحويل مسودة. ألغِ التحويل بدلاً من ذلك."
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "Only an accounting manager can cancel a transfer."
+msgstr "إلغاء التحويل لمدير الحسابات فقط."
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+msgid "Print Receipt"
+msgstr "طباعة الإيصال"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__memo
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.report_treasury_transfer_document
+msgid "Reason"
+msgstr "البيان"
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.report_treasury_transfer_document
+msgid "Received by<br/><br/>........................"
+msgstr "المُستلِم<br/><br/>........................"
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "Set the company's internal transfer account first."
+msgstr "حدد حساب التحويلات الداخلية للشركة أولاً."
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__shortage
+msgid "Shortage"
+msgstr "العجز"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__source_before
+msgid "Source Before"
+msgstr "رصيد المصدر قبل"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__state
+msgid "Status"
+msgstr "الحالة"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__target_before
+msgid "Target Before"
+msgstr "رصيد المستلم قبل"
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+msgid ""
+"The amount is more than the bank balance recorded in Odoo. You can confirm "
+"if the bank really has it."
+msgstr ""
+"المبلغ أكبر من رصيد البنك المسجل في أودو. يمكنك التأكيد لو الرصيد موجود "
+"فعلاً في البنك."
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+msgid ""
+"The amount is more than what is in the treasury: the transfer cannot be "
+"confirmed."
+msgstr "المبلغ أكبر من الموجود في الخزينة: لا يمكن تأكيد التحويل."
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "The amount must be greater than zero."
+msgstr "المبلغ لازم يكون أكبر من صفر."
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/account_move.py:0
+msgid ""
+"This entry is one side of treasury transfer %s. Cancel the transfer instead."
+msgstr "هذا القيد أحد طرفي تحويل الخزن %s. ألغِ التحويل نفسه."
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+msgid "To"
+msgstr "إلى"
+
+#. module: treasury_transfer
+#: model:ir.model.fields,field_description:treasury_transfer.field_treasury_transfer__target_id
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.report_treasury_transfer_document
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_search
+msgid "To Treasury"
+msgstr "إلى خزينة"
+
+#. module: treasury_transfer
+#: model:ir.actions.report,name:treasury_transfer.action_report_treasury_transfer
+msgid "Transfer Receipt"
+msgstr "إيصال تحويل"
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "Treasuries in a foreign currency are not supported here."
+msgstr "الخزن بعملة أجنبية غير مدعومة هنا."
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_search
+msgid "Treasury"
+msgstr "الخزينة"
+
+#. module: treasury_transfer
+#: model:ir.model,name:treasury_transfer.model_treasury_transfer
+#: model:ir.module.module,shortdesc:base.module_treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.report_treasury_transfer_document
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+msgid "Treasury Transfer"
+msgstr "تحويل بين الخزن"
+
+#. module: treasury_transfer
+#: model:ir.actions.act_window,name:treasury_transfer.action_treasury_transfer
+#: model:ir.ui.menu,name:treasury_transfer.menu_treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_list
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_search
+msgid "Treasury Transfers"
+msgstr "تحويلات الخزن"
+
+#. module: treasury_transfer
+#. odoo-python
+#: code:addons/treasury_transfer/models/treasury_transfer.py:0
+msgid "Use the buttons to confirm or cancel a transfer."
+msgstr "استخدم الأزرار لتأكيد التحويل أو إلغائه."
+
+#. module: treasury_transfer
+#: model_terms:ir.ui.view,arch_db:treasury_transfer.view_treasury_transfer_form
+msgid "Why the money is moved"
+msgstr "سبب التحويل"

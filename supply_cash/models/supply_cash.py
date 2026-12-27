@@ -187,10 +187,25 @@ class SupplyApiCash(models.AbstractModel):
             phone=partner.phone or '' if data['partner'] else '')
         return data
 
+    def _cash_transfer_run(self, source, target, amount, date, ref):
+        """What the app's transfer does; returns the outgoing payment. ``treasury_transfer`` files it as a document."""
+        return self._cash_transfer_payments(source, target, amount, date, ref)
+
+    def _cash_transfer_payments(self, source, target, amount, date, ref):
+        """The two paired payments of a transfer: out of ``source``, into ``target``, through the transit account."""
+        transit = source.company_id.transfer_account_id
+        partner = source.company_id.partner_id
+        out = self._cash_payment(source, 'outbound', date, ref, partner, 'supplier', amount, 'transfer', transit)
+        inc = self._cash_payment(target, 'inbound', date, ref, partner, 'customer', amount, 'transfer', transit)
+        out.paired_internal_transfer_payment_id, inc.paired_internal_transfer_payment_id = inc, out
+        if transit.reconcile:
+            (out | inc).move_id.line_ids.filtered(lambda l: l.account_id == transit).reconcile()
+        return out
+
     @api.model
     @endpoint(write=True)
     def cash_transfer(self, from_journal_id, to_journal_id, amount, date=None, ref=None):
-        """Move money between two treasuries (cash <-> bank): one entry in the source journal."""
+        """Move money between two treasuries (cash <-> bank): one entry in each journal."""
         self._require('cash_transfer')
         source = self._cash_journal(from_journal_id, 'from_journal_id')
         target = self._cash_journal(to_journal_id, 'to_journal_id')
@@ -202,11 +217,7 @@ class SupplyApiCash(models.AbstractModel):
         transit = source.company_id.transfer_account_id
         if not transit:
             raise ApiError('validation_error', _("Set the company's internal transfer account first."), 'from_journal_id')
-        company_partner = source.company_id.partner_id
-        out = self._cash_payment(source, 'outbound', date, ref, company_partner, 'supplier', amount, 'transfer', transit)
-        inc = self._cash_payment(target, 'inbound', date, ref, company_partner, 'customer', amount, 'transfer', transit)
-        out.paired_internal_transfer_payment_id, inc.paired_internal_transfer_payment_id = inc, out
-        return self._cash_move_data(out)
+        return self._cash_move_data(self._cash_transfer_run(source, target, amount, date, ref))
 
     # ------------------------------------------------------------------
     # company-paid expenses (hr_expense)

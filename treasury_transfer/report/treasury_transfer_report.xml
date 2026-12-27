@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_treasury_transfer" model="ir.actions.report">
+        <field name="name">Transfer Receipt</field>
+        <field name="model">treasury.transfer</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">treasury_transfer.report_treasury_transfer</field>
+        <field name="print_report_name">'Transfer - %s' % (object.name or '').replace('/', '-')</field>
+        <field name="binding_model_id" ref="model_treasury_transfer"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_treasury_transfer_document">
+        <t t-call="web.external_layout">
+            <t t-set="o" t-value="o.with_context(lang=lang)"/>
+            <div class="page">
+                <h2>Treasury Transfer <span t-out="o.display_name"/></h2>
+                <p t-if="o.state != 'posted'"><strong t-field="o.state"/></p>
+                <table class="table table-bordered mt-4">
+                    <tbody>
+                        <tr><th style="width:30%">Date</th><td><span t-field="o.date"/></td></tr>
+                        <tr><th>From Treasury</th><td><span t-field="o.source_id.name"/></td></tr>
+                        <tr><th>To Treasury</th><td><span t-field="o.target_id.name"/></td></tr>
+                        <tr><th>Amount</th><td><strong t-field="o.amount"/>
+                            <div class="text-muted" t-out="o.currency_id.amount_to_text(o.amount)"/></td></tr>
+                        <tr t-if="o.memo"><th>Reason</th><td><span t-field="o.memo"/></td></tr>
+                        <tr t-if="o.confirmed_by"><th>Confirmed By</th><td><span t-field="o.confirmed_by"/></td></tr>
+                    </tbody>
+                </table>
+                <div class="row mt-5 text-center">
+                    <div class="col-6">Handed over by<br/><br/>........................</div>
+                    <div class="col-6">Received by<br/><br/>........................</div>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- in the language of whoever prints it -->
+    <template id="report_treasury_transfer">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="treasury_transfer.report_treasury_transfer_document" t-lang="user.lang"/>
+            </t>
+        </t>
+    </template>
+</odoo>

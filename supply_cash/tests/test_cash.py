@@ -47,6 +47,8 @@ class TestSupplyCash(ApiCase):
         self.assertEqual((line.debit, line.reconciled), (40, False))
 
     def test_03_transfer_between_treasuries(self):
+        self.ok(self.api(self.accountant).cash_entry(
+            journal_id=self.cash.id, partner_id=self.customer.id, direction='in', partner_kind='customer', amount=100))
         cash0, bank0 = self.balance(self.cash), self.balance(self.bank)
         data = self.ok(self.api(self.accountant).cash_transfer(
             from_journal_id=self.cash.id, to_journal_id=self.bank.id, amount=100))

@@ -2,6 +2,18 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v4.6 — transfers between treasuries, in Odoo
+
+**New module `treasury_transfer`** — Accounting → Accounting → Treasury Transfers: choose two treasuries and an amount,
+see both balances before and after, confirm. Both entries are made, posted and matched together, or none is. Numbered
+documents with a printed receipt. A cash treasury cannot send more than it has; a bank only warns. Bookkeepers make and
+confirm transfers, accounting managers cancel them (both entries at once; one side cannot be undone alone).
+
+**The app** — its transfers are the same documents under the same rules. Closing a van still moves the counted cash even
+when the records say less.
+
+Transfers made before are filed on install. Install `treasury_transfer`; upgrade `supply_cash` and `supply_van`.
+
 ## v4.5.1 — units
 
 **Odoo screens** — Pre-deliveries, pre-receipts and supply orders offer only the units set on the item

@@ -1,0 +1,4 @@
+id,name,model_id,group_id/id,operation,domain
+access_treasury_transfer_readonly,treasury.transfer read only,treasury.transfer,account.group_account_readonly,r,
+access_treasury_transfer_accountant,treasury.transfer accountant,treasury.transfer,account.group_account_user,crud,
+treasury_transfer_comp_rule,Treasury Transfer multi-company,treasury.transfer,,crud,"[('company_id', 'in', company_ids)]"
