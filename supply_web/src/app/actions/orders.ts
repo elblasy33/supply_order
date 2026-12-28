@@ -17,6 +17,7 @@ const ACTION_PERMISSION: Record<string, Permission> = {
   cancel: "orders.cancel",
   reset_draft: "orders.cancel",
   close: "orders.close",
+  reopen: "orders.close",
   prepare_transfer: "orders.prepare_transfer",
   create_sale_order: "orders.create_sale",
   create_purchase_order: "orders.create_purchase",
@@ -158,10 +159,11 @@ export async function orderFromDocument(model: "sale.order" | "purchase.order", 
   return guard("orders.from_document", (u) => orderCall(u, "order_from_document", { model, id: docId }, k));
 }
 
-export async function orderAction(orderId: number, action: string, k: string): Promise<ActionResult<SupplyOrder>> {
+export async function orderAction(orderId: number, action: string, k: string, reason?: string): Promise<ActionResult<SupplyOrder>> {
   const perm = ACTION_PERMISSION[action];
   if (!perm || !key.safeParse(k).success) return { ok: false, code: "validation_error", error: "إجراء غير معروف." };
-  return guard(perm, (u) => orderCall(u, "order_action", { id: orderId, action }, k), `order.${action}`);
+  if (action === "reopen" && !z.string().trim().min(1).max(500).safeParse(reason).success) return { ok: false, code: "validation_error", error: "اكتب سبب إعادة الفتح." };
+  return guard(perm, (u) => orderCall(u, "order_action", { id: orderId, action, ...(action === "reopen" ? { reason } : {}) }, k), `order.${action}`);
 }
 
 export async function setTaxes(orderId: number, withTaxes: boolean, k: string): Promise<ActionResult<SupplyOrder>> {

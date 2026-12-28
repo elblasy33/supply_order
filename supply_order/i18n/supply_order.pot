@@ -229,6 +229,7 @@ msgstr ""
 #. module: supply_order
 #: model_terms:ir.ui.view,arch_db:supply_order.supply_order_view_form
 #: model_terms:ir.ui.view,arch_db:supply_order.supply_substitute_wizard_view_form
+#: model_terms:ir.ui.view,arch_db:supply_order.supply_order_state_wizard_view_form
 msgid "Cancel"
 msgstr ""
 
@@ -290,6 +291,7 @@ msgstr ""
 
 #. module: supply_order
 #: model_terms:ir.ui.view,arch_db:supply_order.supply_order_view_form
+#: model:ir.model.fields.selection,name:supply_order.selection__supply_order_state_wizard__mode__close
 msgid "Close"
 msgstr ""
 
@@ -368,6 +370,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_change_log__create_uid
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_line__create_uid
 #: model:ir.model.fields,field_description:supply_order.field_supply_substitute_wizard__create_uid
+#: model:ir.model.fields,field_description:supply_order.field_supply_order_state_wizard__create_uid
 msgid "Created by"
 msgstr ""
 
@@ -394,12 +397,14 @@ msgstr ""
 #: model:ir.model.fields,field_description:supply_order.field_supply_order__create_date
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_line__create_date
 #: model:ir.model.fields,field_description:supply_order.field_supply_substitute_wizard__create_date
+#: model:ir.model.fields,field_description:supply_order.field_supply_order_state_wizard__create_date
 msgid "Created on"
 msgstr ""
 
 #. module: supply_order
 #: model:ir.model.fields,field_description:supply_order.field_supply_order__currency_id
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_line__currency_id
+#: model:ir.model.fields,field_description:supply_order.field_supply_order_state_wizard__currency_id
 msgid "Currency"
 msgstr ""
 
@@ -467,6 +472,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_change_log__display_name
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_line__display_name
 #: model:ir.model.fields,field_description:supply_order.field_supply_substitute_wizard__display_name
+#: model:ir.model.fields,field_description:supply_order.field_supply_order_state_wizard__display_name
 msgid "Display Name"
 msgstr ""
 
@@ -573,6 +579,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_change_log__id
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_line__id
 #: model:ir.model.fields,field_description:supply_order.field_supply_substitute_wizard__id
+#: model:ir.model.fields,field_description:supply_order.field_supply_order_state_wizard__id
 msgid "ID"
 msgstr ""
 
@@ -685,6 +692,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_change_log__write_uid
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_line__write_uid
 #: model:ir.model.fields,field_description:supply_order.field_supply_substitute_wizard__write_uid
+#: model:ir.model.fields,field_description:supply_order.field_supply_order_state_wizard__write_uid
 msgid "Last Updated by"
 msgstr ""
 
@@ -694,6 +702,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_change_log__write_date
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_line__write_date
 #: model:ir.model.fields,field_description:supply_order.field_supply_substitute_wizard__write_date
+#: model:ir.model.fields,field_description:supply_order.field_supply_order_state_wizard__write_date
 msgid "Last Updated on"
 msgstr ""
 
@@ -918,6 +927,7 @@ msgstr ""
 #. module: supply_order
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_change_log__order_id
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_line__order_id
+#: model:ir.model.fields,field_description:supply_order.field_supply_order_state_wizard__order_id
 msgid "Order"
 msgstr ""
 
@@ -1091,6 +1101,7 @@ msgstr ""
 #. module: supply_order
 #: model:ir.model.fields,field_description:supply_order.field_supply_order_change_log__reason
 #: model:ir.model.fields,field_description:supply_order.field_supply_substitute_wizard__reason
+#: model:ir.model.fields,field_description:supply_order.field_supply_order_state_wizard__reason
 msgid "Reason"
 msgstr ""
 
@@ -1453,4 +1464,93 @@ msgstr ""
 #. odoo-python
 #: code:addons/supply_order/models/supply_order.py:0
 msgid "draft"
+msgstr ""
+
+#. module: supply_order
+#: model:ir.model.fields,field_description:supply_order.field_supply_order_state_wizard__uninvoiced_amount
+msgid "Amount Not Invoiced"
+msgstr ""
+
+#. module: supply_order
+#: model_terms:ir.ui.view,arch_db:supply_order.supply_order_state_wizard_view_form
+msgid "Close Without Invoicing"
+msgstr ""
+
+#. module: supply_order
+#: model:ir.model,name:supply_order.model_supply_order_state_wizard
+msgid "Close or reopen a supply order"
+msgstr ""
+
+#. module: supply_order
+#. odoo-python
+#: code:addons/supply_order/models/supply_order.py:0
+msgid "Close the order"
+msgstr ""
+
+#. module: supply_order
+#: model_terms:ir.ui.view,arch_db:supply_order.supply_order_state_wizard_view_form
+msgid "Goods of this order were moved and are not invoiced yet. Create the invoice before closing it."
+msgstr ""
+
+#. module: supply_order
+#: model:ir.model.fields,field_description:supply_order.field_supply_order_state_wizard__uninvoiced_lines
+msgid "Items Not Invoiced"
+msgstr ""
+
+#. module: supply_order
+#: model:ir.model.fields,field_description:supply_order.field_supply_order_state_wizard__mode
+msgid "Mode"
+msgstr ""
+
+#. module: supply_order
+#. odoo-python
+#: code:addons/supply_order/models/supply_order.py:0
+msgid "Only a supply manager can reopen a closed order."
+msgstr ""
+
+#. module: supply_order
+#. odoo-python
+#: code:addons/supply_order/models/supply_order.py:0
+msgid "Only closed orders can be reopened."
+msgstr ""
+
+#. module: supply_order
+#: model:ir.model.fields.selection,name:supply_order.selection__supply_order_state_wizard__mode__reopen
+#: model_terms:ir.ui.view,arch_db:supply_order.supply_order_state_wizard_view_form
+#: model_terms:ir.ui.view,arch_db:supply_order.supply_order_view_form
+msgid "Reopen"
+msgstr ""
+
+#. module: supply_order
+#. odoo-python
+#: code:addons/supply_order/models/supply_order.py:0
+msgid "Reopen the order"
+msgstr ""
+
+#. module: supply_order
+#: model:ir.model.fields.selection,name:supply_order.selection__supply_order_change_log__change_type__reopen
+msgid "Reopened"
+msgstr ""
+
+#. module: supply_order
+#. odoo-python
+#: code:addons/supply_order/models/supply_order.py:0
+msgid "Supply order closed with %s not invoiced yet."
+msgstr ""
+
+#. module: supply_order
+#. odoo-python
+#: code:addons/supply_order/models/supply_order.py:0
+msgid "Supply order reopened. Reason: %s"
+msgstr ""
+
+#. module: supply_order
+#: model_terms:ir.ui.view,arch_db:supply_order.supply_order_state_wizard_view_form
+msgid "The order goes back to confirmed, so it can be invoiced or completed. Transfers and quantities do not change."
+msgstr ""
+
+#. module: supply_order
+#. odoo-python
+#: code:addons/supply_order/models/supply_order.py:0
+msgid "Write why the order is reopened."
 msgstr ""

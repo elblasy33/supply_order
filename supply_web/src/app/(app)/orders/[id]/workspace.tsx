@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import {
   ArrowLeftRight, Ban, Barcode, Camera, CheckCheck, ChevronDown, FileDown, FilePlus2, FileSpreadsheet,
-  Lock, Pencil, Plus, Printer, ReceiptText, RotateCcw, ShoppingCart, Trash2, Truck, Undo2, CopyPlus } from "lucide-react";
+  Lock, Pencil, Plus, Printer, ReceiptText, RotateCcw, ShoppingCart, Trash2, Truck, Undo2, CopyPlus, LockOpen, TriangleAlert } from "lucide-react";
 import { addLine, orderAction, removeLine, returnLines, scan, setTaxes, substituteLine, updateLine, updateOrder } from "@/app/actions/orders";
 import { badPrice, convertPrice, InsightButton, OrderBrief, Switch, UnitSelect } from "@/components/order-bits";
 import { CameraScanner, type ScanResult as CameraResult } from "@/components/camera-scanner";
@@ -30,16 +30,17 @@ const ACTION_UI: Record<string, { label: string; icon: React.ReactNode; tone: "p
   create_sale_order: { label: "إنشاء أمر بيع", icon: <FilePlus2 className="size-4" />, tone: "secondary", success: "تم إنشاء أمر البيع." },
   create_purchase_order: { label: "إنشاء أمر شراء", icon: <ShoppingCart className="size-4" />, tone: "secondary", success: "تم إنشاء أمر الشراء." },
   close: { label: "إغلاق", icon: <Lock className="size-4" />, tone: "secondary", confirm: "إغلاق الأمر يمنع أي تعديل لاحق. متابعة؟", success: "تم إغلاق الأمر." },
+  reopen: { label: "إعادة فتح", icon: <LockOpen className="size-4" />, tone: "primary", confirm: "يعود الأمر مؤكداً لتتمكن من فوترته أو استكماله. التسليمات والكميات لا تتغير.", success: "أُعيد فتح الأمر." },
   cancel: { label: "إلغاء", icon: <Ban className="size-4" />, tone: "danger", confirm: "سيتم إلغاء الأمر وحركات المخزون غير المنفذة. متابعة؟", success: "تم إلغاء الأمر." },
   reset_draft: { label: "إعادته لمسودة", icon: <RotateCcw className="size-4" />, tone: "secondary", success: "عاد الأمر مسودة." },
 };
-const ORDER_OF_ACTIONS = ["confirm", "prepare_transfer", "create_invoice", "create_credit_note", "create_sale_order", "create_purchase_order", "reset_draft", "close", "cancel"];
+const ORDER_OF_ACTIONS = ["confirm", "prepare_transfer", "create_invoice", "create_credit_note", "create_sale_order", "create_purchase_order", "reset_draft", "reopen", "close", "cancel"];
 
 const DOC_KIND: Record<string, string> = {
   sale: "أمر بيع", purchase: "أمر شراء", delivery: "تسليم", receipt: "استلام", transfer: "إذن مخزني",
   invoice: "فاتورة", vendor_bill: "فاتورة مورد", credit_note: "إشعار دائن", vendor_credit_note: "إشعار مورد دائن",
 };
-const LOG_LABEL: Record<string, string> = { add: "إضافة صنف", remove: "حذف صنف", substitute: "استبدال", qty: "تعديل كمية", price: "تعديل سعر/خصم" };
+const LOG_LABEL: Record<string, string> = { add: "إضافة صنف", remove: "حذف صنف", substitute: "استبدال", qty: "تعديل كمية", price: "تعديل سعر/خصم", reopen: "إعادة فتح الأمر" };
 
 export function OrderWorkspace({ order, can, odooUrl, warehouses }: { order: SupplyOrder; can: string[]; odooUrl: string; warehouses: WarehouseRef[] }) {
   const t = useT();
@@ -74,8 +75,10 @@ function ActionBar({ order, allowed, can }: { order: SupplyOrder; allowed: Set<s
   const t = useT();
   const { run, busy } = useAction();
   const [ask, setAsk] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const pending = ask === "close" ? (order.uninvoiced_lines ?? 0) : 0;
   const perms: Record<string, string> = {
-    confirm: "orders.confirm", cancel: "orders.cancel", reset_draft: "orders.cancel", close: "orders.close",
+    confirm: "orders.confirm", cancel: "orders.cancel", reset_draft: "orders.cancel", close: "orders.close", reopen: "orders.close",
     prepare_transfer: "orders.prepare_transfer", create_sale_order: "orders.create_sale",
     create_purchase_order: "orders.create_purchase", create_invoice: "orders.invoice", create_credit_note: "orders.invoice",
   };
@@ -84,9 +87,9 @@ function ActionBar({ order, allowed, can }: { order: SupplyOrder; allowed: Set<s
   const [returning, setReturning] = useState(false);
 
   const router = useRouter();
-  async function go(action: string) {
+  async function go(action: string, why?: string) {
     const ui = ACTION_UI[action];
-    const res = await run(`order-${action}`, (k) => orderAction(order.id, action, k), { success: t(ui.success) });
+    const res = await run(`order-${action}`, (k) => orderAction(order.id, action, k, why), { success: t(ui.success) });
     // the new transfer is where the next step happens: counting what really moves
     if (res.ok && res.data.created?.model === "stock.picking" && can.includes("warehouse.view")) router.push(`/warehouse/${res.data.created.id}`);
     return res;
@@ -98,7 +101,7 @@ function ActionBar({ order, allowed, can }: { order: SupplyOrder; allowed: Set<s
         const ui = ACTION_UI[a];
         return (
           <button key={a} disabled={busy} className={ui.tone === "primary" ? "btn-primary" : ui.tone === "danger" ? "btn-danger" : "btn-secondary"}
-            onClick={() => (ui.confirm ? setAsk(a) : go(a))}>
+            onClick={() => { setReason(""); if (ui.confirm) setAsk(a); else go(a); }}>
             {ui.icon} {t(ui.label)}
           </button>
         );
@@ -110,10 +113,20 @@ function ActionBar({ order, allowed, can }: { order: SupplyOrder; allowed: Set<s
       <Dialog open={!!ask} onClose={() => setAsk(null)} title={ask ? t(ACTION_UI[ask].label) : ""}
         footer={<>
           <button className="btn-secondary" onClick={() => setAsk(null)}>{t("تراجع")}</button>
-          <button className={ask && ACTION_UI[ask].tone === "danger" ? "btn-danger" : "btn-primary"} disabled={busy}
-            onClick={async () => { const a = ask!; setAsk(null); await go(a); }}>{t("نعم، تابع")}</button>
+          <button className={ask && (ACTION_UI[ask].tone === "danger" || pending) ? "btn-danger" : "btn-primary"} disabled={busy || (ask === "reopen" && !reason.trim())}
+            onClick={async () => { const a = ask!; setAsk(null); await go(a, a === "reopen" ? reason.trim() : undefined); }}>{pending ? t("إغلاق بدون فوترة") : t("نعم، تابع")}</button>
         </>}>
         <p className="text-sm leading-7">{ask ? t(ACTION_UI[ask].confirm ?? "") : ""}</p>
+        {pending > 0 && (
+          <div role="alert" className="mt-3 flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-7 text-amber-800">
+            <TriangleAlert className="mt-1 size-4 shrink-0" />
+            <div>
+              <p className="font-bold">{t("على هذا الأمر بضاعة نُفّذت ولم تُفوتر بعد. أنشئ الفاتورة قبل إغلاقه.")}</p>
+              <p>{t("أصناف لم تُفوتر:")} <b className="num">{pending}</b>{!order.prices_hidden && <> · {t("قيمتها:")} <b className="num">{money.format(order.uninvoiced_amount ?? 0)} {order.currency}</b></>}</p>
+            </div>
+          </div>
+        )}
+        {ask === "reopen" && <div className="mt-3"><Field label={t("سبب إعادة الفتح")}><input className="input" autoFocus maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div>}
         {ask === "confirm" && <OrderBrief partner={order.partner.name} lines={order.lines.length} total={order.prices_hidden ? null : order.amount_total} currency={order.currency} warehouse={order.warehouse?.name} />}
       </Dialog>
     </div>
@@ -543,7 +556,7 @@ function ChangeLog({ order }: { order: SupplyOrder }) {
           {order.change_log.map((e, i) => (
             <li key={i} className="relative text-sm">
               <span className="absolute -start-[1.3rem] top-1.5 size-2.5 rounded-full bg-brand-500 ring-4 ring-surface" />
-              <p className="font-bold">{t(LOG_LABEL[e.type] ?? e.type)} <span className="font-semibold text-ink/70">— {e.item}</span></p>
+              <p className="font-bold">{t(LOG_LABEL[e.type] ?? e.type)} {e.item && <span className="font-semibold text-ink/70">— {e.item}</span>}</p>
               {(e.old || e.new) && <p className="text-xs"><span className="text-muted line-through">{e.old || "—"}</span> ← <b>{e.new || "—"}</b></p>}
               {e.reason && <p className="text-xs text-muted">{t("السبب:")} {e.reason}</p>}
               <p className="text-xs text-muted">{e.app_user || e.user} · {formatDate(e.date, true)}</p>

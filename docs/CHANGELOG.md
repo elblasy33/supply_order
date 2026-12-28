@@ -2,6 +2,18 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v4.9 — a closed order can be reopened, closing warns about goods not invoiced
+
+An order closed too early could not be invoiced any more. A supply manager (app: `orders.close`, manager role) can now
+**reopen** it with a reason: it goes back to confirmed, transfers and quantities do not change, and the reason is kept in
+the change log. Closing an order whose delivered goods are not fully invoiced now asks first and shows how many items and
+how much is left; the same amount is written in the order's messages. Upgrade `supply_order` and `supply_api`.
+
+| Method | Change |
+|---|---|
+| `order_action` | `action: reopen` with `reason` (required) |
+| `order_read` and every write returning an order | `uninvoiced_lines`, `uninvoiced_amount` |
+
 ## v4.8 — the same goods are invoiced once
 
 A supply order and its sales (or purchase) order each counted only the invoices made from their own side, so the same

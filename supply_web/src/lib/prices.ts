@@ -19,6 +19,7 @@ export function redactOrder<T extends OrderSummary | SupplyOrder>(order: T, perm
   const out = { ...order, prices_hidden: true, amount_untaxed: 0, amount_tax: 0, amount_total: 0 };
   if ("lines" in out && Array.isArray(out.lines)) {
     out.lines = out.lines.map((l) => ({ ...l, price_unit: 0, discount: 0, subtotal: 0 }));
+    out.uninvoiced_amount = 0;
   }
   return out as T;
 }

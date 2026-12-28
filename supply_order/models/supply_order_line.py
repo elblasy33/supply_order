@@ -213,6 +213,12 @@ class SupplyOrderLine(models.Model):
                     res.append((line, product, remaining))
         return res
 
+    def _get_uninvoiced_amount(self):
+        """Value (taxes included) of what was moved and not invoiced yet."""
+        return sum(line.tax_ids.compute_all(
+            line.price_unit * (1 - (line.discount or 0.0) / 100.0), line.currency_id, qty, product=product,
+        )['total_included'] for line, product, qty in self._get_invoiceable())
+
     def _get_refundable(self):
         """[(line, product, qty)] invoiced above what is done (returned after invoicing), per product."""
         res = []

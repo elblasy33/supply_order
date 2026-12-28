@@ -24,6 +24,7 @@ ROLE_MATRIX = {
     'cancel': {'sales', 'manager'},
     'reset_draft': {'sales', 'manager'},
     'close': {'manager'},
+    'reopen': {'manager'},
     'create_sale_order': {'sales', 'manager'},
     'create_purchase_order': {'sales', 'manager'},
     'prepare_transfer': {'warehouse', 'manager'},
@@ -250,6 +251,8 @@ class SupplyApi(models.AbstractModel):
                 actions.append('cancel')
         elif order.state == 'cancel':
             actions.append('reset_draft')
+        elif order.state == 'closed':
+            actions.append('reopen')
         if order.state in ('confirmed', 'closed') and any(l.qty_done > 0 for l in order.line_ids):
             actions.append('return')
         if order.state in ('confirmed', 'closed') and order.line_ids._get_refundable():
@@ -281,7 +284,9 @@ class SupplyApi(models.AbstractModel):
             data.update(
                 lines=[self._line(l) for l in order.line_ids.sorted(lambda l: (l.line_no, l.id))], documents=self._documents(order),
                 change_log=self._change_log(order), allowed_actions=self._allowed_actions(order),
-                grouping_warning=self._grouping_warning(order))
+                grouping_warning=self._grouping_warning(order),
+                uninvoiced_lines=len({line.id for line, _product, _qty in order.line_ids._get_invoiceable()}),
+                uninvoiced_amount=order.line_ids._get_uninvoiced_amount())
         return data
 
     def _grouping_warning(self, order):
@@ -452,6 +457,7 @@ class SupplyApi(models.AbstractModel):
 
     ORDER_ACTIONS = {
         'confirm': 'action_confirm', 'cancel': 'action_cancel', 'close': 'action_close',
+        'reopen': 'action_reopen',
         'reset_draft': 'action_reset_draft', 'prepare_transfer': 'action_prepare_transfer',
         'create_sale_order': 'action_create_sale_order', 'create_purchase_order': 'action_create_purchase_order',
         'create_invoice': 'action_create_invoice', 'create_credit_note': 'action_create_credit_note',
@@ -459,12 +465,13 @@ class SupplyApi(models.AbstractModel):
 
     @api.model
     @endpoint(write=True)
-    def order_action(self, id, action):
+    def order_action(self, id, action, reason=None):
         if action not in self.ORDER_ACTIONS:
             raise ApiError('validation_error', _("Unknown action: %s", action), 'action')
         order = self._get('supply.order', id)
         self._require(action, order)
-        result = getattr(order, self.ORDER_ACTIONS[action])()
+        args = (reason,) if action == 'reopen' else ()
+        result = getattr(order, self.ORDER_ACTIONS[action])(*args)
         data = self._order_data(order)
         if isinstance(result, models.BaseModel) and result:
             data['created'] = {'model': result._name, 'id': result.id, 'name': result.display_name}

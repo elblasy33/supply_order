@@ -13,7 +13,7 @@ import { compact, delta, fullNumber } from "@/lib/viz";
 
 const PERIODS = [7, 30, 90, 365] as const;
 const WEEKDAYS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]; // index 0 = Monday, as Odoo sends it
-const CHANGE_LABEL: Record<string, string> = { add: "إضافة صنف", remove: "حذف صنف", substitute: "استبدال", qty: "تعديل كمية", price: "تعديل سعر/خصم" };
+const CHANGE_LABEL: Record<string, string> = { add: "إضافة صنف", remove: "حذف صنف", substitute: "استبدال", qty: "تعديل كمية", price: "تعديل سعر/خصم", reopen: "إعادة فتح الأمر" };
 
 function Switch<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: [T, string][]; label: string }) {
   return (

@@ -1,6 +1,6 @@
 from odoo import api, Command, fields, models, _
 from odoo.exceptions import UserError
-from odoo.tools import float_compare, float_is_zero
+from odoo.tools import float_compare, float_is_zero, formatLang
 
 from .unit_tools import to_whole_units
 
@@ -274,10 +274,43 @@ class SupplyOrder(models.Model):
         return True
 
     def action_close(self):
-        self.write({'state': 'closed'})
         for order in self:
-            order._post_app(_("Supply order closed."))
+            amount = order.line_ids._get_uninvoiced_amount()
+            order.state = 'closed'
+            order._post_app(_("Supply order closed with %s not invoiced yet.", formatLang(
+                self.env, amount, currency_obj=order.currency_id)) if amount else _("Supply order closed."))
         return True
+
+    def action_reopen(self, reason=''):
+        """Closed too early: back to confirmed, so it can be invoiced or completed. Nothing that moved changes."""
+        reason = (reason or '').strip()
+        if not self.env.user.has_group('supply_order.group_supply_manager'):
+            raise UserError(_("Only a supply manager can reopen a closed order."))
+        if any(order.state != 'closed' for order in self):
+            raise UserError(_("Only closed orders can be reopened."))
+        if not reason:
+            raise UserError(_("Write why the order is reopened."))
+        for order in self:
+            order.state = 'confirmed'
+            order.with_context(change_reason=reason)._log(False, 'reopen')
+            order._post_app(_("Supply order reopened. Reason: %s", reason))
+        return True
+
+    def action_open_close(self):
+        """Close at once, or ask first when goods that moved are not invoiced."""
+        self.ensure_one()
+        return self._open_state_wizard('close') if self.line_ids._get_invoiceable() else self.action_close()
+
+    def action_open_reopen(self):
+        self.ensure_one()
+        return self._open_state_wizard('reopen')
+
+    def _open_state_wizard(self, mode):
+        return {
+            'type': 'ir.actions.act_window', 'res_model': 'supply.order.state.wizard', 'view_mode': 'form',
+            'name': _("Close the order") if mode == 'close' else _("Reopen the order"), 'target': 'new',
+            'context': {'default_order_id': self.id, 'default_mode': mode},
+        }
 
     def action_reset_draft(self):
         if any(o.state != 'cancel' for o in self):

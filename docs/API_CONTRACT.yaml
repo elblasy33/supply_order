@@ -71,7 +71,7 @@ paths:
     post:
       summary: Run a workflow action on an order
       description: |
-        `action` is one of: `confirm`, `cancel`, `close`, `reset_draft`, `prepare_transfer`,
+        `action` is one of: `confirm`, `cancel`, `close`, `reopen` (needs `reason`), `reset_draft`, `prepare_transfer`,
         `create_sale_order`, `create_purchase_order`, `create_invoice`.
         `prepare_transfer` returns the created transfer; `create_*` return the new document.
       requestBody: {$ref: '#/components/requestBodies/OrderAction'}
@@ -257,6 +257,8 @@ components:
           description: What the UI may offer now (computed from state and Odoo rules; Next.js also applies the user's role)
           items: {type: string}
         grouping_warning: {type: string}
+        uninvoiced_lines: {type: integer}
+        uninvoiced_amount: {type: number}
     Page:
       type: object
       properties:
@@ -341,7 +343,8 @@ components:
                   id: {type: integer}
                   action:
                     type: string
-                    enum: [confirm, cancel, close, reset_draft, prepare_transfer, create_sale_order, create_purchase_order, create_invoice]
+                    enum: [confirm, cancel, close, reopen, reset_draft, prepare_transfer, create_sale_order, create_purchase_order, create_invoice]
+                  reason: {type: string, description: Required by `reopen`}
     LineAdd:
       content:
         application/json:

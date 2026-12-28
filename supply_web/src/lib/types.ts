@@ -45,7 +45,7 @@ export type LinkedDocument = {
 
 export type ChangeLogEntry = {
   date: string;
-  type: "add" | "remove" | "substitute" | "qty" | "price";
+  type: "add" | "remove" | "substitute" | "qty" | "price" | "reopen";
   item: string;
   old: string;
   new: string;
@@ -85,6 +85,8 @@ export type SupplyOrder = OrderSummary & {
   change_log: ChangeLogEntry[];
   allowed_actions: string[];
   grouping_warning: string;
+  uninvoiced_lines?: number;
+  uninvoiced_amount?: number;
   created?: { model: string; id: number; name: string };
 };
 

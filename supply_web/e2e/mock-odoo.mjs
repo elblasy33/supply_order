@@ -59,7 +59,10 @@ function recompute(o) {
   o.fulfillment_state = done === 0 ? "none" : done >= want ? "done" : "partial";
   const invd = o.lines.reduce((s, l) => s + l.qty_invoiced, 0);
   o.invoice_state = done > invd ? "to_invoice" : invd >= want && want > 0 ? "invoiced" : "nothing";
+  o.uninvoiced_lines = o.lines.filter((l) => l.qty_done > l.qty_invoiced).length;
+  o.uninvoiced_amount = o.lines.reduce((s, l) => s + Math.max(0, l.qty_done - l.qty_invoiced) * l.price_unit * (1 - l.discount / 100), 0);
   const a = ["print"];
+  if (o.state === "closed") a.push("reopen");
   if (o.state === "draft") a.push("edit", "add_line", "confirm", "cancel");
   if (o.state === "confirmed") { a.push("edit", "add_line", "substitute", "close", "cancel");
     if (o.lines.some((l) => l.qty_unplanned > 0)) a.push("prepare_transfer");
@@ -343,6 +346,7 @@ const handlers = {
     else if (a === "cancel") o.state = "cancel";
     else if (a === "reset_draft") o.state = "draft";
     else if (a === "close") o.state = "closed";
+    else if (a === "reopen") { if (!b.reason) throw new Err("user_error", "اكتب سبب إعادة فتح الأمر."); o.state = "confirmed"; log(o, "reopen", "", "", "", b.reason, ctx.ext?.name); }
     else if (a === "prepare_transfer") {
       const todo = o.lines.filter((l) => l.qty_unplanned > 0);
       if (!todo.length) throw new Err("user_error", "لا شيء للتخطيط: كل الكميات لها حركات بالفعل.");

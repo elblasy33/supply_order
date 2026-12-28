@@ -13,7 +13,7 @@ class SupplyOrderChangeLog(models.Model):
     line_desc = fields.Char(string='Item')
     change_type = fields.Selection(
         [('add', 'Added'), ('remove', 'Removed'), ('substitute', 'Substituted'),
-         ('qty', 'Quantity changed'), ('price', 'Price changed')],
+         ('qty', 'Quantity changed'), ('price', 'Price changed'), ('reopen', 'Reopened')],
         required=True)
     field_name = fields.Char()
     old_value = fields.Char()

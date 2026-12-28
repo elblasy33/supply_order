@@ -63,7 +63,9 @@
                             invisible="state != 'confirmed' or invoice_state != 'to_invoice'"/>
                     <button name="action_print_quotation" string="Print Quotation" type="object"
                             invisible="state == 'cancel'"/>
-                    <button name="action_close" string="Close" type="object" invisible="state != 'confirmed'"/>
+                    <button name="action_open_close" string="Close" type="object" invisible="state != 'confirmed'"/>
+                    <button name="action_open_reopen" string="Reopen" type="object" invisible="state != 'closed'"
+                            groups="supply_order.group_supply_manager"/>
                     <button name="action_cancel" string="Cancel" type="object" invisible="state in ('cancel', 'closed')"/>
                     <button name="action_reset_draft" string="Reset to Draft" type="object" invisible="state != 'cancel'"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,confirmed,closed"/>
@@ -192,6 +194,34 @@
                 </group>
                 <footer>
                     <button name="action_substitute" string="Substitute" type="object" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="supply_order_state_wizard_view_form" model="ir.ui.view">
+        <field name="name">supply.order.state.wizard.form</field>
+        <field name="model">supply.order.state.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="mode" invisible="1"/>
+                <field name="currency_id" invisible="1"/>
+                <div class="alert alert-warning" role="alert" invisible="mode != 'close'">
+                    Goods of this order were moved and are not invoiced yet. Create the invoice before closing it.
+                </div>
+                <p invisible="mode != 'reopen'">
+                    The order goes back to confirmed, so it can be invoiced or completed. Transfers and quantities do not change.
+                </p>
+                <group>
+                    <field name="order_id"/>
+                    <field name="uninvoiced_lines"/>
+                    <field name="uninvoiced_amount"/>
+                    <field name="reason" invisible="mode != 'reopen'" required="mode == 'reopen'"/>
+                </group>
+                <footer>
+                    <button name="action_apply" string="Close Without Invoicing" type="object" class="btn-danger" invisible="mode != 'close'"/>
+                    <button name="action_apply" string="Reopen" type="object" class="btn-primary" invisible="mode != 'reopen'"/>
                     <button string="Cancel" special="cancel"/>
                 </footer>
             </form>

@@ -114,6 +114,28 @@ class TestSupplyApi(ApiCase):
         self.bad(self.api(self.sales).order_action(id=oid, action='close'), 'access_denied')
         self.ok(self.api(self.boss).order_action(id=oid, action='close'))
 
+    def test_06b_a_closed_order_is_reopened_by_the_manager_with_a_reason(self):
+        oid = self.make_order(confirm=True)['id']
+        order = self.env['supply.order'].browse(oid)
+        picking = order.action_prepare_transfer()
+        for move in picking.move_ids:
+            move.write({'quantity': move.product_uom_qty, 'picked': True})
+        picking.button_validate()
+        boss = self.api(self.boss)
+        before = self.ok(boss.order_read(id=oid))
+        self.assertEqual((before['uninvoiced_lines'], before['uninvoiced_amount']), (len(order.line_ids), order.amount_total))
+        closed = self.ok(boss.order_action(id=oid, action='close'))
+        self.assertIn('reopen', closed['allowed_actions'])
+        self.assertNotIn('create_invoice', closed['allowed_actions'])
+        self.assertNotIn('reopen', self.ok(self.api(self.sales).order_read(id=oid))['allowed_actions'])
+        self.bad(self.api(self.sales).order_action(id=oid, action='reopen', reason='x'), 'access_denied')
+        self.bad(boss.order_action(id=oid, action='reopen'), 'user_error')
+        opened = self.ok(boss.order_action(id=oid, action='reopen', reason='forgot the invoice'))
+        self.assertEqual((opened['state'], opened['change_log'][0]['type'], opened['change_log'][0]['reason'],
+                          opened['change_log'][0]['app_user']), ('confirmed', 'reopen', 'forgot the invoice', self.boss.name))
+        self.assertIn('create_invoice', opened['allowed_actions'])
+        self.assertEqual(self.ok(boss.order_action(id=oid, action='create_invoice'))['uninvoiced_amount'], 0)
+
     def test_07_the_integration_user_needs_an_app_user_but_normal_users_do_not(self):
         self.bad(self.api().order_create(partner_id=self.customer.id, order_type='sale'), 'access_denied')
         inactive = self.env['external.user'].create({'name': 'Gone', 'login': 'api.gone', 'role': 'manager',
