@@ -1,6 +1,6 @@
 {
     'name': 'Invoice Customization',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'category': 'Accounting/Accounting',
     'summary': 'Group items on the printed invoice, preview before printing (PDF/XLSX), Commercial Bill',
     'depends': ['supply_order', 'account'],

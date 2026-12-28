@@ -1,6 +1,8 @@
 import io
 import zipfile
 
+from lxml import etree
+
 from odoo.tests import HttpCase, tagged
 from odoo.addons.supply_order.tests.test_supply_flow import SupplyCase
 
@@ -136,6 +138,10 @@ class TestCommercialBill(SupplyCase):
         self.assertIn('Chips', html)
         self.assertNotIn('Chips Hot', html)
         self.assertIn('130.00', html)
+        table = etree.HTML(html).find('.//table[@name="bill_lines"]')
+        self.assertEqual([th.text for th in table.iter('th')], ['#', 'Description', 'Quantity', 'Unit', 'Unit Price', 'Amount'])
+        cells = [' '.join(''.join(td.itertext()).split()) for td in table.find('tbody/tr').iter('td')]
+        self.assertEqual(cells[2:4], ['11.00', 'Units'], "the quantity and its unit are two columns")
 
     def test_11_after_delivery_uses_what_was_really_moved(self):
         picking = self.order.action_prepare_transfer()

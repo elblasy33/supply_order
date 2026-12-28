@@ -39,6 +39,7 @@
                             <th class="text-start">#</th>
                             <th class="text-start">Description</th>
                             <th class="text-end">Quantity</th>
+                            <th class="text-start">Unit</th>
                             <th t-if="show_prices" class="text-end">Unit Price</th>
                             <th t-if="show_prices" class="text-end">Amount</th>
                         </tr>
@@ -55,8 +56,8 @@
                                 </td>
                                 <td class="text-end text-nowrap">
                                     <span t-out="row['qty']" t-options='{"widget": "float", "decimal_precision": "Product Unit"}'/>
-                                    <span t-out="row['uom']"/>
                                 </td>
+                                <td class="text-start text-nowrap"><span t-out="row['uom']"/></td>
                                 <td t-if="show_prices" class="text-end text-nowrap">
                                     <span t-out="row['price']" t-options='{"widget": "monetary", "display_currency": doc.currency_id}'/>
                                 </td>

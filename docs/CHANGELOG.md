@@ -2,6 +2,10 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v4.9.2 — quantity and unit in two columns on the Commercial Bill
+
+The printed bill now has a *Unit* column of its own, as its XLSX already had. Upgrade `invoice_customization`.
+
 ## v4.9.1 — the Commercial Bill is numbered without gaps
 
 Items of one Invoice Group print as one line, and items not moved do not print; the numbers of the supply order then
