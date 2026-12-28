@@ -2,6 +2,12 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v4.9.1 — the Commercial Bill is numbered without gaps
+
+Items of one Invoice Group print as one line, and items not moved do not print; the numbers of the supply order then
+jumped (20, 23). The Commercial Bill (print and XLSX) now numbers its own lines 1, 2, 3…; the order keeps its numbers.
+No database upgrade, a restart is enough.
+
 ## v4.9 — a closed order can be reopened, closing warns about goods not invoiced
 
 An order closed too early could not be invoiced any more. A supply manager (app: `orders.close`, manager role) can now

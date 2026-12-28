@@ -33,15 +33,16 @@ class SupplyOrder(models.Model):
             group = (line.invoice_group_name or '').strip()
             key = (group, line.uom_id.id) if group else ('#%s' % line.id, line.uom_id.id)
             bucket = buckets.setdefault(key, {
-                'no': line.line_no, 'name': group or line.product_id.display_name, 'uom': line.uom_id.name,
+                'name': group or line.product_id.display_name, 'uom': line.uom_id.name,
                 'qty': 0.0, 'amount': 0.0, 'notes': []})
             bucket['qty'] += qty
             bucket['amount'] += qty * line.price_unit * (1 - (line.discount or 0.0) / 100.0)
-            bucket['no'] = min(bucket['no'], line.line_no)
             if line.line_note:
                 bucket['notes'].append(line.line_note)
         rows = []
-        for bucket in buckets.values():
+        # numbered as printed: the order's own numbers would leave gaps where items are merged or not moved
+        for number, bucket in enumerate(buckets.values(), 1):
+            bucket['no'] = number
             bucket['price'] = bucket['amount'] / bucket['qty'] if bucket['qty'] else 0.0
             bucket['note'] = ' · '.join(bucket['notes'])
             rows.append(bucket)
@@ -85,7 +86,7 @@ class SupplyOrder(models.Model):
         show_prices = self.company_id.commercial_bill_show_prices
         columns = ['#', _('Description'), _('Quantity'), _('Unit')] + (
             [_('Unit Price'), _('Amount')] if show_prices else [])
-        rows = [[r['no'] or '', r['name'], r['qty'], r['uom']] + ([r['price'], r['amount']] if show_prices else [])
+        rows = [[r['no'], r['name'], r['qty'], r['uom']] + ([r['price'], r['amount']] if show_prices else [])
                 for r in self._get_commercial_lines()]
         return {
             'title': self.company_id.commercial_bill_title or _('Commercial Bill'), 'sheet': _('Commercial Bill'),
