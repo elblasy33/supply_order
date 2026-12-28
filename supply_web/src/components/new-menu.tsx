@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import clsx from "clsx";
-import { ArrowDownToLine, ArrowLeftRight, ClipboardList, PackageCheck, PackagePlus, Plus, Receipt, ShoppingBag, ShoppingCart } from "lucide-react";
+import { ArrowDownToLine, ArrowLeftRight, ClipboardList, PackageCheck, PackageMinus, PackagePlus, Plus, Receipt, ShoppingBag, ShoppingCart, Undo2 } from "lucide-react";
 import { useCan } from "@/components/can";
 import { Dialog } from "@/components/dialog";
 import { useT } from "@/lib/i18n/client";
@@ -15,6 +15,8 @@ const NEW = [
   { href: "/pre-deliveries/new", perm: "predelivery.edit", icon: PackageCheck, label: "تسليم مسبق", when: "البضاعة خرجت للعميل بالفعل: اعتماد واحد ينشئ الأمر والتسليم والفاتورة والدفعة." },
   { href: "/purchases/new", perm: "purchases.edit", icon: ShoppingCart, label: "أمر شراء", when: "شراء عادي من مورد: طلب ثم استلام ثم فاتورة." },
   { href: "/pre-receipts/new", perm: "prereceipt.edit", icon: PackagePlus, label: "استلام مسبق", when: "بضاعة المورد وصلت بالفعل: اعتماد واحد ينشئ كل المستندات." },
+  { href: "/sales-returns/new", perm: "salesreturn.edit", icon: Undo2, label: "مرتجع مبيعات", when: "عميل أرجع بضاعة: تدخل المخزن ويقل حسابه، من فاتورة سابقة أو من غيرها." },
+  { href: "/purchase-returns/new", perm: "purchasereturn.edit", icon: PackageMinus, label: "مردود مشتريات", when: "بضاعة ترجع للمورد: تخرج من المخزن ويقل حسابه." },
   { href: "/warehouse/transfer", perm: "warehouse.transfer", icon: ArrowLeftRight, label: "تحويل بين المخازن", when: "نقل بضاعة من مخزن لآخر، مثل تحميل سيارة المندوب." },
   { href: "/cash?new=receipt", perm: "cash.receive", icon: ArrowDownToLine, label: "قبض نقدية", when: "تحصيل مبلغ من عميل على حسابه." },
   { href: "/expenses", perm: "expenses.create", icon: Receipt, label: "مصروف", when: "صرف مبلغ على الشركة من خزينة." },

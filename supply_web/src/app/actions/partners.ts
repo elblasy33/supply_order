@@ -10,7 +10,7 @@ import type { Permission } from "@/lib/permissions";
 import type { OrderTemplate, PartnerStatus } from "@/lib/types";
 
 const id = z.number().int().positive();
-const SELL: Permission[] = ["orders.create", "sales.edit", "purchases.edit", "predelivery.edit", "prereceipt.edit", "partners.view"];
+const SELL: Permission[] = ["orders.create", "sales.edit", "purchases.edit", "predelivery.edit", "prereceipt.edit", "salesreturn.edit", "purchasereturn.edit", "partners.view"];
 const bad = { ok: false as const, code: "validation_error", error: "طلب غير صالح" };
 
 /** Asked whenever a partner is picked for a new document. */

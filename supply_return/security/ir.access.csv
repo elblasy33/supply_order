@@ -1,0 +1,5 @@
+id,name,model_id,group_id/id,operation,domain
+access_supply_return_manager,supply.return manager,supply.return,supply_order.group_supply_manager,crud,
+access_supply_return_line_manager,supply.return.line manager,supply.return.line,supply_order.group_supply_manager,crud,
+supply_return_comp_rule,Returns multi-company,supply.return,,crud,"[('company_id', 'in', company_ids)]"
+supply_return_line_comp_rule,Return lines multi-company,supply.return.line,,crud,"[('company_id', 'in', company_ids)]"

@@ -750,7 +750,7 @@ class SupplyApi(models.AbstractModel):
             user = User.create(dict(vals, login=login))
         return {'id': user.id, 'login': user.login, 'name': user.name, 'role': user.role, 'active': user.active}
 
-    OPTIONAL = ('supply_cash', 'supply_advance')  # extra modules the app uses when present
+    OPTIONAL = ('supply_cash', 'supply_advance', 'supply_return')  # extra modules the app uses when present
     SUITE = ('document_enhancement', 'supply_order', 'product_tracking_plus', 'smart_alerts', 'invoice_customization',
              'discounts_rebates', 'smart_reconciliation', 'supply_api')
 

@@ -1,7 +1,7 @@
 import "server-only";
 import type { Permission } from "./permissions";
 import { seesAdvancePrices } from "./permissions";
-import type { AdvanceDoc, AdvanceSummary, DashboardData, Invoice, InvoiceSummary, LookupProduct, OrderSummary, PriceQuote, PartnerProfile, PartnerStatus, ProductInsight, StockRow, SupplyOrder, TradeOrder, TradeSummary } from "./types";
+import type { AdvanceDoc, AdvanceSummary, DashboardData, Invoice, InvoiceSummary, LookupProduct, OrderSummary, PriceQuote, PartnerProfile, PartnerStatus, ProductInsight, ReturnDoc, ReturnSource, ReturnSummary, StockRow, SupplyOrder, TradeOrder, TradeSummary } from "./types";
 
 /**
  * Prices a user may not see never leave the web server: they are zeroed here, and the screen is told
@@ -77,6 +77,20 @@ export function redactAdvance<T extends AdvanceSummary | AdvanceDoc>(doc: T, per
   }
   return out as T;
 }
+
+/** Sales returns show sale prices, purchase returns what the goods cost. */
+export function redactReturn<T extends ReturnSummary | ReturnDoc>(doc: T, perms: Perms): T {
+  if (canSeePrices(perms, doc.kind)) return doc;
+  const out = { ...doc, prices_hidden: true, amount_discount: 0, amount_untaxed: 0, amount_tax: 0, amount_total: 0 };
+  if ("lines" in out) {
+    out.lines = out.lines.map((l) => ({ ...l, price_unit: 0, discount: 0, subtotal: 0, total: 0 }));
+    out.credit_notes = out.credit_notes.map((m) => ({ ...m, amount_total: 0 }));
+  }
+  return out as T;
+}
+
+export const redactReturnSource = (s: ReturnSource, kind: "sale" | "purchase", perms: Perms): ReturnSource =>
+  canSeePrices(perms, kind) ? s : { ...s, prices_hidden: true, discount_rate: 0, lines: s.lines.map((l) => ({ ...l, price_unit: 0, discount: 0 })) };
 
 /** The dashboard's money follows the same two permissions as the documents it sums. */
 export function redactDashboard(data: DashboardData, perms: Perms): DashboardData {

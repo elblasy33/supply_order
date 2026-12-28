@@ -10,7 +10,7 @@ from .supply_api import endpoint
 from .supply_api_trade import KINDS
 
 DEFAULT_SECTIONS = ('orders', 'warehouse', 'expiry', 'rebates')
-SECTIONS = DEFAULT_SECTIONS + ('sales', 'purchases', 'customer_invoices', 'vendor_invoices', 'predelivery', 'prereceipt')
+SECTIONS = DEFAULT_SECTIONS + ('sales', 'purchases', 'customer_invoices', 'vendor_invoices', 'predelivery', 'prereceipt', 'salesreturn', 'purchasereturn')
 CAP = 20000  # records read per query: a dashboard is a summary, never a full export
 
 

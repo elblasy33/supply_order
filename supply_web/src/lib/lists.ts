@@ -2,13 +2,14 @@ import "server-only";
 import type { CurrentUser } from "./auth";
 import { odooPage } from "./odoo";
 import { seesAdvancePrices, type Permission } from "./permissions";
-import { canSeePrices, redactAdvance, redactInvoice, redactOrder, redactStatus, redactStock, redactTrade } from "./prices";
+import { canSeePrices, redactAdvance, redactInvoice, redactOrder, redactReturn, redactStatus, redactStock, redactTrade } from "./prices";
 import { attempt } from "./safe";
 import { formatDate, TZ } from "./tz";
 import type { T } from "./i18n/core";
-import type { AdvanceSummary, CashMove, ExpenseRow, InvoiceSummary, OrderSummary, PartnerBalance, PartnerRow, PickingSummary, StockRow, StockView, TradeSummary } from "./types";
+import type { AdvanceSummary, CashMove, ExpenseRow, InvoiceSummary, OrderSummary, PartnerBalance, PartnerRow, PickingSummary, ReturnSummary, StockRow, StockView, TradeSummary } from "./types";
 import { INVOICE_STATUS, MOVE_STATUS, TRADE, TRADE_STATE } from "@/components/trade/labels";
 import { ADVANCE, ADVANCE_STATE, PAYMENT_STATE as ADVANCE_PAY } from "@/components/advance/labels";
+import { RETURN, RETURN_STATE } from "@/components/returns/labels";
 import { CASH_KIND, EXPENSE_SOURCE, EXPENSE_STATE, KIND, PICKING_STATE } from "@/components/labels";
 import { INVOICE_KIND, INVOICE_STATE, PAYMENT_STATE } from "@/app/(app)/invoices/labels";
 
@@ -61,6 +62,15 @@ const advance = (kind: "delivery" | "receipt") => define<AdvanceSummary>({
     ["الإجمالي", amount((d) => d.amount_total)], ["العملة", (d) => d.currency],
   ],
 });
+const goodsReturn = (kind: "sale" | "purchase") => define<ReturnSummary>({
+  title: RETURN[kind].title, perm: `${RETURN[kind].perm}.view` as Permission, method: "return_search",
+  args: (sp) => ({ kind, state: ["draft", "validated", "cancelled"].includes(sp.state ?? "") ? [sp.state] : undefined }),
+  redact: (d, u) => redactReturn(d, u.permissions), side: () => kind,
+  columns: [
+    ["الرقم", (d) => d.name], [RETURN[kind].partner, (d) => d.partner.name], ["التاريخ", (d) => date(d.date)], ["الفاتورة", (d) => d.invoice?.name ?? null], ["المخزن", (d) => d.warehouse.name],
+    ["السبب", (d) => d.reason], ["الحالة", (d, t) => t(RETURN_STATE[d.state].label)], ["الأصناف", (d) => d.line_count], ["الإجمالي", amount((d) => d.amount_total)], ["العملة", (d) => d.currency], ["سجّله", (d) => d.created_by],
+  ],
+});
 
 const VIEWS: StockView[] = ["all", "low", "negative", "slow"];
 export const stockView = (sp: SP): StockView => VIEWS.find((v) => v === sp.view) ?? "all";
@@ -83,6 +93,8 @@ export const LISTS = {
   purchases: trade("purchase"),
   "pre-deliveries": advance("delivery"),
   "pre-receipts": advance("receipt"),
+  "sales-returns": goodsReturn("sale"),
+  "purchase-returns": goodsReturn("purchase"),
   invoices: define<InvoiceSummary>({
     title: "الفواتير", perm: "invoices.view", method: "invoice_search",
     args: (sp) => ({ kind: sp.kind === "vendor" ? "vendor" : "customer", state: sp.state === "draft" ? ["draft"] : ["posted", "draft"],

@@ -162,6 +162,7 @@ function dashboard(b) {
   for (const [k, kind] of [["sales", "sale"], ["purchases", "purchase"]]) if (want(k) && b.sections) out[k] = { orders: { value: 14, previous: 11 }, value: { value: kind === "sale" ? 32500 : 18400, previous: 30000 }, to_confirm: [...trades.values()].filter((o) => o.kind === kind && o.state === "draft").length, to_invoice: 0 };
   if (b.sections?.includes("customer_invoices")) out.customer_invoices = { overdue: 3, overdue_amount: 4200, drafts: 1 };
   if (b.sections?.includes("vendor_invoices")) out.vendor_invoices = { overdue: 0, overdue_amount: 0, drafts: 0 };
+  for (const [k, kind] of [["salesreturn", "sale"], ["purchasereturn", "purchase"]]) if (b.sections?.includes(k)) out[k] = { drafts: [...returns.values()].filter((d) => d.kind === kind && d.state === "draft").length };
   for (const [k, kind] of [["predelivery", "delivery"], ["prereceipt", "receipt"]]) if (b.sections?.includes(k)) out[k] = { drafts: [...advances.values()].filter((d) => d.kind === kind && d.state === "draft").length, validated: 2, amount: 900 };
   return out;
 }
@@ -565,6 +566,50 @@ Object.assign(handlers, {
   van_close_search: () => ({ page: { total: closings.length, offset: 0, limit: 30 }, data: closings.map(closeRow) }),
   van_close_accept: (b, ctx) => { const c = closings.find((x) => x.id === b.id), v = vans.find((x) => x.id === c.van.id); if (c.counted_cash > 0) { if (!b.to_journal_id) throw new Err("validation_error", "اختر أين تذهب النقدية.", "to_journal_id"); treasury(v.journal.id).balance -= c.counted_cash; treasury(b.to_journal_id).balance += c.counted_cash; } c.state = "accepted"; c.accepted_by = ctx.ext?.name ?? ""; return closeRow(c); },
   van_close_reject: (b) => { closings.splice(closings.findIndex((x) => x.id === b.id), 1); return { id: b.id }; },
+});
+
+// ---- sales and purchase returns. Two posted documents to return from: 9101 of partner 10, 9102 of vendor 11.
+const returns = new Map(), RETURNS_FROM = {
+  9101: { kind: "sale", name: "INV/2026/09101", partner: 10, warehouse: 1, lines: [{ id: 91011, p: 1, uom_id: 2, qty: 2, price: 120 }, { id: 91012, p: 4, uom_id: 3, qty: 10, price: 5 }, { id: 91013, p: 2, uom_id: 1, qty: 3, price: 10, gone: 3 }] },
+  9102: { kind: "purchase", name: "BILL/2026/09102", partner: 11, warehouse: 1, lines: [{ id: 91021, p: 1, uom_id: 1, qty: 20, price: 6 }] },
+};
+const retRatio = (p, u) => products.find((x) => x.id === p).uoms.find((x) => x.id === u).ratio;
+const retLeft = (src, l) => l.qty * retRatio(l.p, l.uom_id) - (l.gone ?? 0) - [...returns.values()].filter((d) => d.state === "validated" && d.invoice?.id === src).flatMap((d) => d.lines).filter((x) => x.invoice_line_id === l.id).reduce((n, x) => n + x.quantity * retRatio(l.p, x.uom_id), 0);
+const retInvoice = (b) => { const id = b.invoice_id, i = RETURNS_FROM[id]; if (!i || i.kind !== b.kind) throw new Err("not_found", "السجل لم يعد موجوداً.", "invoice_id");
+  return { id, name: i.name, date: "2026-11-29", currency: "EGP", partner: partners.find((p) => p.id === i.partner), warehouse: whRef(i.warehouse),
+    lines: i.lines.map((l) => ({ invoice_line_id: l.id, product: P(l.p), quantity: l.qty, returnable: retLeft(id, l), ...unitOf(l.p, l.uom_id), price_unit: l.price, discount: 0, taxes: [] })) }; };
+const retGet = (b) => { const d = returns.get(b.id); if (!d || d.kind !== b.kind) throw new Err("not_found", "السجل لم يعد موجوداً."); return d; };
+const retData = (d) => { const lines = d.lines.map((l) => { const s = l.quantity * l.price_unit * (1 - l.discount / 100); return { ...l, subtotal: s, total: s }; }), total = lines.reduce((n, l) => n + l.total, 0);
+  return { ...d, lines, line_count: lines.length, currency: "EGP", amount_untaxed: total, amount_tax: 0, amount_total: total, allowed_actions: { draft: ["edit", "validate", "delete"], validated: ["cancel"], cancelled: [] }[d.state] }; };
+Object.assign(handlers, {
+  return_options: () => ({ warehouses: warehouses.map(({ id, name, code }) => ({ id, name, code })) }),
+  return_search: (b) => { const d = [...returns.values()].filter((x) => x.kind === b.kind && (!b.state || b.state.includes(x.state)) && (!b.query || `${x.name} ${x.reason}`.includes(b.query))).reverse().map(retData); return { page: { total: d.length, offset: 0, limit: 25 }, data: d }; },
+  return_read: (b) => retData(retGet(b)),
+  return_invoices: (b) => Object.entries(RETURNS_FROM).filter(([, i]) => i.kind === b.kind && i.partner === b.partner_id && (!b.query || i.name.includes(b.query) || i.lines.some((l) => P(l.p).name.includes(b.query))))
+    .map(([id, i]) => ({ id: Number(id), name: i.name, ref: "", date: "2026-11-29", amount_total: i.lines.reduce((n, l) => n + l.qty * l.price, 0), currency: "EGP", items: i.lines.length })),
+  return_invoice: retInvoice,
+  return_save: (b, { ext }) => {
+    const v = b.values, id = b.id ?? ++seq, old = b.id ? retGet(b) : null, src = v.invoice_id ? retInvoice({ kind: b.kind, invoice_id: v.invoice_id }) : null;
+    if (old && old.state !== "draft") throw new Err("user_error", "التعديل للمسودة فقط.");
+    const d = { id, kind: b.kind, state: "draft", name: old?.name ?? `${b.kind === "sale" ? "SR" : "PR"}/2026/${String(id).padStart(5, "0")}`, partner: src?.partner ?? partners.find((p) => p.id === v.partner_id), date: v.date, reason: v.reason,
+      warehouse: whRef(v.warehouse_id), invoice: src && { id: src.id, name: src.name }, with_taxes: !!b.with_taxes, created_by: old?.created_by ?? ext?.name ?? "", pickings: [], credit_notes: [],
+      lines: b.lines.map((l) => { const from = src?.lines.find((x) => x.invoice_line_id === l.invoice_line_id), p = products.find((x) => x.id === l.product_id), was = old?.lines.find((x) => x.id === l.id), u = unitOf(p.id, l.uom_id ?? p.uom_id), ratio = retRatio(p.id, u.uom_id);
+        if (from && l.quantity * ratio > from.returnable + 1e-6) throw new Err("user_error", "أكثر من المتبقي على الفاتورة.");
+        return { id: ++lineSeq, invoice_line_id: from?.invoice_line_id ?? null, product: P(p.id), quantity: l.quantity, qty_damaged: l.qty_damaged ?? 0, ...u, lot_name: l.lot_name ?? "", taxes: [], discount: l.discount ?? 0,
+          price_unit: from ? from.price_unit / retRatio(p.id, from.uom_id) * ratio : l.price_unit ?? was?.price_unit ?? (b.kind === "sale" ? p.sale_price : p.cost) * ratio, invoiced: from?.quantity ?? null, returnable: from?.returnable ?? null }; }) };
+    returns.set(id, d); return retData(d);
+  },
+  return_action: (b) => {
+    const d = retGet(b), sale = d.kind === "sale";
+    if (b.action === "delete") { returns.delete(d.id); return { id: d.id, deleted: true }; }
+    if (b.action === "validate") {
+      if (!sale && d.lines.some((l) => l.quantity * retRatio(l.product.id, l.uom_id) > 500)) throw new Err("user_error", "المتاح في المخزن الرئيسي هو 120 وحدة فقط.");
+      for (const l of d.lines) l.qty_damaged = b.damaged?.[l.id] ?? l.qty_damaged;
+      d.state = "validated"; d.pickings = [{ id: ++seq, name: `WH/${sale ? "IN" : "OUT"}/${seq}`, state: "done", kind: sale ? "receipt" : "delivery" }];
+      d.credit_notes = [{ id: ++seq, name: `${sale ? "RINV" : "RBILL"}/2026/${seq}`, state: "posted", amount_total: retData(d).amount_total }];
+    } else { d.state = "cancelled"; d.credit_notes[0].state = "cancel"; d.pickings.push({ id: ++seq, name: `WH/${sale ? "OUT" : "IN"}/${seq}`, state: "done", kind: sale ? "delivery" : "receipt" }); }
+    return retData(d);
+  },
 });
 
 let mode = "up";

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="seq_supply_return_sale" model="ir.sequence">
+        <field name="name">Sales Return</field>
+        <field name="code">supply.return.sale</field>
+        <field name="prefix">SR/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="seq_supply_return_purchase" model="ir.sequence">
+        <field name="name">Purchase Return</field>
+        <field name="code">supply.return.purchase</field>
+        <field name="prefix">PR/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

@@ -89,7 +89,7 @@ test("the new-operation menu explains each document and shows only what is allow
   await login(page);
   await page.getByRole("button", { name: "عملية جديدة" }).first().click();
   const menu = page.getByRole("dialog", { name: "ماذا تريد أن تسجّل؟" });
-  await expect(menu.getByRole("link")).toHaveCount(8);
+  await expect(menu.getByRole("link")).toHaveCount(10);
   await menu.getByRole("link", { name: /قبض نقدية/ }).click();
   await expect(page).toHaveURL(/\/cash/);
   await expect(page.getByRole("dialog")).toBeVisible(); // the receipt opens by itself

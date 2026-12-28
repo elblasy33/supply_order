@@ -2,6 +2,34 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v5.0 — sales returns and purchase returns
+
+New module `supply_return` and two app pages, **Sales Returns** and **Purchase Returns**, for goods given back outside a
+supply order (returns made inside an order stay where they are).
+
+- Goods come **from an earlier invoice** (its items and prices, never more than what is left to return) or **without an
+  invoice** (searched or scanned, with a typed price, for old goods).
+- A draft moves nothing. **Validating** moves the stock and posts the credit note together, or does neither. A vendor
+  return never takes more than the warehouse has.
+- A discount written as a line of its own on the invoice is shared out: goods are credited less their share of it.
+- What a customer gives back can be marked **damaged**: it is credited but does not go back to the goods for sale.
+- The credit note only lowers the partner's balance; money given back is recorded from the treasuries page.
+- **Cancelling** a validated return (managers) reverses the stock and the credit note.
+- The return note prints with or without prices.
+
+New permissions `salesreturn.*` and `purchasereturn.*` (`view`, `edit`, `validate`, `cancel`), given once: managers all,
+accountant view, edit and validate, storekeeper view and edit. Prices stay hidden from whoever may not see them.
+
+Upgrade `supply_api`, then install `supply_return` (needs `supply_advance`).
+
+| Method | What it does |
+|---|---|
+| `return_options`, `return_search`, `return_read` | warehouses; the list; one return |
+| `return_invoices`, `return_invoice` | a partner's invoices; one invoice with what is left to return, in the item's own unit |
+| `return_save` | creates or changes a draft |
+| `return_action` | `validate` (with `damaged: {line id: quantity}`), `cancel`, `delete` (a draft) |
+| `dashboard` | sections `salesreturn`, `purchasereturn` |
+
 ## v4.9.2 — quantity and unit in two columns on the Commercial Bill
 
 The printed bill now has a *Unit* column of its own, as its XLSX already had. Upgrade `invoice_customization`.

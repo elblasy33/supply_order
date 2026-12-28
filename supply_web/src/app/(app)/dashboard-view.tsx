@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import clsx from "clsx";
-import { AlertOctagon, AlertTriangle, CalendarClock, CheckCircle2, ClipboardCheck, Clock, FileText, PackageCheck, Truck } from "lucide-react";
+import { AlertOctagon, AlertTriangle, CalendarClock, CheckCircle2, ClipboardCheck, Clock, FileText, PackageCheck, Truck, Undo2 } from "lucide-react";
 import { ColumnChart, LineChart } from "@/components/viz/charts";
 import { Funnel, Heatmap, Meter, RankedBars, SegmentedBar, StatTile } from "@/components/viz/blocks";
 import { ChartCard, EmptyChart, Legend } from "@/components/viz/parts";
@@ -50,6 +50,8 @@ export function DashboardView({ data, days }: { data: DashboardData; days: numbe
     data.purchases && { href: "/purchases?state=draft", n: data.purchases.to_confirm, label: t("طلبات شراء تنتظر التأكيد"), icon: <FileText className="size-4" /> },
     data.predelivery && { href: "/pre-deliveries?state=draft", n: data.predelivery.drafts, label: t("تسليمات مسبقة تنتظر الاعتماد"), icon: <PackageCheck className="size-4" /> },
     data.prereceipt && { href: "/pre-receipts?state=draft", n: data.prereceipt.drafts, label: t("استلامات مسبقة تنتظر الاعتماد"), icon: <PackageCheck className="size-4" /> },
+    data.salesreturn && { href: "/sales-returns?state=draft", n: data.salesreturn.drafts, label: t("مرتجعات مبيعات تنتظر الاعتماد"), icon: <Undo2 className="size-4" /> },
+    data.purchasereturn && { href: "/purchase-returns?state=draft", n: data.purchasereturn.drafts, label: t("مردودات مشتريات تنتظر الاعتماد"), icon: <Undo2 className="size-4" /> },
     w && { href: "/warehouse?kind=delivery", n: w.ready.delivery, label: t("تسليمات جاهزة للتنفيذ"), icon: <Truck className="size-4" /> },
     w && { href: "/warehouse?kind=receipt", n: w.ready.receipt, label: t("استلامات جاهزة للتنفيذ"), icon: <PackageCheck className="size-4" /> },
     late(data.vendor_invoices, "purchase", "/invoices?kind=vendor&pay=overdue", t("فواتير موردين متأخرة السداد")),

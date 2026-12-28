@@ -262,6 +262,8 @@ export type DashboardData = {
   vendor_invoices?: DashInvoices;
   predelivery?: DashAdvance;
   prereceipt?: DashAdvance;
+  salesreturn?: { drafts: number };
+  purchasereturn?: { drafts: number };
   /** prices this user may not see (their amounts are zero above) */
   hidden?: Record<"sale" | "purchase" | "predelivery" | "prereceipt", boolean>;
 };
@@ -404,4 +406,29 @@ export type CashReceipt = CashMove & {
   currency: string; amount_text: string; partner_kind: "customer" | "vendor" | "owner"; balance: number | null; phone: string;
   company: { name: string; phone: string; vat: string; address: string };
   invoices: { id: number; name: string; date: string | null; amount_total: number; amount_residual: number }[];
+};
+
+/** Goods a customer gives back (`sale`), or that go back to a vendor (`purchase`). */
+export type ReturnKind = "sale" | "purchase";
+export type ReturnState = "draft" | "validated" | "cancelled";
+export type ReturnLine = {
+  id: number; invoice_line_id: number | null; product: Product; quantity: number; qty_damaged: number; uom: string; uom_id: number;
+  price_unit: number; discount: number; taxes: string[]; lot_name: string; subtotal: number; total: number; invoiced: number | null;
+  /** what can still be returned from its invoice, in the item's own unit (a draft only) */
+  returnable: number | null;
+};
+export type ReturnSummary = {
+  id: number; name: string; kind: ReturnKind; state: ReturnState; partner: Partner; date: string; currency: string; reason: string; warehouse: WarehouseRef;
+  invoice: { id: number; name: string } | null; amount_discount: number; amount_untaxed: number; amount_tax: number; amount_total: number; line_count: number; created_by: string; prices_hidden?: boolean;
+};
+export type ReturnDoc = ReturnSummary & {
+  with_taxes: boolean; lines: ReturnLine[]; pickings: TradeOrder["pickings"];
+  credit_notes: { id: number; name: string; state: string; amount_total: number }[]; allowed_actions: string[];
+};
+export type ReturnInvoiceRef = { id: number; name: string; ref: string; date: string; amount_total: number; currency: string; items: number };
+/** An invoice as the start of a return: its goods and what is left of each (`returnable`, in the item's own unit). */
+export type ReturnSource = {
+  discount_rate: number; // of the discounts written as lines of their own on the invoice
+  id: number; name: string; date: string; currency: string; partner: Partner; warehouse: WarehouseRef | null; prices_hidden?: boolean;
+  lines: { invoice_line_id: number; product: Product; quantity: number; returnable: number; uom: string; uom_id: number; price_unit: number; discount: number; taxes: string[] }[];
 };

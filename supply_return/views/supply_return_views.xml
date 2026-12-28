@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="supply_return_view_list" model="ir.ui.view">
+        <field name="name">supply.return.list</field>
+        <field name="model">supply.return</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state == 'cancelled'" decoration-info="state == 'draft'">
+                <field name="name"/>
+                <field name="date"/>
+                <field name="partner_id"/>
+                <field name="invoice_id" optional="show"/>
+                <field name="reason" optional="show"/>
+                <field name="warehouse_id" optional="hide"/>
+                <field name="created_ext_user_id" optional="hide"/>
+                <field name="amount_total" sum="Total"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="state" widget="badge" decoration-success="state == 'validated'" decoration-info="state == 'draft'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="supply_return_view_form" model="ir.ui.view">
+        <field name="name">supply.return.form</field>
+        <field name="model">supply.return</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_validate" string="Validate" type="object" class="oe_highlight" invisible="state != 'draft'"
+                            confirm="The goods will move in the stock and a credit note will be posted. Continue?"/>
+                    <button name="action_cancel" string="Cancel" type="object" invisible="state != 'validated'"
+                            confirm="The stock and the credit note of this return will be reversed. Continue?"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,validated"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="kind" invisible="1"/>
+                            <field name="partner_id" readonly="state != 'draft'"/>
+                            <label for="invoice_id"/>
+                            <div class="d-flex gap-2">
+                                <field name="invoice_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                                <button name="action_fill_from_invoice" type="object" string="Take what is left on it" class="btn-link p-0"
+                                        invisible="state != 'draft' or not invoice_id"/>
+                            </div>
+                            <field name="reason" readonly="state != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="date" readonly="state != 'draft'"/>
+                            <field name="warehouse_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="created_ext_user_id" invisible="not created_ext_user_id"/>
+                            <field name="company_id" groups="base.group_multi_company" readonly="state != 'draft'"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Items" name="lines">
+                            <field name="line_ids" readonly="state != 'draft'">
+                                <list editable="bottom" create="not parent.invoice_id">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="invoice_line_id" column_invisible="True"/>
+                                    <field name="product_id" readonly="invoice_line_id"/>
+                                    <field name="quantity"/>
+                                    <field name="qty_damaged" column_invisible="parent.kind != 'sale'"/>
+                                    <field name="uom_id" readonly="invoice_line_id" options="{'no_create': True}"/>
+                                    <field name="lot_name" optional="hide"/>
+                                    <field name="price_unit" readonly="invoice_line_id"/>
+                                    <field name="discount" readonly="invoice_line_id" optional="hide"/>
+                                    <field name="tax_ids" readonly="invoice_line_id" widget="many2many_tags" optional="hide"/>
+                                    <field name="price_subtotal"/>
+                                    <field name="company_id" column_invisible="True"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                </list>
+                            </field>
+                            <group class="oe_subtotal_footer">
+                                <field name="amount_discount" invisible="not amount_discount"/>
+                                <field name="amount_untaxed"/>
+                                <field name="amount_tax"/>
+                                <field name="amount_total" class="oe_subtotal_footer_separator"/>
+                            </group>
+                        </page>
+                        <page string="Documents" name="documents" invisible="state == 'draft'">
+                            <field name="picking_ids" readonly="1">
+                                <list><field name="name"/><field name="origin"/><field name="date_done"/><field name="state"/></list>
+                            </field>
+                            <field name="credit_note_ids" readonly="1">
+                                <list><field name="name"/><field name="invoice_date"/><field name="amount_total"/><field name="currency_id" column_invisible="True"/><field name="state"/></list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="supply_return_view_search" model="ir.ui.view">
+        <field name="name">supply.return.search</field>
+        <field name="model">supply.return</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="invoice_id"/>
+                <field name="line_ids" string="Item" filter_domain="[('line_ids.product_id', 'ilike', self)]"/>
+                <field name="reason"/>
+                <filter name="draft" string="Drafts" domain="[('state', '=', 'draft')]"/>
+                <filter name="validated" string="Validated" domain="[('state', '=', 'validated')]"/>
+                <filter name="date" date="date"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="supply_return_sale_action" model="ir.actions.act_window">
+        <field name="name">Sales Returns</field>
+        <field name="res_model">supply.return</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('kind', '=', 'sale')]</field>
+        <field name="context">{'default_kind': 'sale'}</field>
+    </record>
+    <record id="supply_return_purchase_action" model="ir.actions.act_window">
+        <field name="name">Purchase Returns</field>
+        <field name="res_model">supply.return</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('kind', '=', 'purchase')]</field>
+        <field name="context">{'default_kind': 'purchase'}</field>
+    </record>
+    <menuitem id="menu_supply_return_sale" name="Sales Returns" parent="supply_order.menu_supply_root"
+              action="supply_return_sale_action" sequence="30" groups="supply_order.group_supply_manager"/>
+    <menuitem id="menu_supply_return_purchase" name="Purchase Returns" parent="supply_order.menu_supply_root"
+              action="supply_return_purchase_action" sequence="31" groups="supply_order.group_supply_manager"/>
+</odoo>

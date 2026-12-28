@@ -17,6 +17,7 @@ const GROUPS = [
   ["v6.spec"],
   ["v7.spec"],
   ["v8.spec"],
+  ["v9.spec"],
 ];
 mkdirSync("e2e/.results", { recursive: true });
 const run = (specs, slot) => new Promise((done) => {

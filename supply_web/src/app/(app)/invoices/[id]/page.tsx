@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, FileDown, Printer } from "lucide-react";
+import { ChevronRight, FileDown, Printer, Undo2 } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
 import { odooData } from "@/lib/odoo";
 import { attempt } from "@/lib/safe";
@@ -48,6 +48,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         subtitle={<span className="flex flex-wrap gap-x-3"><PartnerLink partner={inv.partner} kind={sale ? "customer" : "vendor"} /><span>{t(INVOICE_KIND[inv.kind])}</span>
           {inv.date && <span>{formatDate(inv.date)}</span>}{inv.due && <span>{t("الاستحقاق")} {formatDate(inv.due)}</span>}</span>}
         actions={!inv.prices_hidden && <>
+          {inv.state === "posted" && ["invoice", "vendor_bill"].includes(inv.kind) && user.permissions.has(sale ? "salesreturn.edit" : "purchasereturn.edit") && (
+            <Link className="btn-secondary" href={`/${sale ? "sales" : "purchase"}-returns/new?invoice=${inv.id}`}><Undo2 className="size-4" /> {t("مرتجع من الفاتورة")}</Link>)}
           {payable && <PayButton id={inv.id} left={inv.amount_residual} currency={inv.currency} sale={sale} />}
           {inv.state === "posted" && sale && <WhatsAppButton partnerId={inv.partner.id} phone={phone} text={message} pdf={{ url: `/api/print/invoice/pdf/${inv.id}`, name: `${inv.name.replace(/[^\w-]+/g, "-")}.pdf` }} />}
           <a className="btn-secondary" target="_blank" rel="noreferrer" href={`/api/print/invoice/html/${inv.id}`}><Printer className="size-4" /> {t("معاينة")}</a>

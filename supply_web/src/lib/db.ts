@@ -143,6 +143,14 @@ function migrate(db: DatabaseSync) {
       if ((JSON.parse(r.permissions) as string[]).includes("cash.transfer")) grant(r.name, ["owners.view", "owners.transfer"]);
     mark("migrated.v47.owners");
   }
+  if (!done("migrated.v50.returns")) {
+    // the storekeeper records, the accountant also validates, only a manager cancels
+    const both = (...what: string[]) => what.flatMap((p) => [`salesreturn.${p}`, `purchasereturn.${p}`]);
+    for (const r of ["مدير النظام", "مدير توريد"]) grant(r, both("view", "edit", "validate", "cancel"));
+    grant("محاسب", both("view", "edit", "validate"));
+    grant("أمين مخزن", both("view", "edit"));
+    mark("migrated.v50.returns");
+  }
 }
 
 export function db(): DatabaseSync {

@@ -10,6 +10,8 @@ export const NAV: NavItem[] = [
   { href: "/purchases", label: "أوامر الشراء", perm: "purchases.view", section: "العمليات" },
   { href: "/pre-deliveries", label: "التسليم المسبق", perm: "predelivery.view", section: "العمليات" },
   { href: "/pre-receipts", label: "الاستلام المسبق", perm: "prereceipt.view", section: "العمليات" },
+  { href: "/sales-returns", label: "مرتجع المبيعات", perm: "salesreturn.view", section: "العمليات" },
+  { href: "/purchase-returns", label: "مردود المشتريات", perm: "purchasereturn.view", section: "العمليات" },
   { href: "/van", label: "وضع المندوب", perm: "van.use", section: "العمليات" },
   { href: "/vans", label: "السيارات والعهدة", perm: "van.manage", section: "العمليات" },
   { href: "/partners", label: "العملاء والموردون", perm: "partners.view", section: "العمليات" },
@@ -32,6 +34,7 @@ export const NAV: NavItem[] = [
 /** Dashboard sections, each asked for only when the user may see it. */
 export const DASHBOARD: Record<string, Permission> = {
   orders: "orders.view", sales: "sales.view", purchases: "purchases.view", predelivery: "predelivery.view", prereceipt: "prereceipt.view",
+  salesreturn: "salesreturn.view", purchasereturn: "purchasereturn.view",
   customer_invoices: "invoices.view", vendor_invoices: "invoices.view", warehouse: "warehouse.view", expiry: "alerts.view", rebates: "rebates.view",
 };
 

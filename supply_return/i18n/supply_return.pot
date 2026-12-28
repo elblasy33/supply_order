@@ -1,0 +1,848 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* supply_return
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0+e-20261102\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 21:34+0000\n"
+"PO-Revision-Date: 2026-12-28 21:34+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "%(action)s by %(user)s in the app."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%(invoice)s is not an invoice of %(partner)s."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%(item)s is not an item of %(invoice)s."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid ""
+"%(item)s: only %(left)s %(unit)s can still be returned from %(invoice)s."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%(item)s: only %(there)s %(unit)s available in %(warehouse)s."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%(item)s: there is no lot %(lot)s in stock."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%(item)s: there is not enough of lot %(lot)s in stock."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%s can no longer be changed: only a draft can."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "%s cannot be counted in that unit."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%s has no price: write the price it is returned at."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%s is a kit: return its parts to mark them as damaged."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%s is a service: it cannot be returned."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%s is no longer a draft."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%s is not a posted invoice of this kind."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%s is not validated: there is nothing to cancel."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%s: the damaged quantity cannot be more than the returned one."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%s: the quantity must be greater than zero."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%s: write its lot number."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "%s: write the number of the lot that goes back."
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid ""
+"<br/>\n"
+"                                <strong>Date:</strong>"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid ""
+"<br/>\n"
+"                                <strong>Warehouse:</strong>"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "<strong>Credit Note:</strong>"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "<strong>Handed Over By</strong><br/><br/>........................"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "<strong>Invoice:</strong>"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "<strong>Reason:</strong>"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "<strong>Received By</strong><br/><br/>........................"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "<strong>Share of Invoice Discount:</strong>"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "<strong>Total:</strong>"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,help:supply_return.field_supply_return__amount_discount
+msgid ""
+"A discount written as a line of its own on the invoice: these goods were "
+"paid for less their share of it."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__message_needaction
+msgid "Action Needed"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "Add at least one item."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model,name:supply_return.model_advance_logistics_mixin
+msgid "Advance Logistics Mixin"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__amount_tax
+msgid "Amount Tax"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__amount_total
+msgid "Amount Total"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__amount_untaxed
+msgid "Amount Untaxed"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__message_attachment_count
+msgid "Attachment Count"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.supply_return_view_form
+msgid "Cancel"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "Cancellation of %s"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+#: model:ir.model.fields.selection,name:supply_return.selection__supply_return__state__cancelled
+msgid "Cancelled"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "Choose a posted invoice."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "Choose the invoice first."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "Choose the partner."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__company_id
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__company_id
+msgid "Company"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "Created"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__create_uid
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__created_ext_user_id
+msgid "Created by (App)"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__create_date
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__credit_note_ids
+msgid "Credit Notes"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__currency_id
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__currency_id
+msgid "Currency"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "Customer"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__scrap_move_ids
+msgid "Damaged Goods"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__date
+msgid "Date"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__discount
+msgid "Disc.%"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_account_move__display_name
+#: model:ir.model.fields,field_description:supply_return.field_account_move_line__display_name
+#: model:ir.model.fields,field_description:supply_return.field_advance_logistics_mixin__display_name
+#: model:ir.model.fields,field_description:supply_return.field_stock_move__display_name
+#: model:ir.model.fields,field_description:supply_return.field_stock_picking__display_name
+#: model:ir.model.fields,field_description:supply_return.field_supply_api__display_name
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__display_name
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.supply_return_view_form
+msgid "Documents"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields.selection,name:supply_return.selection__supply_return__state__draft
+msgid "Draft"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.supply_return_view_search
+msgid "Drafts"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__message_follower_ids
+msgid "Followers"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__message_partner_ids
+msgid "Followers (Partners)"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__invoice_id
+msgid "From Invoice"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/inherited.py:0
+msgid ""
+"Goods of %(document)s were returned with %(returns)s: cancel that return "
+"first."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__has_message
+msgid "Has Message"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_account_move__id
+#: model:ir.model.fields,field_description:supply_return.field_account_move_line__id
+#: model:ir.model.fields,field_description:supply_return.field_advance_logistics_mixin__id
+#: model:ir.model.fields,field_description:supply_return.field_stock_move__id
+#: model:ir.model.fields,field_description:supply_return.field_stock_picking__id
+#: model:ir.model.fields,field_description:supply_return.field_supply_api__id
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__id
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__id
+msgid "ID"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,help:supply_return.field_supply_return__message_needaction
+msgid "If checked, new messages require your attention."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,help:supply_return.field_supply_return__message_has_error
+#: model:ir.model.fields,help:supply_return.field_supply_return__message_has_sms_error
+msgid "If checked, some messages have a delivery error."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__invoice_line_id
+msgid "Invoice Line"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__message_is_follower
+msgid "Is Follower"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__product_id
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+#: model_terms:ir.ui.view,arch_db:supply_return.supply_return_view_search
+msgid "Item"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__line_ids
+#: model_terms:ir.ui.view,arch_db:supply_return.supply_return_view_form
+msgid "Items"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,help:supply_return.field_supply_return__invoice_id
+msgid ""
+"Items and prices come from it, and no more than what is left on it can be "
+"returned."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model,name:supply_return.model_account_move
+msgid "Journal Entry"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model,name:supply_return.model_account_move_line
+msgid "Journal Item"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__kind
+msgid "Kind"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__write_uid
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__write_date
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__write_ext_user_id
+msgid "Last edited by (App)"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__lot_name
+msgid "Lot/Serial Number"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "Lot:"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__message_has_error
+msgid "Message Delivery error"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__message_ids
+msgid "Messages"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "Nothing is left to return on %s."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__message_needaction_counter
+msgid "Number of Actions"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__message_has_error_counter
+msgid "Number of errors"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,help:supply_return.field_supply_return__message_needaction_counter
+msgid "Number of messages requiring action"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,help:supply_return.field_supply_return__message_has_error_counter
+msgid "Number of messages with delivery error"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__qty_damaged
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "Of Which Damaged"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "Only a draft can be changed."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "Only a draft can be deleted."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "Only goods a customer gives back are marked as damaged."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__partner_id
+msgid "Partner"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__price_unit
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "Price"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields.selection,name:supply_return.selection__supply_return__kind__purchase
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "Purchase Return"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.actions.act_window,name:supply_return.supply_return_purchase_action
+#: model:ir.ui.menu,name:supply_return.menu_supply_return_purchase
+msgid "Purchase Returns"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__quantity
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "Quantity"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__reason
+msgid "Reason"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__name
+msgid "Reference"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_account_bank_statement_line__supply_return_id
+#: model:ir.model.fields,field_description:supply_return.field_account_move__supply_return_id
+#: model:ir.model.fields,field_description:supply_return.field_stock_move__supply_return_id
+#: model:ir.model.fields,field_description:supply_return.field_stock_picking__supply_return_id
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__return_id
+msgid "Return"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_account_move_line__supply_return_line_id
+#: model:ir.model.fields,field_description:supply_return.field_stock_move__supply_return_line_id
+msgid "Return Item"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.actions.report,name:supply_return.action_report_supply_return
+msgid "Return Note"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.actions.report,name:supply_return.action_report_supply_return_plain
+msgid "Return Note (no prices)"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__message_has_sms_error
+msgid "SMS Delivery error"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model,name:supply_return.model_supply_return
+msgid "Sales / Purchase Return"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model,name:supply_return.model_supply_return_line
+msgid "Sales / Purchase Return Item"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields.selection,name:supply_return.selection__supply_return__kind__sale
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "Sales Return"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.actions.act_window,name:supply_return.supply_return_sale_action
+#: model:ir.ui.menu,name:supply_return.menu_supply_return_sale
+msgid "Sales Returns"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.module.module,summary:base.module_supply_return
+msgid ""
+"Sales returns and purchase returns: one validation moves the stock and posts"
+" the credit note"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__sequence
+msgid "Sequence"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,help:supply_return.field_stock_move__supply_return_id
+msgid "Set on the damaged goods taken out of the stock by a return."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__amount_discount
+msgid "Share of Invoice Discount"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "Share of the discount of %s"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__state
+msgid "State"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model,name:supply_return.model_stock_move
+msgid "Stock Move"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__price_subtotal
+msgid "Subtotal"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model,name:supply_return.model_supply_api
+msgid "Supply Orders API"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.module.module,shortdesc:base.module_supply_return
+msgid "Supply Returns"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.supply_return_view_form
+msgid "Take what is left on it"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__tax_ids
+msgid "Taxes"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "The date is not valid."
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.supply_return_view_form
+msgid ""
+"The goods will move in the stock and a credit note will be posted. Continue?"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "The price or the discount is not valid."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "The quantity must be greater than zero."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "The record no longer exists."
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.supply_return_view_form
+msgid ""
+"The stock and the credit note of this return will be reversed. Continue?"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "The stock of %s could not be moved."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,help:supply_return.field_supply_return_line__qty_damaged
+msgid "These do not go back to the stock that can be sold."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/inherited.py:0
+msgid ""
+"This credit note belongs to the return %s: cancel the return, its stock and "
+"its credit note are reversed together."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "This is no longer possible: the document has changed. Reload the page."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "This item is not on the invoice."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__price_total
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+#: model_terms:ir.ui.view,arch_db:supply_return.supply_return_view_list
+msgid "Total"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model,name:supply_return.model_stock_picking
+msgid "Transfer"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid ""
+"Transfer %s could not be finished: check the quantities and the lot numbers."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__picking_ids
+msgid "Transfers"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return_line__uom_id
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "Unit"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "Unknown action: %s"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "Unknown field: %s"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "Unknown line field: %s"
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.supply_return_view_form
+msgid "Validate"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+#: model:ir.model.fields.selection,name:supply_return.selection__supply_return__state__validated
+#: model_terms:ir.ui.view,arch_db:supply_return.supply_return_view_search
+msgid "Validated"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_return.py:0
+msgid "Validated: %(transfer)s, %(credit)s."
+msgstr ""
+
+#. module: supply_return
+#: model_terms:ir.ui.view,arch_db:supply_return.report_supply_return_document
+msgid "Vendor"
+msgstr ""
+
+#. module: supply_return
+#: model:ir.model.fields,field_description:supply_return.field_supply_return__warehouse_id
+msgid "Warehouse"
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "Write the reason of the return."
+msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+msgid "kind must be 'sale' or 'purchase'."
+msgstr ""
+
+#. module: supply_return
+#: model:ir.actions.report,print_report_name:supply_return.action_report_supply_return
+#: model:ir.actions.report,print_report_name:supply_return.action_report_supply_return_plain
+msgid "object.name.replace('/', '_')"
+msgstr ""
