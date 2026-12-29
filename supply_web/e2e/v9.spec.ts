@@ -66,7 +66,12 @@ test("a sales return from an invoice: no more than what is left, damaged goods t
   await expect(page.getByRole("button", { name: "تعديل" })).toHaveCount(0);
   await page.screenshot({ path: "e2e/shots/v50-sales-return.png", fullPage: true });
   const id = page.url().split("/").pop();
-  expect((await page.request.get(`/api/print/goods_return/pdf/${id}?side=sale`)).status()).toBe(200);
+  const file = await page.request.get(`/api/print/goods_return/pdf/${id}?side=sale`), preview = await page.request.get(`/api/print/goods_return/html/${id}?side=sale`);
+  expect(file.headers()["content-disposition"]).toMatch(/^attachment/);
+  // the preview is the same PDF, opened in the browser
+  expect(preview.headers()["content-type"]).toBe("application/pdf");
+  expect(preview.headers()["content-disposition"]).toMatch(/^inline/);
+  expect(await preview.text()).toBe(await file.text());
   expect(await (await page.request.get(`/api/print/goods_return/html/${id}?side=sale`)).text()).toContain("goods_return #");
   expect((await page.request.get(`/api/print/goods_return/pdf/${id}?side=purchase`)).status()).toBe(404);
 

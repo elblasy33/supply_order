@@ -626,7 +626,7 @@ http.createServer(async (req, res) => {
   let m = url.pathname.match(/^\/supply_api\/print\/(\w+)\/(\w+)\/(\d+)$/);
   if (m) {
     const [, kind, fmt, id] = m;
-    if (fmt === "pdf") return send(200, Buffer.from("%PDF-1.4 mock"), "application/pdf");
+    if (fmt === "pdf") { res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${kind}_${id}.pdf`); return send(200, Buffer.from(`%PDF-1.4 mock ${kind} #${id}`), "application/pdf"); }
     if (fmt === "xlsx") return send(200, Buffer.from("PK mock"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     return send(200, `<!doctype html><html lang="ar" dir="rtl"><body><h1>${kind} #${id}</h1></body></html>`, "text/html; charset=utf-8");
   }

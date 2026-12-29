@@ -2,6 +2,11 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v5.0.1 — the preview shows the printed page
+
+*Preview* in the app showed Odoo's page without its styles, fonts and logo, which are on Odoo's address only. It now opens
+the PDF itself inside the browser, for every document. App only.
+
 ## v5.0 — sales returns and purchase returns
 
 New module `supply_return` and two app pages, **Sales Returns** and **Purchase Returns**, for goods given back outside a
