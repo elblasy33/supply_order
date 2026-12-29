@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Odoo's invoice: the unit of measure in a column of its own, after the quantity. -->
+    <template id="report_invoice_document_uom" inherit_id="account.report_invoice_document">
+        <xpath expr="//table[@name='invoice_line_table']" position="before">
+            <t t-set="uom_column" t-value="1 if o.env.user.has_group('uom.group_uom') else 0"/>
+        </xpath>
+        <xpath expr="//th[@name='th_quantity']" position="after">
+            <th name="th_uom" t-if="uom_column" class="text-start">Unit</th>
+        </xpath>
+        <xpath expr="//td[@name='td_quantity']" position="after">
+            <td name="td_uom" t-if="uom_column" class="text-start text-nowrap">
+                <span t-field="line.product_uom_id"/>
+                <div t-if="line.product_id and line.product_uom_id != line.product_id.uom_id" class="text-muted small">
+                    <span t-out="line.product_uom_id._compute_quantity(line.quantity, line.product_id.uom_id)" t-options="{'widget': 'float', 'decimal_precision': 'Product Unit'}"/>
+                    <span t-field="line.product_id.uom_id"/>
+                </div>
+            </td>
+        </xpath>
+        <xpath expr="//td[@name='td_quantity']/span[@t-field='line.product_uom_id']" position="replace"/>
+        <xpath expr="//td[@name='td_quantity']/span[@t-if='line.product_uom_id != line.product_id.uom_id']" position="replace"/>
+        <xpath expr="//td[@name='td_quantity_grouped']" position="after">
+            <td name="td_uom_grouped" class="text-start text-nowrap"
+                t-if="uom_column and (hide_details or (hide_prices and grouped_line['display_type'] not in ('line_section', 'line_subsection')))">
+                <t t-if="hide_prices and grouped_line['display_type'] not in ('line_section', 'line_subsection') and grouped_line.get('line_uom')">
+                    <span t-out="grouped_line['line_uom'].display_name"/>
+                    <div t-if="grouped_line.get('product_uom') and grouped_line['product_uom'] != grouped_line['line_uom']" class="text-muted small">
+                        <span t-out="grouped_line['line_uom']._compute_quantity(grouped_line['quantity'], grouped_line['product_uom'])" t-options="{'widget': 'float', 'decimal_precision': 'Product Unit'}"/>
+                        <span t-out="grouped_line['product_uom'].display_name"/>
+                    </div>
+                </t>
+            </td>
+        </xpath>
+        <xpath expr="//td[@name='td_quantity_grouped']//t[@t-if=&quot;grouped_line.get('line_uom')&quot;]" position="replace"/>
+        <!-- section titles span one column more -->
+        <xpath expr="//t[@t-set='line_colspan'][contains(@t-value, 'not line.tax_ids')]" position="attributes">
+            <attribute name="t-value">3 + uom_column + (1 if display_discount else 0) + (1 if display_taxes and not line.tax_ids else 0)</attribute>
+        </xpath>
+        <xpath expr="//t[@t-set='line_colspan'][contains(@t-value, 'grouped_line.get')]" position="attributes">
+            <attribute name="t-value">3 + uom_column + (1 if display_discount else 0) + (1 if display_taxes and not grouped_line.get('taxes') else 0)</attribute>
+        </xpath>
+        <xpath expr="//td[@name='line_name_td']/following-sibling::td[@colspan='2']" position="attributes">
+            <attribute name="colspan"/>
+            <attribute name="t-att-colspan">2 + uom_column</attribute>
+        </xpath>
+        <xpath expr="//td[@name='account_invoice_line_name_grouped']" position="attributes">
+            <attribute name="t-att-colspan">2 + uom_column if grouped_line['display_type'] != 'product' else 1</attribute>
+        </xpath>
+    </template>
+</odoo>

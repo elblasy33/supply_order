@@ -2,6 +2,11 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v5.0.2 — quantity and unit in two columns on the invoice
+
+Odoo's own invoice (printed from the app or from Odoo, customer and vendor) has a *Unit* column of its own, like the
+Commercial Bill. Upgrade `invoice_customization`.
+
 ## v5.0.1 — the preview shows the printed page
 
 *Preview* in the app showed Odoo's page without its styles, fonts and logo, which are on Odoo's address only. It now opens

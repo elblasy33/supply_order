@@ -101,6 +101,31 @@ class TestInvoiceGrouping(SupplyCase):
         move = self.env['account.move'].create({'move_type': 'out_invoice', 'partner_id': self.customer.id})
         self.assertTrue(move.group_invoice_lines)
 
+    def test_07_unit_in_its_own_column(self):
+        self.env.user.group_ids += self.env.ref('uom.group_uom')
+        box = self.env['uom.uom'].create({'name': 'Box of 12', 'relative_factor': 12, 'relative_uom_id': self.hot.uom_id.id})
+        line = lambda **kw: (0, 0, dict({'tax_ids': False}, **kw))
+        product = dict(product_id=self.salt.id, price_unit=48)
+        invoice = self.env['account.move'].create({'move_type': 'out_invoice', 'partner_id': self.customer.id, 'invoice_line_ids': [
+            line(**product, quantity=2, product_uom_id=box.id),
+            line(display_type='line_section', name='Open section'),
+            line(**product, quantity=3),
+            line(display_type='line_section', name='No prices', collapse_prices=True),
+            line(**product, quantity=4),
+            line(display_type='line_section', name='No details', collapse_composition=True),
+            line(**product, quantity=5)]})
+        table = etree.HTML(self._html(invoice)).find('.//table[@name="invoice_line_table"]')
+        text = lambda node: ' '.join(''.join(node.itertext()).split())
+        head = [text(th) for th in table.iter('th')]
+        self.assertEqual(head[1:3], ['Quantity', 'Unit'])
+        rows = table.findall('tbody/tr')
+        units = [(text(tr.find('td[@name="td_quantity%s"]' % k)), text(tr.find('td[@name="td_uom%s"]' % k)))
+                 for tr in rows for k in ('', '_grouped') if tr.find('td[@name="td_uom%s"]' % k) is not None]
+        self.assertEqual([u for u in units if any(u)], [('2.00', 'Box of 12 24.00 Units'), ('3.00', 'Units'), ('4.00', 'Units')])
+        for tr in rows:  # as wide as the head, whichever kind of row (cells of the phone layout apart)
+            wide = sum(int(td.get('colspan') or 1) for td in tr if 'd-md-none' not in (td.get('class') or ''))
+            self.assertEqual(wide, len(head), text(tr))
+
 
 @tagged('post_install', '-at_install')
 class TestCommercialBill(SupplyCase):

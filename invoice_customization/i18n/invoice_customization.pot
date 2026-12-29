@@ -368,6 +368,7 @@ msgstr ""
 #: code:addons/invoice_customization/models/account_move.py:0
 #: code:addons/invoice_customization/models/supply_order.py:0
 #: model_terms:ir.ui.view,arch_db:invoice_customization.report_commercial_bill_document
+#: model_terms:ir.ui.view,arch_db:invoice_customization.report_invoice_document_uom
 msgid "Unit"
 msgstr ""
 
