@@ -15,7 +15,7 @@ const P = (kind: TradeKind, what: "view" | "edit" | "confirm" | "cancel" | "invo
 
 type Who = { extId: number; permissions: Set<Permission> };
 async function call(u: Who, kind: TradeKind, method: string, args: Record<string, unknown>, k?: string) {
-  const order = await odooData<TradeOrder>(method, { kind, ...args }, { extUserId: u.extId, idempotencyKey: k });
+  const order = await odooData<TradeOrder>(method, { kind, ...args }, { extUserId: u.extId, idempotencyKey: k, drafts: !u.permissions.has("documents.approve") });
   return redactTrade(order, u.permissions);
 }
 const bad = (error: string): ActionResult<never> => ({ ok: false, code: "validation_error", error });

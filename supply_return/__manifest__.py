@@ -1,6 +1,6 @@
 {
     'name': 'Supply Returns',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'category': 'Inventory/Supply Chain',
     'summary': 'Sales returns and purchase returns: one validation moves the stock and posts the credit note',
     'depends': ['supply_api', 'supply_advance'],

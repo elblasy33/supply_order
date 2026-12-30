@@ -75,6 +75,11 @@ class StockMove(models.Model):
             self.supply_line_id._sync_requested_with_moves()
         return res
 
+    @api.model
+    def _prepare_merge_moves_distinct_fields(self):
+        """An item asked for twice on a supply order is two items to deliver: each keeps its number and quantity."""
+        return super()._prepare_merge_moves_distinct_fields() + ['supply_line_id']
+
     def _supply_adopt_orphans(self):
         """Items typed straight into a transfer prepared from a supply order become supply lines."""
         for move in self:
@@ -95,6 +100,19 @@ class StockMove(models.Model):
     def _action_done(self, cancel_backorder=False):
         res = super()._action_done(cancel_backorder=cancel_backorder)
         self.supply_line_id._bump_to_done()
+        return res
+
+
+class StockMoveLine(models.Model):
+    _inherit = 'stock.move.line'
+
+    def _get_aggregated_properties(self, move_line=False, move=False):
+        """The printed transfer adds up equal items: not when they are different lines of the order."""
+        res = super()._get_aggregated_properties(move_line=move_line, move=move)
+        move = move or move_line.move_id
+        line = move.supply_line_id or move.sale_line_id or move.purchase_line_id
+        if line:
+            res['line_key'] = '%s,%s_%s' % (line._name, line.id, res['line_key'])  # first: Odoo compares how keys begin
         return res
 
 

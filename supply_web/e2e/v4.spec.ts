@@ -183,7 +183,7 @@ test("who may not see prices gets none: printed invoice, quote, screens", async 
   await page.goto("/settings/roles");
   await page.getByRole("button", { name: /دور جديد/ }).click();
   await page.getByLabel("اسم الدور").fill("بلا أسعار");
-  for (const p of ["عرض أوامر التوريد", /طباعة/, /الفواتير/]) await page.getByLabel(p).first().check();
+  for (const p of ["عرض أوامر التوريد", /طباعة/, /عرض الفواتير/]) await page.getByLabel(p).first().check();
   await page.getByRole("button", { name: "إنشاء الدور" }).click();
   await expect(page.getByText("تم حفظ الدور.")).toBeVisible();
   await page.goto("/settings/users");

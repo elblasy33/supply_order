@@ -738,3 +738,10 @@ msgstr "اكتب سبب المرتجع."
 #: code:addons/supply_return/models/supply_api_return.py:0
 msgid "kind must be 'sale' or 'purchase'."
 msgstr "kind يجب أن يكون 'sale' أو 'purchase'."
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+#, python-format
+msgid "Goods moved, credit note left as a draft"
+msgstr "تحركت البضاعة وبقي إشعار الخصم مسودة"

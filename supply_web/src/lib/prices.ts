@@ -1,7 +1,7 @@
 import "server-only";
 import type { Permission } from "./permissions";
 import { seesAdvancePrices } from "./permissions";
-import type { AdvanceDoc, AdvanceSummary, DashboardData, Invoice, InvoiceSummary, LookupProduct, OrderSummary, PriceQuote, PartnerProfile, PartnerStatus, ProductInsight, ReturnDoc, ReturnSource, ReturnSummary, StockRow, SupplyOrder, TradeOrder, TradeSummary } from "./types";
+import type { AdvanceDoc, AdvanceSummary, DashboardData, Invoice, InvoiceSummary, LookupProduct, OrderSummary, PriceQuote, PartnerProfile, PartnerStatus, PendingDocument, ProductInsight, ReturnDoc, ReturnSource, ReturnSummary, StockRow, SupplyOrder, TradeOrder, TradeSummary } from "./types";
 
 /**
  * Prices a user may not see never leave the web server: they are zeroed here, and the screen is told
@@ -137,6 +137,11 @@ export function redactProfile(p: PartnerProfile, perms: Perms): PartnerProfile {
     supply_orders: perms.has("orders.view") ? p.supply_orders.map((o) => redactOrder(o, perms)) : [],
     trade_orders: perms.has(side === "sale" ? "sales.view" : "purchases.view") ? p.trade_orders.map((o) => redactTrade(o, perms)) : [],
   };
+}
+
+export function redactPending(d: PendingDocument, perms: Perms): PendingDocument {
+  const see = d.kind === "delivery" || d.kind === "receipt" ? seesAdvancePrices(perms, d.kind) : canSeePrices(perms, d.side);
+  return see ? d : { ...d, amount_total: 0, prices_hidden: true };
 }
 
 export const redactStock = (r: StockRow, perms: Perms): StockRow => (perms.has("prices.cost") ? r : { ...r, value: 0 });

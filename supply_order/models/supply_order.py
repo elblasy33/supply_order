@@ -187,7 +187,10 @@ class SupplyOrder(models.Model):
     @api.model
     def _workflow_settings(self):
         params = self.env['ir.config_parameter'].sudo()
-        return {key: bool(params.get_bool(param)) for key, param in self.WORKFLOW_PARAMS.items()}
+        settings = {key: bool(params.get_bool(param)) for key, param in self.WORKFLOW_PARAMS.items()}
+        if self.env.context.get('supply_draft_documents'):  # the user may not approve invoices
+            settings['auto_post_invoice'] = False
+        return settings
 
     @api.model
     def _set_workflow_settings(self, values):

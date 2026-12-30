@@ -151,6 +151,11 @@ function migrate(db: DatabaseSync) {
     grant("أمين مخزن", both("view", "edit"));
     mark("migrated.v50.returns");
   }
+  if (!done("migrated.v51.approve")) {
+    // validating always posted until now: nothing changes for anybody until the administrator takes it away
+    for (const r of db.prepare("SELECT name FROM roles").all() as { name: string }[]) grant(r.name, ["documents.approve"]);
+    mark("migrated.v51.approve");
+  }
 }
 
 export function db(): DatabaseSync {

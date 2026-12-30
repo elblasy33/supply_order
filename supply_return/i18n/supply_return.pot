@@ -846,3 +846,10 @@ msgstr ""
 #: model:ir.actions.report,print_report_name:supply_return.action_report_supply_return_plain
 msgid "object.name.replace('/', '_')"
 msgstr ""
+
+#. module: supply_return
+#. odoo-python
+#: code:addons/supply_return/models/supply_api_return.py:0
+#, python-format
+msgid "Goods moved, credit note left as a draft"
+msgstr ""

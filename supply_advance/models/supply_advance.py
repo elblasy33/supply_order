@@ -30,8 +30,73 @@ ADVANCE_KINDS = {
 }
 
 
+class AdvanceLogisticsMixin(models.AbstractModel):
+    """Validating with ``supply_draft_documents`` in the context moves the goods only: the order, the invoice and
+    the payment are left to whoever may approve them."""
+    _inherit = 'advance.logistics.mixin'
+
+    def _alb_as_drafts(self):
+        return bool(self.env.context.get('supply_draft_documents'))
+
+    def _alb_draft_transfer(self, order, picking_type, source, dest, partner, move_vals):
+        """The transfer of an order that stays a quotation: its moves carry the order line, so that confirming the
+        order later finds the goods already moved and asks for nothing more."""
+        picking = self.env['stock.picking'].create({
+            'picking_type_id': picking_type.id, 'partner_id': partner.id, 'origin': order.name,
+            'location_id': source.id, 'location_dest_id': dest.id,
+        })
+        moves = []
+        for line in order.order_line.filtered(lambda l: not l.display_type and l.product_id.type == 'consu'):
+            moves.append(dict(move_vals(line, picking), picking_id=picking.id, location_id=source.id, location_dest_id=dest.id))
+        if not moves:  # services only
+            picking.unlink()
+            return
+        self.env['stock.move'].create(moves)
+        picking.action_confirm()
+        picking.action_assign()
+
+    def _alb_process_pickings(self, pickings):
+        """Goods in hand: they are moved at once, whatever the setting says of the transfers left to the warehouse."""
+        if not self._alb_as_drafts():
+            return super()._alb_process_pickings(pickings)
+        for picking in pickings:
+            reason = self.env['supply.order']._auto_validate(picking)
+            if reason:
+                self.message_post(body=_("%(picking)s was left for the warehouse: %(reason)s", picking=picking.name, reason=reason))
+
+    def _alb_create_invoice(self, order):
+        if not self._alb_as_drafts():
+            return super()._alb_create_invoice(order)
+        vals = dict(self._alb_prepare_invoice_vals(order), invoice_date=self.date, date=self.date)
+        return self.env['account.move'].with_context(default_move_type=vals['move_type']).create(vals)
+
+    def _alb_register_payment(self, invoice):
+        """A draft invoice cannot be paid: the payment asked for stays written on the document."""
+        if self._alb_as_drafts():
+            return self.env['account.payment']
+        return super()._alb_register_payment(invoice)
+
+
 class AdvanceDelivery(models.Model):
     _inherit = 'advance.delivery'
+
+    def _alb_confirm_order(self, order):
+        if not self._alb_as_drafts():
+            return super()._alb_confirm_order(order)
+        warehouse = order.warehouse_id
+        rule = self.env['supply.order']._get_delivery_rule(warehouse)
+        partner = order.partner_shipping_id
+
+        def vals(line, _picking):
+            qty, uom = line.product_uom_id._adjust_uom_quantities(line.product_uom_qty, line.product_id.uom_id)
+            return {'product_id': line.product_id.id, 'product_uom_qty': qty, 'uom_id': uom.id, 'sequence': line.sequence,
+                    'sale_line_id': line.id, 'rule_id': rule.id, 'warehouse_id': warehouse.id, 'origin': order.name,
+                    'partner_id': partner.id, 'company_id': order.company_id.id}
+        kind = warehouse.out_type_id
+        self._alb_draft_transfer(order, kind, kind.default_location_src_id, partner.property_stock_customer, partner, vals)
+
+    def _alb_get_pickings(self, order):
+        return order.order_line.move_ids.picking_id if self._alb_as_drafts() else super()._alb_get_pickings(order)
 
     def _alb_create_order(self):
         order = super()._alb_create_order()
@@ -41,6 +106,19 @@ class AdvanceDelivery(models.Model):
 
 class AdvanceReceipt(models.Model):
     _inherit = 'advance.receipt'
+
+    def _alb_confirm_order(self, order):
+        if not self._alb_as_drafts():
+            return super()._alb_confirm_order(order)
+
+        def vals(line, picking):
+            qty, uom = line.uom_id._adjust_uom_quantities(line.product_qty, line.product_id.uom_id)
+            return line._prepare_stock_move_vals(picking, line._get_stock_move_price_unit(), qty, uom)
+        kind, partner = order.picking_type_id, order.partner_id
+        self._alb_draft_transfer(order, kind, partner.property_stock_supplier, kind.default_location_dest_id, partner, vals)
+
+    def _alb_get_pickings(self, order):
+        return order.order_line.move_ids.picking_id if self._alb_as_drafts() else super()._alb_get_pickings(order)
 
     def _alb_create_order(self):
         order = super()._alb_create_order()
@@ -300,7 +378,8 @@ class SupplyApiAdvance(models.AbstractModel):
 
     @api.model
     @endpoint(write=True)
-    def advance_action(self, kind, id, action):
+    def advance_action(self, kind, id, action, approve=True):
+        """``approve=False``: validating moves the goods, and the order and the invoice are left as drafts."""
         k, doc = self._advance(kind, id)
         if action not in self.ADVANCE_ACTIONS:
             raise ApiError('validation_error', _("Unknown action: %s", action), 'action')
@@ -312,8 +391,8 @@ class SupplyApiAdvance(models.AbstractModel):
             doc.unlink()
             return {'id': int(id), 'deleted': True}
         if action == 'validate':
-            doc.action_validate()
-            self._advance_log(doc, _("Validated"))
+            doc.with_context(supply_draft_documents=not approve).action_validate()
+            self._advance_log(doc, _("Validated") if approve else _("Goods moved, documents left as drafts"))
         elif action == 'cancel':
             doc.action_cancel()
             self._advance_log(doc, _("Cancelled"))

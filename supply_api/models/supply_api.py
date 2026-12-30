@@ -1104,13 +1104,19 @@ class SupplyApiWarehouse(models.AbstractModel):
             product, scanned_uom = packaging.product_id, packaging.uom_id
         outcome, message = 'unknown', _("Nothing found for “%s” on this transfer.", code)
 
+        def next_of(item):
+            """The item may be on several lines: the first one not yet counted in full takes it, else the last."""
+            mine = moves.filtered(lambda m: m.product_id == item).sorted(lambda m: (m.line_no, m.id))
+            return mine.filtered(lambda m: not m.picked or float_compare(
+                m.quantity, m.product_uom_qty, precision_digits=4) < 0)[:1] or mine[-1:]
+
         def entries_of(move):
             # what Odoo reserved is a proposal, not a count: counting starts from nothing
             return [{'quantity': l.quantity, 'lot_id': l.lot_id.id, 'lot_name': l.lot_name}
                     for l in move.move_line_ids if move.picked or picking.picking_type_code == 'incoming' and (l.lot_id or l.lot_name)]
 
         if product:
-            move = moves.filtered(lambda m: m.product_id == product)[:1]
+            move = next_of(product)
             added = scanned_uom._compute_quantity(1.0, move.uom_id, round=False)
             if bool(product.tracking) and not product.lot_auto_generate:
                 outcome, message = 'need_lot', _("%s is tracked: scan its lot number.", product.display_name)
@@ -1127,7 +1133,7 @@ class SupplyApiWarehouse(models.AbstractModel):
             if len(lots) > 1:
                 outcome, message = 'ambiguous', _("This lot number exists for several items on the transfer.")
             elif lots:
-                move = moves.filtered(lambda m: m.product_id == lots.product_id)[:1]
+                move = next_of(lots.product_id)
                 entries = entries_of(move)
                 hit = next((e for e in entries if e['lot_id'] == lots.id), None)
                 if hit:

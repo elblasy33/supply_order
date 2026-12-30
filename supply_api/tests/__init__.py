@@ -8,3 +8,4 @@ from . import test_trade
 from . import test_v4
 from . import test_v5
 from . import test_v6
+from . import test_repeated_item

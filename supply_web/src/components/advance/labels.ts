@@ -5,12 +5,14 @@ export const ADVANCE = {
     title: "التسليم المسبق", one: "تسليم مسبق", newTitle: "تسليم مسبق جديد", partner: "العميل", partnerPh: "ابحث عن عميل…", base: "/pre-deliveries",
     perm: "predelivery", trade: "sale", priceKey: "sale_price", role: "customer", orderBase: "/sales", orderPerm: "sales.view", order: "أمر البيع",
     subtitle: "الاعتماد ينشئ أمر البيع وإذن التسليم وفاتورة العميل (والدفعة إن اخترت) في أودو دفعة واحدة.",
+    confirmDraft: "ستخرج البضاعة من المخزن الآن، ويبقى أمر البيع وفاتورة العميل مسودة في أودو حتى يعتمدها المسؤول. متابعة؟",
     confirm: "سيُنشأ في أودو أمر بيع مؤكد وإذن تسليم وفاتورة عميل، وتُسجَّل الدفعة إن كان الدفع فورياً. متابعة؟",
   },
   receipt: {
     title: "الاستلام المسبق", one: "استلام مسبق", newTitle: "استلام مسبق جديد", partner: "المورد", partnerPh: "ابحث عن مورد…", base: "/pre-receipts",
     perm: "prereceipt", trade: "purchase", priceKey: "cost", role: "vendor", orderBase: "/purchases", orderPerm: "purchases.view", order: "أمر الشراء",
     subtitle: "الاعتماد ينشئ أمر الشراء وإذن الاستلام وفاتورة المورد (والدفعة إن اخترت) في أودو دفعة واحدة.",
+    confirmDraft: "ستدخل البضاعة المخزن الآن، ويبقى أمر الشراء وفاتورة المورد مسودة في أودو حتى يعتمدها المسؤول. متابعة؟",
     confirm: "سيُنشأ في أودو أمر شراء مؤكد وإذن استلام وفاتورة مورد، وتُسجَّل الدفعة إن كان الدفع فورياً. متابعة؟",
   },
 } as const satisfies Record<AdvanceKind, unknown>;

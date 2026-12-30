@@ -18,6 +18,7 @@ export const NAV: NavItem[] = [
   { href: "/warehouse", label: "المخزن (تسليم/استلام)", perm: "warehouse.view", section: "المخزن" },
   { href: "/stock", label: "أرصدة المخزون", perm: "warehouse.view", section: "المخزن" },
   { href: "/alerts", label: "التنبيهات", perm: "alerts.view", section: "المخزن" },
+  { href: "/pending", label: "بانتظار الاعتماد", perm: "documents.approve", section: "المحاسبة" },
   { href: "/invoices", label: "الفواتير", perm: "invoices.view", section: "المحاسبة" },
   { href: "/accounting/balances", label: "أرصدة العملاء والموردين", perm: "accounting.ledger", section: "المحاسبة" },
   { href: "/accounting/reconcile", label: "التسوية الجماعية", perm: "accounting.reconcile", section: "المحاسبة" },

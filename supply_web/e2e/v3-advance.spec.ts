@@ -107,7 +107,7 @@ async function person(page: Page, role: string, perms: string[], username: strin
 test("whoever delivers creates and validates without a single price", async ({ page }) => {
   await login(page, "admin", "secret-pass-1");
   // sees sale prices elsewhere: the pre-delivery has its own level
-  await person(page, "مسؤول تسليم", ["عرض التسليمات المسبقة", "إنشاء وتعديل تسليم مسبق (مسودة)", "اعتماد التسليم المسبق (ينشئ أمر البيع والتسليم والفاتورة والدفعة)", "رؤية أسعار البيع"], "deliverer");
+  await person(page, "مسؤول تسليم", ["عرض التسليمات المسبقة", "إنشاء وتعديل تسليم مسبق (مسودة)", "اعتماد التسليم المسبق (ينشئ أمر البيع والتسليم والفاتورة والدفعة)", "اعتماد الأوامر والفواتير (بدونها: تتحرك البضاعة في المخزن ويبقى الأمر والفاتورة والإشعار مسودة)", "رؤية أسعار البيع"], "deliverer");
   await page.context().clearCookies();
   await login(page, "deliverer", "deliver-pass-1");
   await page.goto("/pre-deliveries/new");

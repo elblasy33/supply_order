@@ -286,8 +286,9 @@ class SupplyApiReturn(models.AbstractModel):
 
     @api.model
     @endpoint(write=True)
-    def return_action(self, kind, id, action, damaged=None):
-        """``damaged``: {line id: quantity}, what the person validating found damaged (sales returns)."""
+    def return_action(self, kind, id, action, damaged=None, approve=True):
+        """``damaged``: {line id: quantity}, what the person validating found damaged (sales returns).
+        ``approve=False``: validating moves the goods, and the credit note is left as a draft."""
         doc = self._return_doc(kind, id)
         if action not in self.RETURN_ACTIONS:
             raise ApiError('validation_error', _("Unknown action: %s", action), 'action')
@@ -304,9 +305,45 @@ class SupplyApiReturn(models.AbstractModel):
                 if qty is not None and float(qty) != line.qty_damaged:
                     self._return_check_damaged(doc, line.product_id, line.quantity, float(qty))
                     line.qty_damaged = float(qty)
-            doc.action_validate()
-            self._return_log(doc, _("Validated"))
+            doc.with_context(supply_draft_documents=not approve).action_validate()
+            self._return_log(doc, _("Validated") if approve else _("Goods moved, credit note left as a draft"))
         else:
             doc.action_cancel()
             self._return_log(doc, _("Cancelled"))
         return self._return_data(doc)
+
+    # ---- drafts waiting for approval -----------------------------------------------------------------------
+    @api.model
+    @api.readonly
+    @endpoint()
+    def pending_documents(self, offset=0, limit=50):
+        """Goods already moved whose order, invoice or credit note is still a draft (or whose payment asked for
+        was not recorded), oldest first."""
+        limit = max(1, min(int(limit or 50), 200))
+        offset = max(0, int(offset or 0))
+        rows = []
+        for kind, model, field, states in (('delivery', 'advance.delivery', 'sale_order_id', ('draft', 'sent')),
+                                           ('receipt', 'advance.receipt', 'purchase_order_id', ('draft', 'sent', 'to approve'))):
+            docs = self.env[model].search([
+                ('state', '=', 'validated'), '|', '|', ('invoice_ids.state', '=', 'draft'), (field + '.state', 'in', states),
+                '&', '&', ('payment_mode', '=', 'immediate'), ('payment_ids', '=', False), ('payment_state', '!=', 'paid')])
+            for doc in docs:
+                order = doc[field]
+                rows.append(self._pending_row(
+                    doc, kind, 'sale' if kind == 'delivery' else 'purchase', order.filtered(lambda o: o.state in states),
+                    doc.invoice_ids.filtered(lambda m: m.state == 'draft'),
+                    doc.payment_mode == 'immediate' and not doc.payment_ids))
+        for doc in self.env['supply.return'].search([('state', '=', 'validated'), ('credit_note_ids.state', '=', 'draft')]):
+            rows.append(self._pending_row(doc, '%s_return' % doc.kind, doc.kind, None,
+                                          doc.credit_note_ids.filtered(lambda m: m.state == 'draft'), False))
+        rows.sort(key=lambda r: (r['date'], r['id']))
+        return {'_page': {'data': rows[offset:offset + limit], 'total': len(rows), 'offset': offset, 'limit': limit}}
+
+    def _pending_row(self, doc, kind, side, order, moves, unpaid):
+        return {
+            'id': doc.id, 'kind': kind, 'side': side, 'name': doc.name, 'date': fields.Date.to_string(doc.date),
+            'partner': {'id': doc.partner_id.id, 'name': doc.partner_id.display_name},
+            'order': {'id': order.id, 'name': order.name} if order else None,
+            'invoices': [{'id': m.id, 'name': m.name or ''} for m in moves],
+            'payment_missing': bool(unpaid), 'amount_total': doc.amount_total, 'currency': doc.currency_id.name,
+        }

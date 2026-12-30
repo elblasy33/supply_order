@@ -1,6 +1,6 @@
 {
     'name': 'Supply Orders API',
-    'version': '20.0.1.5.1',
+    'version': '20.0.1.6.0',
     'category': 'Inventory/Supply Chain',
     'summary': 'Service layer for the Next.js app: id-based methods over JSON-2, idempotent writes, '
                'role checks and key-authenticated print/download routes',

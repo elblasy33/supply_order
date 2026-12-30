@@ -30,13 +30,15 @@ export function AdvanceWorkspace({ doc, options, can, today }: { doc: AdvanceDoc
   const has = (p: string) => can.includes(`${L.perm}.${p}`);
   const visible = ACTIONS.filter((a) => doc.allowed_actions.includes(a.key) && has(a.perm));
   const canEdit = doc.allowed_actions.includes("edit") && has("edit");
+  const drafts = !can.includes("documents.approve");
+  const waiting = doc.state === "validated" && (doc.order?.state === "draft" || doc.invoices.some((m) => m.state === "draft"));
   const hidden = !!doc.prices_hidden;
   const asked = ACTIONS.find((a) => a.key === ask);
   const label = (s: string) => t(DOC_STATE[s] ?? s);
 
   async function go(a: AdvanceAction) {
     const res = await run(`advance-${doc.id}-${a}`, (k) => advanceAction(doc.kind, doc.id, a, k),
-      { success: t(ACTIONS.find((x) => x.key === a)!.ok), refresh: a !== "delete" });
+      { success: a === "validate" && drafts ? t("تم: المستندات في أودو مسودة بانتظار الاعتماد.") : t(ACTIONS.find((x) => x.key === a)!.ok), refresh: a !== "delete" });
     if (res.ok && a === "delete") router.push(L.base);
   }
 
@@ -63,6 +65,8 @@ export function AdvanceWorkspace({ doc, options, can, today }: { doc: AdvanceDoc
             <a className="btn-secondary" href={`/api/print/advance_${doc.kind}/pdf/${doc.id}`}><FileDown className="size-4" /> PDF</a>
           </>}
         </div>
+
+        {waiting && <p className="card border-amber-200 bg-amber-50 p-4 text-sm text-amber-800" role="status">{t("تحركت البضاعة، والأمر أو الفاتورة ما زالت مسودة في أودو بانتظار الاعتماد.")}</p>}
 
         {doc.has_discrepancy && (
           <div className="card flex items-start gap-3 border-amber-200 bg-amber-50 p-4 text-sm text-amber-800" role="alert">
@@ -118,7 +122,7 @@ export function AdvanceWorkspace({ doc, options, can, today }: { doc: AdvanceDoc
       <Dialog open={!!asked} onClose={() => setAsk(null)} title={asked ? t(asked.label) : ""}
         footer={<><button className="btn-secondary" onClick={() => setAsk(null)}>{t("تراجع")}</button>
           <button className={ask === "validate" ? "btn-primary" : "btn-danger"} disabled={busy} onClick={async () => { const a = ask!; setAsk(null); await go(a); }}>{t("نعم، تابع")}</button></>}>
-        <p className="text-sm leading-7">{ask === "validate" ? t(L.confirm) : asked?.confirm ? t(asked.confirm) : ""}</p>
+        <p className="text-sm leading-7">{ask === "validate" ? t(drafts ? L.confirmDraft : L.confirm) : asked?.confirm ? t(asked.confirm) : ""}</p>
       </Dialog>
     </div>
   );

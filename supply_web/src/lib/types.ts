@@ -432,3 +432,10 @@ export type ReturnSource = {
   id: number; name: string; date: string; currency: string; partner: Partner; warehouse: WarehouseRef | null; prices_hidden?: boolean;
   lines: { invoice_line_id: number; product: Product; quantity: number; returnable: number; uom: string; uom_id: number; price_unit: number; discount: number; taxes: string[] }[];
 };
+
+/** Goods already moved whose papers in Odoo still wait for someone who may approve them. */
+export type PendingDocument = {
+  id: number; kind: "delivery" | "receipt" | "sale_return" | "purchase_return"; side: "sale" | "purchase"; name: string; date: string;
+  partner: { id: number; name: string }; order: { id: number; name: string } | null; invoices: { id: number; name: string }[];
+  payment_missing: boolean; amount_total: number; currency: string; prices_hidden?: boolean;
+};

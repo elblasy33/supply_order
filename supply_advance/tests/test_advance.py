@@ -112,3 +112,78 @@ class TestSupplyAdvance(ApiCase):
         options = self.ok(api.advance_options(kind='delivery'))
         self.assertIn(self.warehouse.id, [w['id'] for w in options['warehouses']])
         self.assertIn(self.bank.id, [j['id'] for j in options['journals']])
+
+    # ---- a user who receives and delivers only -------------------------------------------------------------
+    def stock(self):
+        self.item.invalidate_recordset()
+        return self.item.with_context(warehouse_id=self.warehouse.id).qty_available
+
+    def two_lines(self, kind):
+        partner = self.customer if kind == 'delivery' else self.vendor
+        return self.ok(self.api(self.boss).advance_save(
+            kind=kind, values={'partner_id': partner.id, 'warehouse_id': self.warehouse.id},
+            lines=[{'product_id': self.item.id, 'quantity': q, 'price_unit': 10} for q in (5, 3)]))
+
+    def test_08_delivery_without_approval_moves_the_goods_only(self):
+        before = self.stock()
+        doc = self.ok(self.act(self.two_lines('delivery'), 'validate', approve=False))
+        self.assertEqual((doc['state'], doc['order']['state'], doc['has_discrepancy']), ('validated', 'draft', False), doc['report'])
+        self.assertEqual([p['state'] for p in doc['pickings']], ['done'])
+        self.assertEqual([(m['state'], m['amount_total']) for m in doc['invoices']], [('draft', 80)])
+        self.assertEqual(self.stock(), before - 8)
+        order = self.env['sale.order'].browse(doc['order']['id'])
+        self.assertEqual(order.picking_ids.move_ids.mapped('quantity'), [5, 3], "the same item twice stays two lines")
+        self.assertEqual(order.order_line.mapped('qty_delivered'), [5, 3])
+        # approved in Odoo: nothing is delivered or invoiced a second time
+        order.action_confirm()
+        self.assertEqual((order.state, len(order.picking_ids), self.stock()), ('sale', 1, before - 8))
+        invoice = self.env['account.move'].browse(doc['invoices'][0]['id'])
+        invoice.action_post()
+        self.assertEqual(order.order_line.mapped('qty_invoiced'), [5, 3])
+        self.assertNotEqual(order.invoice_status, 'to invoice')
+        doc = self.ok(self.act(doc, 'cancel'))
+        self.assertEqual((doc['state'], self.stock()), ('cancelled', before))
+
+    def test_09_receipt_without_approval_moves_the_goods_only(self):
+        before = self.stock()
+        doc = self.ok(self.act(self.two_lines('receipt'), 'validate', approve=False))
+        self.assertEqual((doc['order']['state'], doc['has_discrepancy']), ('draft', False), doc['report'])
+        self.assertEqual([p['state'] for p in doc['pickings']], ['done'])
+        self.assertEqual([(m['state'], m['amount_total']) for m in doc['invoices']], [('draft', 80)])
+        self.assertEqual(self.stock(), before + 8)
+        order = self.env['purchase.order'].browse(doc['order']['id'])
+        self.assertEqual(order.picking_ids.move_ids.mapped('quantity'), [5, 3])
+        order.button_confirm()
+        self.assertEqual((order.state, len(order.picking_ids), self.stock()), ('purchase', 1, before + 8))
+        self.assertEqual(order.order_line.mapped('qty_received'), [5, 3])
+        self.env['account.move'].browse(doc['invoices'][0]['id']).action_post()
+        self.assertEqual(order.order_line.mapped('qty_invoiced'), [5, 3])
+        self.assertNotEqual(order.invoice_status, 'to invoice')
+
+    def test_10_a_draft_chain_is_not_paid_and_can_be_cancelled(self):
+        before = self.stock()
+        for kind in ('delivery', 'receipt'):
+            doc = self.ok(self.save(kind, payment_mode='immediate', payment_journal_id=self.bank.id, payment_amount=20))
+            doc = self.ok(self.act(doc, 'validate', approve=False))
+            self.assertEqual((doc['payments'], doc['payment_amount'], doc['invoices'][0]['state']), ([], 20, 'draft'))
+            doc = self.ok(self.act(doc, 'cancel'))
+            self.assertEqual((doc['state'], doc['order']['state'], doc['invoices'][0]['state']), ('cancelled', 'cancel', 'cancel'))
+            self.assertEqual(self.stock(), before)
+
+    def test_11_cartons_and_goods_that_need_a_lot(self):
+        before = self.stock()
+        doc = self.ok(self.act(self.ok(self.save('receipt', qty=2, line={'uom_id': self.box.id})), 'validate', approve=False))
+        self.assertEqual(self.stock(), before + 24)
+        self.env['purchase.order'].browse(doc['order']['id']).button_confirm()
+        self.assertEqual(self.stock(), before + 24)
+        lotted = self.env['product.product'].create({'name': 'Needs lot', 'type': 'consu', 'is_storable': True, 'tracking': 'lot'})
+        if 'lot_auto_generate' in lotted._fields:
+            lotted.lot_auto_generate = False
+        doc = self.ok(self.act(self.ok(self.save('receipt', line={'product_id': lotted.id})), 'validate', approve=False))
+        self.assertEqual((doc['state'], [p['state'] for p in doc['pickings']], doc['order']['state']),
+                         ('validated', ['assigned'], 'draft'), "left for the warehouse, which knows the lot")
+
+    def test_12_no_stock_without_approval(self):
+        doc = self.ok(self.save(qty=1000))
+        self.bad(self.act(doc, 'validate', approve=False), 'user_error')
+        self.assertEqual(self.ok(self.api(self.boss).advance_read(kind='delivery', id=doc['id']))['state'], 'draft')

@@ -220,7 +220,7 @@ class SupplyReturn(models.Model):
                 rec._write_off_damaged(picking)
                 credit = rec._make_credit_note()
                 rec.state = 'validated'
-                rec.message_post(body=_("Validated: %(transfer)s, %(credit)s.", transfer=picking.name, credit=credit.name))
+                rec.message_post(body=_("Validated: %(transfer)s, %(credit)s.", transfer=picking.name, credit=credit.display_name))
         return True
 
     def _check_ready(self):
@@ -358,7 +358,8 @@ class SupplyReturn(models.Model):
 
     # ---- accounts ---------------------------------------------------------------------------------------
     def _make_credit_note(self):
-        """A posted credit note: Odoo sets it against the invoice, or leaves it on the partner's account."""
+        """A posted credit note: Odoo sets it against the invoice, or leaves it on the partner's account.
+        With ``supply_draft_documents`` in the context it stays a draft for whoever may approve it."""
         self.ensure_one()
         invoice = self.invoice_id
         move = self.env['account.move'].create({
@@ -374,7 +375,8 @@ class SupplyReturn(models.Model):
                 'analytic_distribution': line.analytic_distribution,
             }) for line, price in self._discount_shares() if price],
         })
-        move.action_post()
+        if not self.env.context.get('supply_draft_documents'):
+            move.action_post()
         return move
 
     # ---- cancellation -------------------------------------------------------------------------------------

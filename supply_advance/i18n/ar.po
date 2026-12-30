@@ -116,3 +116,17 @@ msgstr "تأكيد"
 #: code:addons/supply_advance/models/supply_advance.py:0
 msgid "kind must be 'delivery' or 'receipt'."
 msgstr "قيمة kind يجب أن تكون 'delivery' أو 'receipt'."
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+#, python-format
+msgid "Goods moved, documents left as drafts"
+msgstr "تحركت البضاعة وبقيت المستندات مسودة"
+
+#. module: supply_advance
+#. odoo-python
+#: code:addons/supply_advance/models/supply_advance.py:0
+#, python-format
+msgid "%(picking)s was left for the warehouse: %(reason)s"
+msgstr "تُرك %(picking)s للمخزن: %(reason)s"

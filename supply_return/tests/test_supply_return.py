@@ -326,3 +326,54 @@ class TestSupplyReturn(ApiCase):
             doc = self.act(doc, 'validate')['data']
             self.assertEqual(doc['credit_notes'][0]['amount_total'], credit)
         self.assertEqual(self.balance(self.customer), before - 90)
+
+    # ---- a user who receives and delivers only -------------------------------------------------------------
+    def test_18_without_approval_the_credit_note_waits(self):
+        _order, invoice = self.sale(10)
+        owed, before = self.balance(self.customer), self.stock()
+        lines = [{'invoice_line_id': invoice.invoice_line_ids.id, 'product_id': self.item.id, 'quantity': 4}]
+        doc = self.ok(self.act(self.ok(self.save(invoice_id=invoice.id, lines=lines)), 'validate', approve=False))
+        self.assertEqual((doc['state'], doc['pickings'][0]['state'], doc['credit_notes'][0]['state']), ('validated', 'done', 'draft'))
+        self.assertEqual((self.stock(), self.balance(self.customer)), (before + 4, owed), "the account waits for the approval")
+        self.assertEqual(self.env['supply.return']._returnable(invoice), {invoice.invoice_line_ids: 6}, "never returned twice")
+        self.env['account.move'].browse(doc['credit_notes'][0]['id']).action_post()
+        self.assertEqual(self.balance(self.customer), owed - 40)
+        doc = self.ok(self.save('purchase'))
+        before = self.stock()
+        doc = self.ok(self.act(doc, 'validate', approve=False))
+        self.assertEqual((doc['credit_notes'][0]['state'], self.stock()), ('draft', before - 5))
+        doc = self.ok(self.act(doc, 'cancel'))
+        self.assertEqual((doc['state'], doc['credit_notes'][0]['state'], self.stock()), ('cancelled', 'cancel', before))
+
+    def test_19_documents_waiting_for_approval(self):
+        api = self.api(self.boss)
+        waiting = lambda: {(r['kind'], r['id']): r for r in self.ok(api.pending_documents(limit=200))}
+        self.assertFalse(waiting())
+        back = self.ok(self.act(self.ok(self.save()), 'validate', approve=False))
+        bank = self.env['account.journal'].search([('type', '=', 'bank')], limit=1)
+        made = {}
+        for kind, partner in (('delivery', self.customer), ('receipt', self.vendor)):
+            doc = self.ok(api.advance_save(
+                kind=kind, values={'partner_id': partner.id, 'warehouse_id': self.warehouse.id, 'payment_mode': 'immediate',
+                                   'payment_journal_id': bank.id},
+                lines=[{'product_id': self.item.id, 'quantity': 2, 'price_unit': 10}]))
+            made[kind] = self.ok(api.advance_action(kind=kind, id=doc['id'], action='validate', approve=False))
+        rows = waiting()
+        self.assertEqual(set(rows), {('sale_return', back['id']), *((k, d['id']) for k, d in made.items())})
+        row = rows['delivery', made['delivery']['id']]
+        self.assertEqual((row['order']['id'], len(row['invoices']), row['payment_missing'], row['side'], row['amount_total']),
+                         (made['delivery']['order']['id'], 1, True, 'sale', 20))
+        self.env['sale.order'].browse(made['delivery']['order']['id']).action_confirm()
+        invoice = self.env['account.move'].browse(made['delivery']['invoices'][0]['id'])
+        invoice.action_post()
+        row = waiting()['delivery', made['delivery']['id']]
+        self.assertEqual((row['order'], row['invoices'], row['payment_missing']), (None, [], True), "the payment is still to be written")
+        self.env['account.payment.register'].with_context(active_model='account.move', active_ids=invoice.ids).create(
+            {'journal_id': bank.id})._create_payments()
+        self.env.flush_all()
+        self.assertNotIn(('delivery', made['delivery']['id']), waiting())
+        self.env['account.move'].browse(back['credit_notes'][0]['id']).action_post()
+        self.assertEqual(set(waiting()), {('receipt', made['receipt']['id'])})
+        # validated with approval: nothing waits
+        self.ok(self.act(self.ok(self.save()), 'validate'))
+        self.assertEqual(set(waiting()), {('receipt', made['receipt']['id'])})

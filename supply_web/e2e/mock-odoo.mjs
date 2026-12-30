@@ -519,10 +519,10 @@ Object.assign(handlers, {
     if (b.action === "delete") { advances.delete(d.id); return { id: d.id, deleted: true }; }
     if (b.action === "validate") {
       if (sale && d.lines.some((l) => l.quantity > 500)) throw new Err("user_error", "الرصيد غير كافٍ في المخزن.");
-      d.state = "validated"; d.order = { id: ++seq, name: `${sale ? "S" : "P"}${seq}`, state: sale ? "sale" : "purchase" };
-      d.pickings = [{ id: ++seq, name: `WH/${sale ? "OUT" : "IN"}/${seq}`, state: "assigned", kind: d.kind }];
-      d.invoices = [{ id: ++seq, name: `${sale ? "INV" : "BILL"}/2026/${seq}`, state: "posted", move_type: sale ? "out_invoice" : "in_invoice", amount_total: total, payment_state: "not_paid" }];
-      if (d.payment_mode === "immediate") d.payments = [{ id: ++seq, name: `PCSH/${seq}`, state: "paid", amount: d.payment_amount || total, journal: d.payment_journal.name }];
+      d.state = "validated"; d.order = { id: ++seq, name: `${sale ? "S" : "P"}${seq}`, state: b.approve === false ? "draft" : sale ? "sale" : "purchase" };
+      d.pickings = [{ id: ++seq, name: `WH/${sale ? "OUT" : "IN"}/${seq}`, state: b.approve === false ? "done" : "assigned", kind: d.kind }];
+      d.invoices = [{ id: ++seq, name: b.approve === false ? "" : `${sale ? "INV" : "BILL"}/2026/${seq}`, state: b.approve === false ? "draft" : "posted", move_type: sale ? "out_invoice" : "in_invoice", amount_total: total, payment_state: "not_paid" }];
+      if (d.payment_mode === "immediate" && b.approve !== false) d.payments = [{ id: ++seq, name: `PCSH/${seq}`, state: "paid", amount: d.payment_amount || total, journal: d.payment_journal.name }];
     } else if (b.action === "cancel") { d.state = "cancelled"; d.order.state = "cancel"; for (const x of [...d.pickings, ...d.invoices]) x.state = "cancel"; for (const p of d.payments) p.state = "canceled"; }
     else d.state = "draft";
     return advData(d);
@@ -606,9 +606,17 @@ Object.assign(handlers, {
       if (!sale && d.lines.some((l) => l.quantity * retRatio(l.product.id, l.uom_id) > 500)) throw new Err("user_error", "المتاح في المخزن الرئيسي هو 120 وحدة فقط.");
       for (const l of d.lines) l.qty_damaged = b.damaged?.[l.id] ?? l.qty_damaged;
       d.state = "validated"; d.pickings = [{ id: ++seq, name: `WH/${sale ? "IN" : "OUT"}/${seq}`, state: "done", kind: sale ? "receipt" : "delivery" }];
-      d.credit_notes = [{ id: ++seq, name: `${sale ? "RINV" : "RBILL"}/2026/${seq}`, state: "posted", amount_total: retData(d).amount_total }];
+      d.credit_notes = [{ id: ++seq, name: b.approve === false ? "" : `${sale ? "RINV" : "RBILL"}/2026/${seq}`, state: b.approve === false ? "draft" : "posted", amount_total: retData(d).amount_total }];
     } else { d.state = "cancelled"; d.credit_notes[0].state = "cancel"; d.pickings.push({ id: ++seq, name: `WH/${sale ? "OUT" : "IN"}/${seq}`, state: "done", kind: sale ? "delivery" : "receipt" }); }
     return retData(d);
+  },
+  pending_documents: (b) => {
+    const row = (d, kind, side, total, order, moves) => ({ id: d.id, kind, side, name: d.name, date: d.date, partner: d.partner, currency: "EGP", amount_total: total,
+      order: order?.state === "draft" ? { id: order.id, name: order.name } : null, invoices: moves.filter((m) => m.state === "draft").map((m) => ({ id: m.id, name: m.name })), payment_missing: d.payment_mode === "immediate" && !d.payments.length });
+    const rows = [...[...advances.values()].filter((d) => d.state === "validated").map((d) => row(d, d.kind, d.kind === "delivery" ? "sale" : "purchase", advData(d).amount_total, d.order, d.invoices)),
+      ...[...returns.values()].filter((d) => d.state === "validated").map((d) => row(d, `${d.kind}_return`, d.kind, retData(d).amount_total, null, d.credit_notes))].filter((r) => r.order || r.invoices.length || r.payment_missing);
+    const at = b.offset ?? 0, limit = b.limit ?? 50;
+    return { page: { total: rows.length, offset: at, limit }, data: rows.slice(at, at + limit) };
   },
 });
 

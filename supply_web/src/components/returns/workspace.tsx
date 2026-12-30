@@ -26,6 +26,7 @@ export function ReturnWorkspace({ doc, warehouses, can, today, source }: { doc: 
   const [editing, setEditing] = useState(false);
   const [damaged, setDamaged] = useState<Record<string, string>>({});
   const may = (a: "edit" | ReturnAction, perm: string = a) => doc.allowed_actions.includes(a) && can.includes(`${L.perm}.${perm}`);
+  const drafts = !can.includes("documents.approve");
   const hidden = !!doc.prices_hidden;
   const sale = doc.kind === "sale";
   const label = (s: string) => t(DOC_STATE[s] ?? s);
@@ -34,7 +35,7 @@ export function ReturnWorkspace({ doc, warehouses, can, today, source }: { doc: 
 
   async function go(a: ReturnAction) {
     const found = a === "validate" && sale ? Object.fromEntries(doc.lines.map((l) => [String(l.id), Number(damagedOf(l)) || 0])) : undefined;
-    const res = await run(`return-${doc.id}-${a}`, (k) => returnAction(doc.kind, doc.id, a, found, k), { success: t(DONE[a]), refresh: a !== "delete" });
+    const res = await run(`return-${doc.id}-${a}`, (k) => returnAction(doc.kind, doc.id, a, found, k), { success: a === "validate" && drafts ? t("تم: المستندات في أودو مسودة بانتظار الاعتماد.") : t(DONE[a]), refresh: a !== "delete" });
     if (res.ok && a === "delete") router.push(L.base);
   }
 
@@ -60,6 +61,7 @@ export function ReturnWorkspace({ doc, warehouses, can, today, source }: { doc: 
           <a className="btn-secondary" target="_blank" rel="noreferrer" href={print("html")}><Printer className="size-4" /> {t("معاينة")}</a>
           <a className="btn-secondary" href={print("pdf")}><FileDown className="size-4" /> PDF</a>
         </div>
+        {doc.state === "validated" && doc.credit_notes.some((m) => m.state === "draft") && <p className="card border-amber-200 bg-amber-50 p-4 text-sm text-amber-800" role="status">{t("تحركت البضاعة، وإشعار الخصم ما زال مسودة في أودو: حساب الشريك لم يتغير بعد.")}</p>}
         {doc.state === "draft" && !may("validate") && <p className="card p-4 text-sm text-muted">{t("المرتجع مسودة وينتظر اعتماد المدير أو المحاسب.")}</p>}
 
         <section className="card overflow-hidden">
@@ -106,7 +108,7 @@ export function ReturnWorkspace({ doc, warehouses, can, today, source }: { doc: 
       <Dialog open={!!ask} onClose={() => setAsk(null)} title={ask ? t(TITLE[ask]) : ""} wide={ask === "validate" && sale}
         footer={<><button className="btn-secondary" onClick={() => setAsk(null)}>{t("تراجع")}</button>
           <button className={ask === "validate" ? "btn-primary" : "btn-danger"} disabled={busy || (ask === "validate" && wrong)} onClick={async () => { const a = ask!; setAsk(null); await go(a); }}>{t("نعم، تابع")}</button></>}>
-        <p className="text-sm leading-7">{ask === "validate" ? t(L.confirm) : ask === "cancel" ? t(L.cancel) : ask ? t("ستُحذف هذه المسودة نهائياً. متابعة؟") : ""}</p>
+        <p className="text-sm leading-7">{ask === "validate" ? t(drafts ? "ستتحرك البضاعة في المخزن الآن، ويبقى إشعار الخصم مسودة في أودو حتى يعتمده المسؤول. متابعة؟" : L.confirm) : ask === "cancel" ? t(L.cancel) : ask ? t("ستُحذف هذه المسودة نهائياً. متابعة؟") : ""}</p>
         {ask === "validate" && sale && (
           <div className="mt-4">
             <p className="mb-2 text-sm font-bold">{t("حالة البضاعة: السليم يرجع للبيع، والتالف لا يدخل الرصيد القابل للبيع.")}</p>

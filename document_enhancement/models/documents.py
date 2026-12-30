@@ -50,6 +50,10 @@ class StockMove(models.Model):
                     vals['line_note'] = source.line_note
         return super().create(vals_list)
 
+    def _prepare_move_split_vals(self, qty):
+        """What is left for later keeps the number it has on the order."""
+        return dict(super()._prepare_move_split_vals(qty), line_no=self.line_no)
+
 
 class AccountMoveLine(models.Model):
     _inherit = ['account.move.line', 'line.numbering.mixin']

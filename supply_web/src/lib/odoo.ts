@@ -41,6 +41,8 @@ type CallOptions = {
   extUserId?: number | null;
   /** Writes are idempotent: the same key replays the first answer instead of repeating the effect. */
   idempotencyKey?: string;
+  /** The user may not approve documents: an invoice Odoo makes on its own is left as a draft. */
+  drafts?: boolean;
   lang?: string;
   /** Time zone the answer is bucketed in (dashboard days, hours). */
   tz?: string;
@@ -94,6 +96,7 @@ export async function odooCall<T = unknown>(
 ): Promise<{ data: T; page?: { total: number; offset: number; limit: number; balance_total?: number; extra?: Record<string, unknown> } }> {
   const context: Record<string, unknown> = {};
   if (opts.extUserId) context.ext_user_id = opts.extUserId;
+  if (opts.drafts) context.supply_draft_documents = true;
   if (opts.tz) context.tz = opts.tz;
   const lang = opts.lang ?? (await odooLang());
   if (lang) context.lang = lang;

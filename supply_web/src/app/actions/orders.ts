@@ -32,7 +32,7 @@ async function readOrder(orderId: number, extId: number): Promise<SupplyOrder> {
 type Who = { extId: number; permissions: Set<Permission> };
 /** Calls an order method and hides the prices this user may not see. */
 async function orderCall(u: Who, method: string, args: Record<string, unknown>, k?: string): Promise<SupplyOrder> {
-  const order = await odooData<SupplyOrder>(method, args, { extUserId: u.extId, idempotencyKey: k });
+  const order = await odooData<SupplyOrder>(method, args, { extUserId: u.extId, idempotencyKey: k, drafts: !u.permissions.has("documents.approve") });
   return redactOrder(order, u.permissions);
 }
 

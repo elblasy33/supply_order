@@ -6,7 +6,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import {
   Bell, BookUser, Boxes, Contact, ChevronDown, ShoppingBag, ShoppingCart, FileText, Workflow, ChevronsLeft, ChevronsRight, ClipboardList, Gift, LayoutDashboard, LogOut, Menu, Plug, Scale,
-  ShieldCheck, Users, Warehouse, X, Wallet, Receipt, PackageCheck, PackagePlus, Truck, KeyRound, HandCoins, Undo2, PackageMinus } from "lucide-react";
+  ShieldCheck, Users, Warehouse, X, Wallet, Receipt, PackageCheck, PackagePlus, Truck, KeyRound, HandCoins, Hourglass, Undo2, PackageMinus } from "lucide-react";
 import { CanProvider } from "@/components/can";
 import { LeaveGuard } from "@/components/leave-guard";
 import { NewMenu } from "@/components/new-menu";
@@ -20,7 +20,7 @@ import { useLocale, useT } from "@/lib/i18n/client";
 
 const ICON: Record<string, React.ReactNode> = Object.fromEntries(Object.entries({
   "/": LayoutDashboard, "/orders": ClipboardList, "/sales": ShoppingBag, "/purchases": ShoppingCart, "/pre-deliveries": PackageCheck, "/pre-receipts": PackagePlus, "/sales-returns": Undo2, "/purchase-returns": PackageMinus,
-  "/van": Truck, "/vans": KeyRound, "/partners": Contact, "/stock": Boxes, "/warehouse": Warehouse, "/alerts": Bell, "/invoices": FileText, "/accounting/reconcile": Scale, "/accounting/balances": BookUser, "/rebates": Gift,
+  "/van": Truck, "/vans": KeyRound, "/partners": Contact, "/stock": Boxes, "/warehouse": Warehouse, "/alerts": Bell, "/invoices": FileText, "/pending": Hourglass, "/accounting/reconcile": Scale, "/accounting/balances": BookUser, "/rebates": Gift,
   "/cash": Wallet, "/owners": HandCoins, "/expenses": Receipt, "/settings/users": Users, "/settings/roles": ShieldCheck, "/settings/workflow": Workflow, "/settings/odoo": Plug,
 }).map(([href, Icon]) => [href, <Icon key={href} className="size-5" />]));
 

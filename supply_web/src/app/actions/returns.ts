@@ -4,7 +4,7 @@ import { z } from "zod";
 import { guard, type ActionResult } from "@/lib/guard";
 import { odooData } from "@/lib/odoo";
 import { canSeePrices, redactReturn, redactReturnSource } from "@/lib/prices";
-import type { Permission } from "@/lib/permissions";
+import { draftsOnly, type Permission } from "@/lib/permissions";
 import type { ReturnDoc, ReturnInvoiceRef, ReturnKind, ReturnSource } from "@/lib/types";
 
 const kindSchema = z.enum(["sale", "purchase"]);
@@ -60,7 +60,7 @@ const damagedSchema = z.record(z.string().regex(/^\d+$/), z.number().min(0));
 export async function returnAction(kind: ReturnKind, docId: number, action: ReturnAction, damaged: Record<string, number> | undefined, k: string): Promise<ActionResult<{ id: number }>> {
   if (!Object.hasOwn(ACTION_PERM, action) || !kindSchema.safeParse(kind).success || !id.safeParse(docId).success || !damagedSchema.optional().safeParse(damaged).success) return bad();
   return guard(P(kind, ACTION_PERM[action]), async (u) => {
-    const doc = await odooData<{ id: number }>("return_action", { kind, id: docId, action, damaged: action === "validate" ? damaged : undefined }, { extUserId: u.extId, idempotencyKey: k });
+    const doc = await odooData<{ id: number }>("return_action", { kind, id: docId, action, damaged: action === "validate" ? damaged : undefined, ...draftsOnly(action, u.permissions) }, { extUserId: u.extId, idempotencyKey: k });
     return { id: doc.id };
   }, `return.${kind}.${action}`);
 }

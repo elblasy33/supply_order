@@ -2,6 +2,17 @@
 
 The version before each release is kept as a git tag (`v3.0-before-audit-fixes`, then `v4.x`).
 
+## v5.1 — receive and deliver without approving; an item asked for twice stays two lines
+
+- New app permission `documents.approve` (every existing role is given it once, so nothing changes until it is taken
+  away). Without it, validating a pre-delivery, a pre-receipt or a return moves the goods at once, and the order, the
+  invoice and the credit note stay drafts in Odoo; an immediate payment is not recorded. Goods that need a lot number
+  are left to the warehouse.
+- *Waiting for approval* (`/pending`): goods moved whose papers are still drafts, or whose payment is missing.
+- Transfers of a supply order no longer merge an item asked for twice: transfer, printed transfer, scanning, invoice
+  and back order keep one line for each, with its number.
+- Upgrade `document_enhancement` and `supply_order` (the others follow), then the app.
+
 ## v5.0.2 — quantity and unit in two columns on the invoice
 
 Odoo's own invoice (printed from the app or from Odoo, customer and vendor) has a *Unit* column of its own, like the

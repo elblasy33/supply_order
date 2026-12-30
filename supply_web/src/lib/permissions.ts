@@ -47,6 +47,7 @@ export const PERMISSIONS = {
   "purchasereturn.edit": "تسجيل مردود مشتريات (مسودة)",
   "purchasereturn.validate": "اعتماد مردود المشتريات (يُخرج البضاعة من المخزن ويُنقص حساب المورد)",
   "purchasereturn.cancel": "إلغاء مردود مشتريات معتمد وعكس أثره",
+  "documents.approve": "اعتماد الأوامر والفواتير (بدونها: تتحرك البضاعة في المخزن ويبقى الأمر والفاتورة والإشعار مسودة)",
   "prices.sale": "رؤية أسعار البيع",
   "prices.cost": "رؤية سعر التكلفة وأسعار الشراء السابقة (مزيد من المعلومات)",
   "warehouse.view": "عرض أذونات المخزن (التسليم والاستلام)",
@@ -98,6 +99,7 @@ export const PERMISSION_GROUPS: { title: string; keys: Permission[] }[] = [
   { title: "الاستلام المسبق", keys: ["prereceipt.view", "prereceipt.prices", "prereceipt.edit", "prereceipt.validate", "prereceipt.cancel"] },
   { title: "مرتجع المبيعات", keys: ["salesreturn.view", "salesreturn.edit", "salesreturn.validate", "salesreturn.cancel"] },
   { title: "مردود المشتريات", keys: ["purchasereturn.view", "purchasereturn.edit", "purchasereturn.validate", "purchasereturn.cancel"] },
+  { title: "اعتماد المستندات", keys: ["documents.approve"] },
   { title: "العملاء والموردون", keys: ["partners.view", "partners.edit"] },
   { title: "المندوبون والسيارات", keys: ["van.use", "van.price", "van.manage"] },
   { title: "الأسعار", keys: ["prices.sale", "prices.cost"] },
@@ -122,6 +124,7 @@ export const DEFAULT_ROLES: { name: string; permissions: Permission[] }[] = [
       "orders.cancel", "orders.scan", "orders.create_sale", "orders.create_purchase", "orders.print", "warehouse.view",
       "orders.taxes", "prices.sale",
       "sales.view", "sales.edit", "sales.confirm", "sales.cancel", "purchases.view", "purchases.edit", "purchases.confirm", "partners.view", "van.use",
+      "documents.approve",
     ],
   },
   {
@@ -141,6 +144,7 @@ export const DEFAULT_ROLES: { name: string; permissions: Permission[] }[] = [
       "cash.view", "cash.receive", "cash.pay", "cash.transfer", "owners.view", "owners.transfer", "expenses.create", "accounting.ledger",
       "invoices.view", "prices.sale", "prices.cost", "sales.view", "purchases.view", "sales.invoice", "purchases.invoice", "partners.view", "partners.edit",
       "salesreturn.view", "salesreturn.edit", "salesreturn.validate", "purchasereturn.view", "purchasereturn.edit", "purchasereturn.validate",
+      "documents.approve",
     ],
   },
 ];
@@ -169,3 +173,7 @@ export const ACTION_PERMISSION: Record<string, Permission> = {
 export function seesAdvancePrices(perms: { has: (p: Permission) => boolean }, kind: "delivery" | "receipt") {
   return kind === "delivery" ? perms.has("prices.sale") && perms.has("predelivery.prices") : perms.has("prices.cost") && perms.has("prereceipt.prices");
 }
+
+/** Validating by someone who may not approve documents: the goods move, and what comes with them stays a draft in Odoo. */
+export const draftsOnly = (action: string, perms: { has: (p: Permission) => boolean }) =>
+  action === "validate" && !perms.has("documents.approve") ? { approve: false } : {};

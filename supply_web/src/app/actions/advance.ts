@@ -4,7 +4,7 @@ import { z } from "zod";
 import { guard, type ActionResult } from "@/lib/guard";
 import { odooData } from "@/lib/odoo";
 import { redactAdvance } from "@/lib/prices";
-import { seesAdvancePrices, type Permission } from "@/lib/permissions";
+import { draftsOnly, seesAdvancePrices, type Permission } from "@/lib/permissions";
 import type { AdvanceDoc, AdvanceKind } from "@/lib/types";
 
 const kindSchema = z.enum(["delivery", "receipt"]);
@@ -47,7 +47,7 @@ export type AdvanceAction = keyof typeof ACTION_PERM;
 export async function advanceAction(kind: AdvanceKind, docId: number, action: AdvanceAction, k: string): Promise<ActionResult<{ id: number }>> {
   if (!Object.hasOwn(ACTION_PERM, action) || !kindSchema.safeParse(kind).success || !id.safeParse(docId).success) return bad("إجراء غير معروف.");
   return guard(P(kind, ACTION_PERM[action]), async (u) => {
-    const doc = await odooData<{ id: number }>("advance_action", { kind, id: docId, action }, { extUserId: u.extId, idempotencyKey: k });
+    const doc = await odooData<{ id: number }>("advance_action", { kind, id: docId, action, ...draftsOnly(action, u.permissions) }, { extUserId: u.extId, idempotencyKey: k });
     return { id: doc.id };
   }, `advance.${kind}.${action}`);
 }
